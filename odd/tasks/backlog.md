@@ -1,0 +1,54 @@
+# Backlog — verified against the code
+
+Source: `odd/research/competitive-analysis.md`, corrected by its §7 verification appendix. Every item below states what **actually exists today** at `e74c910`, not what the report assumed.
+
+## Where the app stands
+
+| Layer | State |
+|---|---|
+| Design system | 6 primitives, 23 component/token tests, `/gallery` route |
+| Data | schema + migrations + 4 repositories + 60-exercise seed, 32 data/domain tests |
+| Device | `expo-sqlite` initialises, migrates and seeds on the emulator |
+| Screens | Home (empty), Historial (empty), Ajustes (reports DB state), Galería, two route shells |
+
+The app can store a workout. It cannot yet **record** one: there is no active-workout screen.
+
+## P0 — the app does not exist without these
+
+1. **Active workout screen** (`app/workout/[id].tsx`). Add an exercise from the catalogue, render `SetRow`s pre-filled from `getLastSetsForExercise`, confirm a set in one tap, correct it through `ValueSheet`, close the session.
+   Evidence: every competitor's core loop is this screen; ours is a placeholder.
+   Real building blocks: `sessionRepository` (7 methods, all tested), `SetRow`, `ValueSheet`, `Stepper`.
+   Missing: a `repeatSession`-style clone (see P1-1), nothing else.
+
+2. **Resume banner on Hoy.** If `getActiveSession()` returns a session, the primary CTA must say "Continuar entrenamiento" and route into it.
+   Evidence: reported data loss in Strong and Fitbod when a session is abandoned by navigation.
+   Status: `getActiveSession()` exists and is tested; this is wiring only.
+
+3. **Rest timer wired to a real timestamp.** `RestTimer` renders, but nothing starts it on set completion.
+   Evidence: the single most-praised workflow in the anchor app is "finish a set, put the phone in your pocket". An in-memory interval dies in the background.
+   Shape: store `targetEndMs`, schedule one local notification, recompute remaining on `AppState` resume.
+
+4. **Previous-session sub-label.** A muted `Ant: 80 kg × 8` line under the exercise header so the lifter sees the target without leaving the screen.
+   Evidence: reviewers of the anchor app revolted when an update hid previous sets.
+   Status: data available through `getLastSetsForExercise`; render only.
+
+## P1 — closes real gaps, after the loop works
+
+1. **Repeat last workout.** *Not implemented* — the report was wrong. Requires a new `SessionRepository.repeatSession(sourceSessionId)` that clones exercises and set structure in one transaction, plus a test.
+2. **JSON export/import.** All six tables to a versioned file, import in one transaction. This is the only backup story a no-cloud app has.
+3. **Custom exercise creation**, surfaced when a catalogue search returns nothing. `createCustom` already exists and is tested.
+4. **Warmup toggle in `ValueSheet`.** Column `is_warmup` and PR filtering already exist; only the control is missing.
+
+## P2 — later, only with evidence
+
+- Microloading step toggle (`2.5 / 1 / 0.5 kg`) inside `ValueSheet`.
+- Pinned per-exercise note.
+- Named routine templates.
+
+## Rejected permanently
+
+Carried from the report §6, and worth restating because each one is a way this app could stop being this app: accounts and cloud, ads and upsells, social feeds, AI workout generation, animated exercise media, recovery heatmaps, `kg`/`lb` switching, keyboard editing inside `SetRow`, celebration modals, watch companions.
+
+## Rule for adding anything here
+
+An item enters P0/P1 only with evidence that a real lifter hit the problem (a review quote, a support thread, or your own logged session). Not because a competitor has it.
