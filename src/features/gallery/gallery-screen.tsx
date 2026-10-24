@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { PersonalRecordKind } from '@/domain/types';
 import { Button, Card, PRBadge, RestTimer, SetRow, Stepper } from '@/ui/components';
@@ -36,106 +37,109 @@ export function GalleryScreen() {
   const prKinds: PersonalRecordKind[] = ['max_weight', 'max_reps_at_weight', 'best_1rm_estimate'];
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.brand} accessibilityRole="header" testID="gallery-title">
-        DESIGN SYSTEM
-      </Text>
-      <Text style={styles.lede}>
-        Cada primitiva, cada estado, con los tokens reales. Si algo se ve mal acá, se ve mal en el
-        gym.
-      </Text>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.brand} accessibilityRole="header" testID="gallery-title">
+          DESIGN SYSTEM
+        </Text>
+        <Text style={styles.lede}>
+          Cada primitiva, cada estado, con los tokens reales. Si algo se ve mal acá, se ve mal en el
+          gym.
+        </Text>
 
-      <Section title="Color">
-        <Swatch name="bg" value={color.bg} />
-        <Swatch name="surface" value={color.surface} />
-        <Swatch name="surfaceRaised" value={color.surfaceRaised} />
-        <Swatch name="border" value={color.border} />
-        <Swatch name="ink" value={color.ink} />
-        <Swatch name="inkSecondary" value={color.inkSecondary} />
-        <Swatch name="accent" value={color.accent} />
-        <Swatch name="danger" value={color.danger} />
-      </Section>
+        <Section title="Color">
+          <Swatch name="bg" value={color.bg} />
+          <Swatch name="surface" value={color.surface} />
+          <Swatch name="surfaceRaised" value={color.surfaceRaised} />
+          <Swatch name="border" value={color.border} />
+          <Swatch name="ink" value={color.ink} />
+          <Swatch name="inkSecondary" value={color.inkSecondary} />
+          <Swatch name="accent" value={color.accent} />
+          <Swatch name="danger" value={color.danger} />
+        </Section>
 
-      <Section title="Tipografía">
-        <Text style={styles.displayXl}>120</Text>
-        <Text style={styles.title}>Título de pantalla</Text>
-        <Text style={styles.headline}>Encabezado de sección</Text>
-        <Text style={styles.body}>Cuerpo de texto, el que se lee entre series.</Text>
-        <Text style={styles.caption}>Metadato secundario 13px</Text>
-      </Section>
+        <Section title="Tipografía">
+          <Text style={styles.displayXl}>120</Text>
+          <Text style={styles.title}>Título de pantalla</Text>
+          <Text style={styles.headline}>Encabezado de sección</Text>
+          <Text style={styles.body}>Cuerpo de texto, el que se lee entre series.</Text>
+          <Text style={styles.caption}>Metadato secundario 13px</Text>
+        </Section>
 
-      <Section title="Botones">
-        <Button label="Empezar entrenamiento" onPress={() => {}} variant="primary" />
-        <Button label="Repetir último" onPress={() => {}} variant="secondary" />
-        <Button label="Descartar sesión" onPress={() => {}} variant="destructive" />
-        <Button label="Deshabilitado" onPress={() => {}} variant="primary" disabled />
-      </Section>
+        <Section title="Botones">
+          <Button label="Empezar entrenamiento" onPress={() => {}} variant="primary" />
+          <Button label="Repetir último" onPress={() => {}} variant="secondary" />
+          <Button label="Descartar sesión" onPress={() => {}} variant="destructive" />
+          <Button label="Deshabilitado" onPress={() => {}} variant="primary" disabled />
+        </Section>
 
-      <Section title="Cards">
-        <Card
-          title="Todavía no hay series."
-          subtitle="Arrancá un entrenamiento y quedan guardadas."
-        />
-        <Card title="Con contorno" subtitle="Variante demarcada." bordered />
-      </Section>
-
-      <Section title="Steppers">
-        <Stepper
-          value={weight}
-          onValueChange={setWeight}
-          unit="kg"
-          label="Peso"
-          testID="gallery-stepper-weight"
-        />
-        <Stepper
-          value={reps}
-          onValueChange={setReps}
-          unit="reps"
-          label="Repeticiones"
-          testID="gallery-stepper-reps"
-        />
-      </Section>
-
-      <Section title="SetRow">
-        <Text style={styles.caption}>pendiente</Text>
-        <SetRow setNumber={1} weightKg={rowWeight} reps={rowReps} status="pending" />
-        <Text style={styles.caption}>activa</Text>
-        <SetRow
-          setNumber={2}
-          weightKg={rowWeight}
-          reps={rowReps}
-          status="active"
-          onWeightChange={setRowWeight}
-          onRepsChange={setRowReps}
-        />
-        <Text style={styles.caption}>completada</Text>
-        <SetRow setNumber={3} weightKg={120} reps={5} status="completed" />
-      </Section>
-
-      <Section title="RestTimer">
-        <RestTimer
-          remainingSeconds={remaining}
-          totalSeconds={90}
-          onSkip={() => setRemaining(0)}
-          onAdd15={() => setRemaining((s) => s + 15)}
-        />
-      </Section>
-
-      <Section title="PRBadge">
-        {prKinds.map((kind) => (
-          <PRBadge
-            key={kind}
-            value={kind === 'max_reps_at_weight' ? 12 : 120}
-            kind={kind}
-            hapticOnMount={false}
+        <Section title="Cards">
+          <Card
+            title="Todavía no hay series."
+            subtitle="Arrancá un entrenamiento y quedan guardadas."
           />
-        ))}
-      </Section>
+          <Card title="Con contorno" subtitle="Variante demarcada." bordered />
+        </Section>
 
-      <Text style={styles.footer}>
-        Galería de desarrollo. No se publica: existe para revisar el sistema en el dispositivo real.
-      </Text>
-    </ScrollView>
+        <Section title="Steppers">
+          <Stepper
+            value={weight}
+            onValueChange={setWeight}
+            unit="kg"
+            label="Peso"
+            testID="gallery-stepper-weight"
+          />
+          <Stepper
+            value={reps}
+            onValueChange={setReps}
+            unit="reps"
+            label="Repeticiones"
+            testID="gallery-stepper-reps"
+          />
+        </Section>
+
+        <Section title="Set Row">
+          <Text style={styles.caption}>pendiente</Text>
+          <SetRow setNumber={1} weightKg={rowWeight} reps={rowReps} status="pending" />
+          <Text style={styles.caption}>activa</Text>
+          <SetRow
+            setNumber={2}
+            weightKg={rowWeight}
+            reps={rowReps}
+            status="active"
+            onWeightChange={setRowWeight}
+            onRepsChange={setRowReps}
+          />
+          <Text style={styles.caption}>completada</Text>
+          <SetRow setNumber={3} weightKg={120} reps={5} status="completed" />
+        </Section>
+
+        <Section title="Rest Timer">
+          <RestTimer
+            remainingSeconds={remaining}
+            totalSeconds={90}
+            onSkip={() => setRemaining(0)}
+            onAdd15={() => setRemaining((s) => s + 15)}
+          />
+        </Section>
+
+        <Section title="PR Badge">
+          {prKinds.map((kind) => (
+            <PRBadge
+              key={kind}
+              value={kind === 'max_reps_at_weight' ? 12 : 120}
+              kind={kind}
+              hapticOnMount={false}
+            />
+          ))}
+        </Section>
+
+        <Text style={styles.footer}>
+          Galería de desarrollo. No se publica: existe para revisar el sistema en el dispositivo
+          real.
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
