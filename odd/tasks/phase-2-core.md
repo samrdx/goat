@@ -24,7 +24,7 @@
 
 ## Tasks
 
-- [ ] **T1 — Data core** (`pi` worktree, owner `pi`, surface `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**`): S1–S6. Tests: PR math, volume, repository contract against in-memory SQLite, migration from empty DB, kill-recovery. Route: manual, user-run.
+- [ ] **T1 — Data core** (`pi` worktree, owner reassigned to `opencode`, surface `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**`): S1–S6. Tests: PR math, volume, repository contract against in-memory SQLite, migration from empty DB, kill-recovery. Route: inline by `opencode`. Deferred behind the UX/UI phase.
 - [x] **T2 — UI primitives** (`agy` worktree, owner `antigravity`, surface `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`): S7–S10. Tests: RNTL for each primitive, accessible name, touch-size assertion, tabular-nums assertion. Route: manual, user-run in the Antigravity IDE. Handoff: `odd/handoffs/agy-phase-2.md`. Orca `--agent antigravity` was attempted and failed at `agent_readiness` (the installed binary is the Electron IDE v2.0.6 with no terminal agent mode); dispatch `ctx_848844d14908` was released. Delivered via `agy -p` (Antigravity CLI, `gemini-4-argon-high`, 630 s, `--dangerously-skip-permissions`) in commit `25f8fb0`; integrated in `0945e90`.
 - [ ] **T3 — Integration** (`opencode`): merge both branches, wire screens in `app/**`, run `npm run verify` plus Android emulator and iPhone Expo Go smoke. Route: inline.
 - [ ] **T4 — Seam check**: run the full suite once on integrated `main` and confirm no file outside each owner's surface changed.
@@ -34,6 +34,12 @@
 - `pi` never touches `src/ui/**`, `design/**` or `app/**`.
 - `antigravity` never imports `expo-sqlite` or Drizzle; it codes against the repository interfaces with in-memory fakes.
 - Neither owner edits `src/data/repositories/*.ts`, `src/ui/theme.ts` or `design/tokens/tokens.ts`.
+
+## Sequence change (2026-10-24)
+
+The user reordered the delivery: **design → development → testing → deliverable**. T1 and T3 stay open but move after the UX/UI phase. `pi` is reassigned to design-tooling research (`odd/handoffs/pi-design-tooling.md`), and its former data-core work moves to `opencode`.
+
+Open technical question recorded for T1: `expo-sqlite` has no Node runtime, so the repository contract suite cannot execute it under Jest. The likely shape is one Drizzle schema consumed by two drivers — `expo-sqlite` in the app, `better-sqlite3` in tests — behind an injected `db` instance. Decide before writing T1.
 
 ## Review findings
 
