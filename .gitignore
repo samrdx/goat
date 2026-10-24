@@ -1,5 +1,8 @@
-# Agent & tooling caches
+# Agent & tooling caches (keep project-authored goat-design tracked; ignore third-party npx skills)
 .atl/
+.agents/skills/*
+!.agents/skills/goat-design/
+!.agents/skills/goat-design/**
 
 # Dependencies
 node_modules/
