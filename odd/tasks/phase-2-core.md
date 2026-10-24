@@ -25,7 +25,7 @@
 ## Tasks
 
 - [ ] **T1 — Data core** (`pi` worktree, owner `pi`, surface `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**`): S1–S6. Tests: PR math, volume, repository contract against in-memory SQLite, migration from empty DB, kill-recovery. Route: manual, user-run.
-- [ ] **T2 — UI primitives** (`agy` worktree, owner `antigravity`, surface `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`): S7–S10. Tests: RNTL for each primitive, accessible name, touch-size assertion, tabular-nums assertion. Route: manual, user-run in the Antigravity IDE. Handoff: `odd/handoffs/agy-phase-2.md`. Orca `--agent antigravity` was attempted and failed at `agent_readiness` (the installed binary is the Electron IDE v2.0.6 with no terminal agent mode); dispatch `ctx_848844d14908` was released.
+- [x] **T2 — UI primitives** (`agy` worktree, owner `antigravity`, surface `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`): S7–S10. Tests: RNTL for each primitive, accessible name, touch-size assertion, tabular-nums assertion. Route: manual, user-run in the Antigravity IDE. Handoff: `odd/handoffs/agy-phase-2.md`. Orca `--agent antigravity` was attempted and failed at `agent_readiness` (the installed binary is the Electron IDE v2.0.6 with no terminal agent mode); dispatch `ctx_848844d14908` was released. Delivered via `agy -p` (Antigravity CLI, `gemini-4-argon-high`, 630 s, `--dangerously-skip-permissions`) in commit `25f8fb0`; integrated in `0945e90`.
 - [ ] **T3 — Integration** (`opencode`): merge both branches, wire screens in `app/**`, run `npm run verify` plus Android emulator and iPhone Expo Go smoke. Route: inline.
 - [ ] **T4 — Seam check**: run the full suite once on integrated `main` and confirm no file outside each owner's surface changed.
 
@@ -34,6 +34,11 @@
 - `pi` never touches `src/ui/**`, `design/**` or `app/**`.
 - `antigravity` never imports `expo-sqlite` or Drizzle; it codes against the repository interfaces with in-memory fakes.
 - Neither owner edits `src/data/repositories/*.ts`, `src/ui/theme.ts` or `design/tokens/tokens.ts`.
+
+## Review findings
+
+1. **Fixed — arithmetic disguised as a token.** The writer defined `BORDER_WIDTH = space.xxs / space.xxs` in all six components and reused it as `flex: BORDER_WIDTH`. That is `4/4` pretending to be a design token, and it silently coupled a border width to a flex value. Added real tokens (`size.hairline = 1`, `size.activeBar = 2`) and replaced every use; `flex` is now a literal `1`.
+2. **Open — `SetRow` can only increment.** Tapping weight or reps adds `+2.5` / `+1`; there is no way to correct downward, and `design/components/components.md` specifies inline steppers. Needs a decision: `SetRow` renders `Stepper`, or it gets an explicit minus control. Blocking for T3.
 
 ## Checks
 
