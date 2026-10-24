@@ -16,7 +16,7 @@
 
 - [x] T1 — Configure Expo + TypeScript (`strict`) + Biome + Jest toolchain (`package.json`, `tsconfig.json`, `biome.json`, `app.json`, `jest.config.js`) and freeze domain/repository contracts (`src/domain/types.ts`, `src/data/repositories/exercise.repository.ts`, `src/data/repositories/session.repository.ts`, `src/data/repositories/pr.repository.ts`) + token invariant tests (`__tests__/design/tokens.test.ts`) with observed RED → GREEN. (Route: direct inline — `subagent` permission denied twice)
 - [x] T2 — Implement the Expo Router dark-theme shell (`app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, `app/(tabs)/history.tsx`, `app/(tabs)/settings.tsx`, `app/workout/[id].tsx`, `app/exercise/[id].tsx`) strictly using `src/ui/theme.ts` tokens (`>=56px` touch targets, `tabular-nums`, zero hardcoded hexes) and verify `npm run typecheck`, `npm run lint`, and `npm test`. (Route: direct inline)
-- [ ] T3 — Commit work units on `feat/phase-1-scaffold`, run `gentle-ai review assess`, merge to `main`, and fast-forward `samrdx/pi` and `samrdx/agy` worktrees. (Route: direct inline git state)
+- [x] T3 — Commit work units on `feat/phase-1-scaffold` (`f8fc357`, `7b0c65a`, `cdc3c44`, `96ce258`), assessed `medium` / `under_budget` (no native review due), merged to `main`, and fast-forwarded `samrdx/pi` and `samrdx/agy`, run `gentle-ai review assess`, merge to `main`, and fast-forward `samrdx/pi` and `samrdx/agy` worktrees. (Route: direct inline git state)
 
 ## Evidence
 
