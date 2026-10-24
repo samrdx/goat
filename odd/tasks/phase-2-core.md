@@ -25,7 +25,7 @@
 ## Tasks
 
 - [ ] **T1 — Data core** (`pi` worktree, owner `pi`, surface `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**`): S1–S6. Tests: PR math, volume, repository contract against in-memory SQLite, migration from empty DB, kill-recovery. Route: manual, user-run.
-- [ ] **T2 — UI primitives** (`agy` worktree, owner `antigravity`, surface `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`): S7–S10. Tests: RNTL for each primitive, accessible name, touch-size assertion, tabular-nums assertion. Route: Orca supervised worker.
+- [ ] **T2 — UI primitives** (`agy` worktree, owner `antigravity`, surface `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`): S7–S10. Tests: RNTL for each primitive, accessible name, touch-size assertion, tabular-nums assertion. Route: manual, user-run in the Antigravity IDE. Handoff: `odd/handoffs/agy-phase-2.md`. Orca `--agent antigravity` was attempted and failed at `agent_readiness` (the installed binary is the Electron IDE v2.0.6 with no terminal agent mode); dispatch `ctx_848844d14908` was released.
 - [ ] **T3 — Integration** (`opencode`): merge both branches, wire screens in `app/**`, run `npm run verify` plus Android emulator and iPhone Expo Go smoke. Route: inline.
 - [ ] **T4 — Seam check**: run the full suite once on integrated `main` and confirm no file outside each owner's surface changed.
 
