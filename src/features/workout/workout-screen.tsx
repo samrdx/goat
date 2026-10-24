@@ -1,0 +1,279 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useDatabase } from '@/data/provider';
+import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
+import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
+
+const DEFAULT_REST_SECONDS = 90;
+
+interface Draft {
+  weightKg: number;
+  reps: number;
+}
+
+function draftFrom(set: WorkoutSet | undefined): Draft {
+  return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8 };
+}
+
+export function WorkoutScreen() {
+  const router = useRouter();
+  const { status, repositories } = useDatabase();
+
+  const [session, setSession] = useState<WorkoutSession | null>(null);
+  const [lastByExercise, setLastByExercise] = useState<Record<string, WorkoutSet[]>>({});
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [editing, setEditing] = useState<{
+    sessionExerciseId: string;
+    field: 'weight' | 'reps';
+  } | null>(null);
+  const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!restUntil) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [restUntil]);
+
+  const load = useCallback(async () => {
+    if (!repositories) return;
+    const catalogue = await repositories.exercise.listAll();
+    setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
+
+    const active = await repositories.session.getActiveSession();
+    setSession(active);
+    if (!active) return;
+
+    const last: Record<string, WorkoutSet[]> = {};
+    for (const exercise of active.exercises) {
+      last[exercise.exerciseId] = await repositories.session.getLastSetsForExercise(
+        exercise.exerciseId,
+        1,
+      );
+    }
+    setLastByExercise(last);
+
+    const nextDrafts: Record<string, Draft> = {};
+    for (const exercise of active.exercises) {
+      const persisted = exercise.sets.at(-1);
+      const previous = last[exercise.exerciseId]?.[0];
+      nextDrafts[exercise.id] = draftFrom(persisted ?? previous);
+    }
+    setDrafts((current) => ({ ...nextDrafts, ...current }));
+  }, [repositories]);
+
+  // The exercise picker opens as a modal over this screen, so returning does not
+  // remount it. Reload on focus or the new exercise never appears.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const updateDraft = (sessionExerciseId: string, patch: Partial<Draft>) => {
+    setDrafts((current) => {
+      const base = current[sessionExerciseId] ?? draftFrom(undefined);
+      return { ...current, [sessionExerciseId]: { ...base, ...patch } };
+    });
+  };
+
+  const confirmSet = async (exercise: SessionExercise) => {
+    if (!repositories) return;
+    const draft = drafts[exercise.id] ?? draftFrom(undefined);
+    await repositories.session.logSet({
+      sessionExerciseId: exercise.id,
+      weightKg: draft.weightKg,
+      reps: draft.reps,
+    });
+    setRestUntil(Date.now() + DEFAULT_REST_SECONDS * 1000);
+    setNow(Date.now());
+    await load();
+  };
+
+  const finish = async () => {
+    if (!repositories || !session) return;
+    await repositories.session.completeSession(session.id);
+    await repositories.pr.recomputeForSession(session.id);
+    router.replace('/(tabs)');
+  };
+
+  const remainingSeconds = useMemo(() => {
+    if (!restUntil) return 0;
+    return Math.max(0, Math.ceil((restUntil - now) / 1000));
+  }, [restUntil, now]);
+
+  const editingValue = editing
+    ? (drafts[editing.sessionExerciseId]?.[editing.field === 'weight' ? 'weightKg' : 'reps'] ?? 0)
+    : 0;
+
+  if (status === 'loading') {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.muted}>Abriendo la base…</Text>
+      </View>
+    );
+  }
+
+  if (!session) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.muted} testID="workout-no-session">
+          No hay una sesión activa.
+        </Text>
+        <Button label="Volver" onPress={() => router.replace('/(tabs)')} variant="secondary" />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        {session.exercises.length === 0 ? (
+          <Card
+            title="Sin ejercicios todavía."
+            subtitle="Agregá el primero para empezar a registrar series."
+            testID="workout-empty"
+          />
+        ) : null}
+
+        {session.exercises.map((exercise) => {
+          const draft = drafts[exercise.id] ?? draftFrom(undefined);
+          const previous = lastByExercise[exercise.exerciseId]?.[0];
+          const nextSetNumber = exercise.sets.length + 1;
+
+          return (
+            <View
+              key={exercise.id}
+              style={styles.exerciseBlock}
+              testID={`workout-exercise-${exercise.id}`}
+            >
+              <View style={styles.exerciseHeader}>
+                <Text style={styles.exerciseTitle} numberOfLines={1}>
+                  {names[exercise.exerciseId] ?? exercise.exerciseId}
+                </Text>
+                {previous ? (
+                  <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
+                    Ant: {previous.weightKg} kg × {previous.reps}
+                  </Text>
+                ) : null}
+              </View>
+
+              {exercise.sets.map((set) => (
+                <SetRow
+                  key={set.id}
+                  setNumber={set.setNumber}
+                  weightKg={set.weightKg}
+                  reps={set.reps}
+                  status="completed"
+                  testID={`set-row-${exercise.id}-${set.setNumber}`}
+                />
+              ))}
+
+              <SetRow
+                setNumber={nextSetNumber}
+                weightKg={draft.weightKg}
+                reps={draft.reps}
+                status="active"
+                testID={`set-row-${exercise.id}-${nextSetNumber}`}
+                onPressWeight={() =>
+                  setEditing({ sessionExerciseId: exercise.id, field: 'weight' })
+                }
+                onPressReps={() => setEditing({ sessionExerciseId: exercise.id, field: 'reps' })}
+                onToggleComplete={() => void confirmSet(exercise)}
+              />
+            </View>
+          );
+        })}
+
+        <Button
+          label="Agregar ejercicio"
+          onPress={() => router.push('/exercise-picker')}
+          variant="secondary"
+          testID="workout-add-exercise"
+        />
+        <Button
+          label="Terminar entrenamiento"
+          onPress={() => void finish()}
+          variant="primary"
+          testID="workout-finish"
+        />
+      </ScrollView>
+
+      {remainingSeconds > 0 ? (
+        <View style={styles.timerBar}>
+          <RestTimer
+            remainingSeconds={remainingSeconds}
+            totalSeconds={DEFAULT_REST_SECONDS}
+            onSkip={() => setRestUntil(null)}
+            onAdd15={() => setRestUntil((current) => (current ? current + 15_000 : null))}
+          />
+        </View>
+      ) : null}
+
+      <ValueSheet
+        visible={editing !== null}
+        title={editing?.field === 'reps' ? 'Repeticiones' : 'Peso'}
+        value={editingValue}
+        unit={editing?.field === 'reps' ? 'reps' : 'kg'}
+        onValueChange={(next) => {
+          if (!editing) return;
+          if (editing.field === 'reps') updateDraft(editing.sessionExerciseId, { reps: next });
+          else updateDraft(editing.sessionExerciseId, { weightKg: next });
+        }}
+        onClose={() => setEditing(null)}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.bg },
+  content: { padding: space.lg, gap: space.lg, paddingBottom: space.huge },
+  centered: {
+    flex: 1,
+    backgroundColor: color.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.md,
+    padding: space.lg,
+  },
+  muted: {
+    fontFamily: font.body,
+    fontSize: fontSize.body,
+    color: color.inkSecondary,
+  },
+  exerciseBlock: { gap: space.xs },
+  exerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  exerciseTitle: {
+    flex: 1,
+    fontFamily: font.display,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
+    color: color.ink,
+    textTransform: 'uppercase',
+  },
+  previous: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  timerBar: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
+    backgroundColor: color.bg,
+    borderTopWidth: 1,
+    borderTopColor: color.border,
+    borderRadius: radius.lg,
+  },
+});

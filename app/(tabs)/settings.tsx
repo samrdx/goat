@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDatabase } from '@/data/provider';
 import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
 
 interface RowProps {
@@ -20,6 +22,27 @@ function SettingRow({ label, value, testID }: RowProps) {
 }
 
 export default function SettingsScreen() {
+  const { status, error, repositories } = useDatabase();
+  const [catalogue, setCatalogue] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!repositories) return;
+    let cancelled = false;
+    repositories.exercise
+      .listAll()
+      .then((exercises) => {
+        if (!cancelled) setCatalogue(exercises.length);
+      })
+      .catch(() => {
+        if (!cancelled) setCatalogue(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repositories]);
+
+  const databaseLabel = status === 'ready' ? 'lista' : status === 'error' ? 'error' : 'abriendo';
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.content}>
@@ -31,11 +54,25 @@ export default function SettingsScreen() {
           <SettingRow label="Unidad" value="kg" testID="settings-unit" />
           <View style={styles.divider} />
           <SettingRow label="Descanso" value="90 s" testID="settings-rest-timer" />
+          <View style={styles.divider} />
+          <SettingRow label="Base local" value={databaseLabel} testID="settings-database-status" />
+          <View style={styles.divider} />
+          <SettingRow
+            label="Ejercicios"
+            value={catalogue === null ? '—' : String(catalogue)}
+            testID="settings-catalogue-count"
+          />
         </View>
 
-        <Text style={styles.note}>
-          La app guarda siempre en kilogramos. La unidad de pantalla es solo presentación.
-        </Text>
+        {error ? (
+          <Text style={styles.error} testID="settings-database-error">
+            {error}
+          </Text>
+        ) : (
+          <Text style={styles.note}>
+            La app guarda siempre en kilogramos, en el teléfono, sin conexión.
+          </Text>
+        )}
 
         <Pressable
           accessibilityRole="button"
@@ -91,6 +128,12 @@ const styles = StyleSheet.create({
     fontSize: fontSize.caption,
     lineHeight: lineHeight.caption,
     color: color.inkMuted,
+  },
+  error: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.danger,
   },
   galleryLink: {
     minHeight: space.xxxl + space.lg,

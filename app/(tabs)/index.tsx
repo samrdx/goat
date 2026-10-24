@@ -1,10 +1,58 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useDatabase } from '@/data/provider';
+import { Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 export default function TodayScreen() {
+  const { status, repositories } = useDatabase();
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      if (!repositories) return;
+      repositories.session
+        .getActiveSession()
+        .then((session) => {
+          if (!cancelled) setActiveSessionId(session?.id ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setActiveSessionId(null);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [repositories]),
+  );
+
+  const start = async () => {
+    if (!repositories || starting) return;
+    setStarting(true);
+    try {
+      const session = await repositories.session.startSession();
+      router.push(`/workout/${session.id}`);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const continueSession = () => {
+    if (!activeSessionId) return;
+    router.push(`/workout/${activeSessionId}`);
+  };
+
+  const databaseLabel =
+    status === 'ready'
+      ? 'Base local lista'
+      : status === 'error'
+        ? 'Error de base'
+        : 'Abriendo base';
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -12,22 +60,45 @@ export default function TodayScreen() {
           GOAT
         </Text>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Empezar entrenamiento"
-          testID="home-start-session"
-          onPress={() => router.push('/workout/new')}
-          style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]}
-        >
-          <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
-        </Pressable>
+        {activeSessionId ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Continuar entrenamiento"
+            testID="home-continue-session"
+            onPress={continueSession}
+            style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]}
+          >
+            <Text style={styles.primaryLabel}>Continuar entrenamiento</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Empezar entrenamiento"
+            testID="home-start-session"
+            onPress={() => void start()}
+            style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]}
+          >
+            <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
+          </Pressable>
+        )}
 
-        <View style={styles.card} testID="home-empty-state">
-          <Text style={styles.cardTitle}>Todavía no hay series.</Text>
-          <Text style={styles.cardBody}>
-            Arrancá un entrenamiento y las series quedan guardadas en el teléfono.
-          </Text>
-        </View>
+        {activeSessionId ? (
+          <Card
+            title="Tenés una sesión sin terminar."
+            subtitle="Tus series ya están guardadas en el teléfono."
+            testID="home-active-session"
+          />
+        ) : (
+          <Card
+            title="Todavía no hay series."
+            subtitle="Arrancá un entrenamiento y las series quedan guardadas en el teléfono."
+            testID="home-empty-state"
+          />
+        )}
+
+        <Text style={styles.status} testID="home-database-status">
+          {databaseLabel}
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -56,24 +127,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     color: color.bg,
   },
-  card: {
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.border,
-    padding: space.md,
-    gap: space.xs,
-  },
-  cardTitle: {
-    fontFamily: font.bodySemibold,
-    fontSize: fontSize.body,
-    lineHeight: lineHeight.body,
-    color: color.ink,
-  },
-  cardBody: {
+  status: {
     fontFamily: font.body,
-    fontSize: fontSize.callout,
-    lineHeight: lineHeight.callout,
-    color: color.inkSecondary,
+    fontSize: fontSize.caption,
+    color: color.inkMuted,
   },
 });

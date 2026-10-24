@@ -7,6 +7,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { DatabaseProvider } from '@/data/provider';
 import { color, font, fontSize } from '@/ui/theme';
 
 export default function RootLayout() {
@@ -23,7 +24,7 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <DatabaseProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -38,6 +39,10 @@ export default function RootLayout() {
         <Stack.Screen name="workout/[id]" options={{ title: 'Entrenamiento' }} />
         <Stack.Screen name="exercise/[id]" options={{ title: 'Ejercicio' }} />
         <Stack.Screen
+          name="exercise-picker"
+          options={{ title: 'Elegir ejercicio', presentation: 'modal' }}
+        />
+        <Stack.Screen
           name="gallery"
           options={{
             title: '',
@@ -47,6 +52,6 @@ export default function RootLayout() {
           }}
         />
       </Stack>
-    </>
+    </DatabaseProvider>
   );
 }
