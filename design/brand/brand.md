@@ -74,20 +74,34 @@ Escala (sp): 56 / 44 / 28 / 22 / 17 / 15 / 13 / 11.
 
 ## 6. Logo
 
-Concepto elegido: **"Ram"** (`logo-ram.svg`) — cabeza astada geométrica, monoline
-en los cuernos, masa sólida en el hocico. Sobrevive a 24px, que es la prueba que
-mató a los otros cuatro conceptos explorados.
+### Wordmark (decidido)
 
-Reglas de uso:
+**GOAT** en Barlow Condensed Black (900), mayúsculas, tracking `+1` a 92px
+equivalente. Fuente OFL, bundleable vía `expo-google-fonts`. Archivo de referencia:
+`fonts/BarlowCondensed-Black.ttf`.
+
+Nunca se usa Barlow Condensed Black por debajo de 20px: a ese tamaño los
+contraforma se cierran.
+
+### Símbolo (dos candidatos vivos)
+
+| Candidato | Archivo | Lectura |
+|---|---|---|
+| **Espiral de cuerno** | `candidates/logo-horn.svg` | Cuerno de cabra en espiral. Se lee además como una **G**, que refuerza el nombre. Aguanta 24px con buena masa. |
+| **Cabeza astada** | `candidates/logo-ram.svg` | Cabeza de rumiante geométrica. Muy fuerte a 24px, pero a tamaño grande se lee **toro**, no cabra. |
+
+Comparativa renderizada: `comparison.png`.
+
+### Reglas de uso
 
 - Monocromo siempre. Neón sobre negro, o negro sobre neón. Sin excepciones.
 - No se rota, no se le agregan sombras, no se le pone texto dentro.
-- Área de resguardo: el alto del cuerno a cada lado.
+- Area de resguardo: equivalente al radio del símbolo a cada lado.
 - Tamaño mínimo: 24px de alto en pantalla, 32px en impresión.
 
-El wordmark es **GOAT** en Barlow Condensed 700, tracking `+4%`, todo mayúsculas,
-alineado al baseline del mark. Se compone aparte; no está incrustado en el SVG del
-símbolo.
+El símbolo y el wordmark se componen por separado. Lockup horizontal de referencia:
+`candidates/lockup-horn.svg` (símbolo a la izquierda, 20px de aire, wordmark
+alineado ópticamente al centro del símbolo, no a su baseline).
 
 ## 7. Voz
 
