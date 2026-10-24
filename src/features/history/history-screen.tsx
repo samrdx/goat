@@ -1,0 +1,265 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useDatabase } from '@/data/provider';
+import type { PersonalRecord, WorkoutSession } from '@/domain/types';
+import { sessionVolume } from '@/domain/volume';
+import { Card } from '@/ui/components';
+import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
+
+const SESSION_LIMIT = 20;
+const RECORD_LIMIT = 5;
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short' });
+}
+
+function formatDuration(session: WorkoutSession): string {
+  if (!session.finishedAt) return 'en curso';
+  const minutes = Math.max(
+    0,
+    Math.round(
+      (new Date(session.finishedAt).getTime() - new Date(session.startedAt).getTime()) / 60000,
+    ),
+  );
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function sessionSets(session: WorkoutSession) {
+  return session.exercises.flatMap((exercise) => exercise.sets);
+}
+
+export function HistoryScreen() {
+  const { status, repositories } = useDatabase();
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [records, setRecords] = useState<PersonalRecord[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      if (!repositories) return;
+
+      Promise.all([
+        repositories.session.listRecentSessions(SESSION_LIMIT),
+        repositories.pr.listRecent(RECORD_LIMIT),
+        repositories.exercise.listAll(),
+      ])
+        .then(([loadedSessions, loadedRecords, catalogue]) => {
+          if (cancelled) return;
+          setSessions(loadedSessions.filter((session) => session.finishedAt !== null));
+          setRecords(loadedRecords);
+          setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setSessions([]);
+          setRecords([]);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }, [repositories]),
+  );
+
+  const totals = useMemo(
+    () => ({
+      sessions: sessions.length,
+      volume: sessions.reduce((sum, session) => sum + sessionVolume(sessionSets(session)), 0),
+    }),
+    [sessions],
+  );
+
+  if (status === 'loading') {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.muted}>Abriendo la base…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title} accessibilityRole="header">
+          Historial
+        </Text>
+
+        {sessions.length === 0 ? (
+          <Card
+            title="Sin sesiones todavía."
+            subtitle="Cada entrenamiento que cierres aparece acá."
+            testID="history-empty-state"
+          />
+        ) : (
+          <>
+            <View style={styles.summary} testID="history-summary">
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryValue}>{totals.sessions}</Text>
+                <Text style={styles.summaryLabel}>sesiones</Text>
+              </View>
+              <View style={styles.summaryDivider} />
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryValue}>{Math.round(totals.volume)}</Text>
+                <Text style={styles.summaryLabel}>kg totales</Text>
+              </View>
+            </View>
+
+            {sessions.map((session) => {
+              const sets = sessionSets(session);
+              const volume = sessionVolume(sets);
+              return (
+                <View
+                  key={session.id}
+                  style={styles.sessionCard}
+                  testID={`history-session-${session.id}`}
+                >
+                  <View style={styles.sessionHeader}>
+                    <Text style={styles.sessionDate}>{formatDate(session.startedAt)}</Text>
+                    <Text style={styles.sessionDuration}>{formatDuration(session)}</Text>
+                  </View>
+                  <Text style={styles.sessionMeta}>
+                    {session.exercises.length} ejercicios · {sets.length} series ·{' '}
+                    {Math.round(volume)} kg
+                  </Text>
+                </View>
+              );
+            })}
+          </>
+        )}
+
+        {records.length > 0 ? (
+          <View style={styles.recordsBlock} testID="history-records">
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Récords
+            </Text>
+            {records.map((record) => (
+              <View key={record.id} style={styles.recordRow}>
+                <Text style={styles.recordName} numberOfLines={1}>
+                  {names[record.exerciseId] ?? record.exerciseId}
+                </Text>
+                <Text style={styles.recordValue}>
+                  {record.kind === 'best_1rm_estimate'
+                    ? `${record.value.toFixed(1)} kg est.`
+                    : record.kind === 'max_weight'
+                      ? `${record.value} kg`
+                      : `${record.value} reps`}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.bg },
+  content: { padding: space.lg, gap: space.sm },
+  centered: {
+    flex: 1,
+    backgroundColor: color.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  muted: {
+    fontFamily: font.body,
+    fontSize: fontSize.body,
+    color: color.inkSecondary,
+  },
+  title: {
+    fontFamily: font.display,
+    fontSize: fontSize.title,
+    lineHeight: lineHeight.title,
+    color: color.ink,
+    marginBottom: space.xs,
+  },
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border,
+    padding: space.md,
+    marginBottom: space.xs,
+  },
+  summaryItem: { flex: 1, alignItems: 'center', gap: 2 },
+  summaryDivider: { width: 1, alignSelf: 'stretch', backgroundColor: color.border },
+  summaryValue: {
+    fontFamily: font.display,
+    fontSize: fontSize.title,
+    lineHeight: lineHeight.title,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryLabel: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkMuted,
+  },
+  sessionCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.xxs,
+  },
+  sessionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  sessionDate: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.body,
+    color: color.ink,
+  },
+  sessionDuration: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  sessionMeta: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  recordsBlock: { marginTop: space.lg, gap: space.xs },
+  sectionTitle: {
+    fontFamily: font.display,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
+    color: color.ink,
+    textTransform: 'uppercase',
+  },
+  recordRow: {
+    minHeight: space.xxxl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.border,
+  },
+  recordName: {
+    flex: 1,
+    fontFamily: font.body,
+    fontSize: fontSize.callout,
+    color: color.ink,
+  },
+  recordValue: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    color: color.accent,
+    fontVariant: ['tabular-nums'],
+  },
+});

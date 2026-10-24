@@ -9,7 +9,9 @@
       "!.agents",
       "!.atl",
       "!assets",
-      "!expo-env.d.ts"
+      "!expo-env.d.ts",
+      "!android",
+      "!ios"
     ]
   },
   "overrides": [
