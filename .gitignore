@@ -1,0 +1,14 @@
+# Agent & tooling caches
+.atl/
+
+# Dependencies
+node_modules/
+
+# Expo & build outputs
+.expo/
+dist/
+web-build/
+
+# Logs & OS artifacts
+*.log
+.DS_Store

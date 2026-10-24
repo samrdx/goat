@@ -90,6 +90,18 @@ src/
 SQLite; mañana un adapter remoto se enchufa sin tocar pantallas. Esa es toda la
 preparación para escalar que necesitamos hoy.
 
+## 4.1 Arquitectura Agéntica y Worktrees (OpenCode + Pi + Antigravity)
+
+El desarrollo se coordina entre tres agentes residentes en Orca sobre git worktrees independientes, divididos por fronteras de Clean Architecture (nunca por sistema operativo iOS vs Android, ya que Expo comparte el ~98% del código y dividir por plataforma produciría conflictos continuos en `src/ui/` y `app/`):
+
+| Agente | Worktree en Orca | Rama / Slice | Superficie de edición permitida | Rol principal |
+|---|---|---|---|---|
+| `opencode` | `/home/samrdx/orca/projects/goat` | `main` / integración | `PLAN.md`, `AGENTS.md`, `odd/**`, `app/**`, `package.json`, `src/data/repositories/*.ts` (interfaces), flujos E2E | Coordinador e integrador: congela contratos de repositorios y tema en `main`, conecta rutas de Expo Router en `app/**`, integra las ramas de `pi` y `antigravity`, y ejecuta la verificación en Android (`adb`/emulador) e iPhone (Expo Go) |
+| `pi` | `/home/samrdx/orca/workspaces/goat/pi` | `samrdx/pi` (`feat/data-*`) | `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**` | Backend local y dominio: lógica pura en TypeScript (`pr.ts`, `volume.ts`), schema y migraciones Drizzle sobre SQLite, implementaciones de repositorios y tests unitarios en memoria. Sin edición de UI |
+| `antigravity` | `/home/samrdx/orca/workspaces/goat/agy` | `samrdx/agy` (`feat/ui-*`) | `design/**`, `src/ui/**`, `src/features/**` (componentes presentacionales y hooks) | Sistema de diseño y UI móvil: implementa las 6 primitivas (`Button`, `Card`, `Stepper`, `SetRow`, `RestTimer`, `PRBadge`), micro-interacciones con Reanimated y vistas de features consumiendo interfaces de repositorios. Sin acceso directo a SQLite |
+
+**Skills del proyecto (`.agents/skills/`):** todos los skills viven unificados como archivos reales bajo `.agents/skills/` para compartirse entre los tres worktrees sin enlaces simbólicos rotos (`goat-design`, `design-mobile-apps`, `brainstorming`, `vercel-react-native-skills`, `animate-expo`, `expo-ui`, `expo-native-ui`, `expo-router`, `expo-dev-client`, `expo-examples`, `drizzle-orm-patterns`, `react-native-testing`, `limrun-maestro-testing`, `agent-browser`, `find-skills`). Ver `AGENTS.md` para la matriz de activación por agente.
+
 ## 5. Modelo de datos
 
 ```sql
