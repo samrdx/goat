@@ -95,6 +95,10 @@ export const size = {
   setRow: 64,
   tabBar: 84,
   icon: 24,
+  /** 1px hairline for dividers and outlined controls. A token, not arithmetic. */
+  hairline: 1,
+  /** 2px left bar marking the active set. */
+  activeBar: 2,
 } as const;
 
 export const motion = {
