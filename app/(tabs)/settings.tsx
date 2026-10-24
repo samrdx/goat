@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
@@ -35,6 +36,17 @@ export default function SettingsScreen() {
         <Text style={styles.note}>
           La app guarda siempre en kilogramos. La unidad de pantalla es solo presentación.
         </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir galería de componentes"
+          testID="settings-open-gallery"
+          onPress={() => router.push('/gallery')}
+          style={({ pressed }) => [styles.galleryLink, pressed && styles.galleryLinkPressed]}
+        >
+          <Text style={styles.galleryLinkLabel}>Galería de componentes</Text>
+          <Text style={styles.galleryLinkHint}>Design system en el dispositivo</Text>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -78,6 +90,27 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     fontSize: fontSize.caption,
     lineHeight: lineHeight.caption,
+    color: color.inkMuted,
+  },
+  galleryLink: {
+    minHeight: space.xxxl + space.lg,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.border,
+    paddingHorizontal: space.md,
+    justifyContent: 'center',
+    gap: space.xxs,
+  },
+  galleryLinkPressed: { backgroundColor: color.surfaceRaised },
+  galleryLinkLabel: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.body,
+    color: color.ink,
+  },
+  galleryLinkHint: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
     color: color.inkMuted,
   },
 });
