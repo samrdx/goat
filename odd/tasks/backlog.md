@@ -24,7 +24,7 @@ The app can store a workout. It cannot yet **record** one: there is no active-wo
    Evidence: reported data loss in Strong and Fitbod when a session is abandoned by navigation.
    Status: `getActiveSession()` exists and is tested; this is wiring only.
 
-3. **PARTIAL — Rest timer.** The countdown now starts on set completion and is derived from a wall-clock deadline (`restUntil`), so it stays correct after the app is backgrounded or the interval is throttled. **The background notification is blocked**: `expo-notifications@58.1.6` throws `Cannot find native module 'ExpoTopicSubscriptionModule'` when evaluated in Expo Go, and the throw surfaces as a global uncaught error that a dynamic import cannot catch. `Constants.executionEnvironment` does not identify Expo Go here either. The dependency was removed rather than shipped broken. Unblocking requires a **dev build** (`npx expo run:android`), which is its own workstream.
+3. **DONE (dev build) — Rest timer with a background notification.** The countdown now starts on set completion and is derived from a wall-clock deadline (`restUntil`), so it stays correct after the app is backgrounded or the interval is throttled. **The background notification is blocked**: `expo-notifications@58.1.6` throws `Cannot find native module 'ExpoTopicSubscriptionModule'` when evaluated in Expo Go, and the throw surfaces as a global uncaught error that a dynamic import cannot catch. `Constants.executionEnvironment` does not identify Expo Go here either. Now that the project builds its own APK (`npx expo run:android`, JDK 21 from Android Studio's JBR), `expo-notifications` is reinstated: the timer schedules one local notification on set confirm, cancels and reschedules on `+15 s`, and cancels on skip or session close. Jest cannot load it, so the file/share side lives in `src/features/settings/export-backup.ts`-style isolation.
 
 4. **DONE — Previous-session sub-label.** A muted `Ant: 80 kg × 8` line under the exercise header so the lifter sees the target without leaving the screen.
    Evidence: reviewers of the anchor app revolted when an update hid previous sets.
@@ -33,9 +33,16 @@ The app can store a workout. It cannot yet **record** one: there is no active-wo
 ## P1 — closes real gaps, after the loop works
 
 1. **Repeat last workout.** *Not implemented* — the report was wrong. Requires a new `SessionRepository.repeatSession(sourceSessionId)` that clones exercises and set structure in one transaction, plus a test.
-2. **JSON export/import.** All six tables to a versioned file, import in one transaction. This is the only backup story a no-cloud app has.
+2. **DONE — JSON export/import.** All six tables to a versioned file (`BACKUP_VERSION`), exported through the system share sheet, imported by replacing the database after a destructive confirm. Four tests cover the round trip, restore into an empty database, replacement versus merge, and rejection of foreign or newer files.
 3. **Custom exercise creation**, surfaced when a catalogue search returns nothing. `createCustom` already exists and is tested.
 4. **Warmup toggle in `ValueSheet`.** Column `is_warmup` and PR filtering already exist; only the control is missing.
+
+## Build facts worth remembering
+
+- Native builds need `JAVA_HOME=/opt/android-studio/jbr` (JDK 21). The system JDK 27 breaks the Android Gradle toolchain.
+- A full rebuild is about six minutes; adding a native module requires `npx expo prebuild --clean` first.
+- `android/` and `ios/` are gitignored (CNG) and must also be excluded from Biome.
+- The emulator's 5.8G data partition fills up; `adb install --streaming` plus removing unused apps is the workaround.
 
 ## P2 — later, only with evidence
 

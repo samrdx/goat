@@ -1,9 +1,14 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { importBackup, parseBackup } from '@/data/backup';
+import { getDatabase } from '@/data/client';
 import { useDatabase } from '@/data/provider';
+import { exportBackupFile } from '@/features/settings/export-backup';
 import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
 
 interface RowProps {
@@ -43,6 +48,63 @@ export default function SettingsScreen() {
 
   const databaseLabel = status === 'ready' ? 'lista' : status === 'error' ? 'error' : 'abriendo';
 
+  const runExport = useCallback(async () => {
+    try {
+      await exportBackupFile(getDatabase().db);
+    } catch (cause) {
+      Alert.alert(
+        'No se pudo exportar',
+        cause instanceof Error ? cause.message : 'Error desconocido',
+      );
+    }
+  }, []);
+
+  const runImport = useCallback(async () => {
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled || !picked.assets[0]) return;
+
+      const raw = await new File(picked.assets[0].uri).text();
+      const backup = parseBackup(raw);
+
+      Alert.alert(
+        'Reemplazar todo el historial',
+        'El respaldo borra las sesiones y ejercicios actuales y pone los del archivo. No se puede deshacer.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Importar',
+            style: 'destructive',
+            onPress: () => {
+              void (async () => {
+                try {
+                  await importBackup(getDatabase().db, backup);
+                  if (repositories) {
+                    setCatalogue((await repositories.exercise.listAll()).length);
+                  }
+                  Alert.alert(
+                    'Respaldo importado',
+                    'Reabrí la app para ver el historial restaurado.',
+                  );
+                } catch (cause) {
+                  Alert.alert(
+                    'No se pudo importar',
+                    cause instanceof Error ? cause.message : 'Error desconocido',
+                  );
+                }
+              })();
+            },
+          },
+        ],
+      );
+    } catch (cause) {
+      Alert.alert('Archivo inválido', cause instanceof Error ? cause.message : 'Error desconocido');
+    }
+  }, [repositories]);
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.content}>
@@ -73,6 +135,28 @@ export default function SettingsScreen() {
             La app guarda siempre en kilogramos, en el teléfono, sin conexión.
           </Text>
         )}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Exportar respaldo"
+          testID="settings-export-backup"
+          onPress={() => void runExport()}
+          style={({ pressed }) => [styles.galleryLink, pressed && styles.galleryLinkPressed]}
+        >
+          <Text style={styles.galleryLinkLabel}>Exportar respaldo</Text>
+          <Text style={styles.galleryLinkHint}>Archivo JSON con todo tu historial</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Importar respaldo"
+          testID="settings-import-backup"
+          onPress={() => void runImport()}
+          style={({ pressed }) => [styles.galleryLink, pressed && styles.galleryLinkPressed]}
+        >
+          <Text style={styles.galleryLinkLabel}>Importar respaldo</Text>
+          <Text style={styles.galleryLinkHint}>Reemplaza el historial actual</Text>
+        </Pressable>
 
         <Pressable
           accessibilityRole="button"

@@ -7,6 +7,7 @@ import { useDatabase } from '@/data/provider';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
 
 const DEFAULT_REST_SECONDS = 90;
 
@@ -32,6 +33,7 @@ export function WorkoutScreen() {
     field: 'weight' | 'reps';
   } | null>(null);
   const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [restNotificationId, setRestNotificationId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -92,10 +94,31 @@ export function WorkoutScreen() {
     });
 
     // The countdown is derived from a wall-clock deadline, so it stays correct
-    // after the app is backgrounded or the JS timer is throttled.
+    // after the app is backgrounded or the JS timer is throttled. The OS
+    // notification is scheduled afterwards and never blocks the timer.
     setRestUntil(Date.now() + DEFAULT_REST_SECONDS * 1000);
     setNow(Date.now());
+
+    void (async () => {
+      await cancelRestFinished(restNotificationId);
+      const id = await scheduleRestFinished(DEFAULT_REST_SECONDS);
+      setRestNotificationId(id);
+    })();
+
     await load();
+  };
+
+  const stopRest = async (rescheduleForSeconds?: number) => {
+    await cancelRestFinished(restNotificationId);
+    setRestNotificationId(null);
+    if (rescheduleForSeconds && rescheduleForSeconds > 0) {
+      setRestUntil(Date.now() + rescheduleForSeconds * 1000);
+      setNow(Date.now());
+      const id = await scheduleRestFinished(rescheduleForSeconds);
+      setRestNotificationId(id);
+    } else {
+      setRestUntil(null);
+    }
   };
 
   const removeExercise = async (exercise: SessionExercise) => {
@@ -118,7 +141,7 @@ export function WorkoutScreen() {
 
   const finish = async () => {
     if (!repositories || !session) return;
-    setRestUntil(null);
+    await stopRest();
     await repositories.session.completeSession(session.id);
     await repositories.pr.recomputeForSession(session.id);
     router.replace('/(tabs)');
@@ -245,8 +268,8 @@ export function WorkoutScreen() {
           <RestTimer
             remainingSeconds={remainingSeconds}
             totalSeconds={DEFAULT_REST_SECONDS}
-            onSkip={() => setRestUntil(null)}
-            onAdd15={() => setRestUntil((current) => (current ? current + 15_000 : null))}
+            onSkip={() => void stopRest()}
+            onAdd15={() => void stopRest(remainingSeconds + 15)}
           />
         </View>
       ) : null}
