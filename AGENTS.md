@@ -67,3 +67,12 @@ The full strategy lives in `docs/testing-strategy.md`. Non-negotiables for every
 - RNTL queries prefer `getByRole` / `getByLabelText`; `getByTestId` is the last resort.
 - The agent that writes production code writes its tests in the same commit. `opencode` rejects a branch whose owner skipped tests instead of backfilling them.
 - Numeric text always asserts `fontVariant: ['tabular-nums']`.
+
+## 7. Navigation & Flow Contract
+
+Full rules: `docs/ux-flow-rules.md`. Binding for every agent:
+
+- **No dead ends.** Any route opened with `router.push` keeps its stack header with a back control, or renders its own visible close affordance. Hiding `headerShown` without one is a defect.
+- **Back never destroys work.** The active session lives in SQLite from the first set; leaving a screen must not discard it.
+- **Two taps to log, no typing to correct.** Confirming a set is one tap. Correcting a value opens the `ValueSheet`, which reuses `Stepper` with the current value pre-loaded.
+- **Inline controls must earn their space.** A control may be added to `SetRow` only if it keeps every target at 56dp inside the 64dp row at 411dp width. Today the row is already full.
