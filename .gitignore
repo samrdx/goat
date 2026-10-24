@@ -15,3 +15,8 @@ web-build/
 # Logs & OS artifacts
 *.log
 .DS_Store
+
+# Expo generated & local install artifacts
+expo-env.d.ts
+*.tsbuildinfo
+package-lock.json

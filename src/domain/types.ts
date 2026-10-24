@@ -1,0 +1,78 @@
+/**
+ * Frozen domain contracts shared by every Goat worktree.
+ *
+ * `pi` implements these against SQLite + Drizzle; `antigravity` consumes them
+ * through the repository interfaces. Do not import `expo-sqlite` from here.
+ */
+
+export type MuscleGroup =
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'quads'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'core'
+  | 'forearms';
+
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'other';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  primaryMuscle: MuscleGroup;
+  equipment: Equipment;
+  isCustom: boolean;
+  createdAt: string;
+}
+
+export interface WorkoutSet {
+  id: string;
+  sessionExerciseId: string;
+  setNumber: number;
+  /** Always kilograms. Display conversion happens in the UI layer only. */
+  weightKg: number;
+  reps: number;
+  /** Reps in reserve, when the lifter logged it. */
+  rir: number | null;
+  isWarmup: boolean;
+  completedAt: string;
+}
+
+export interface SessionExercise {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  position: number;
+  notes: string | null;
+  sets: WorkoutSet[];
+}
+
+export interface WorkoutSession {
+  id: string;
+  startedAt: string;
+  finishedAt: string | null;
+  notes: string | null;
+  exercises: SessionExercise[];
+}
+
+export type PersonalRecordKind = 'max_weight' | 'max_reps_at_weight' | 'best_1rm_estimate';
+
+export interface PersonalRecord {
+  id: string;
+  exerciseId: string;
+  kind: PersonalRecordKind;
+  value: number;
+  setId: string;
+  achievedAt: string;
+}
+
+export interface AppSettings {
+  /** Base unit is always kg; this only drives formatting. */
+  displayUnit: 'kg';
+  restSeconds: number;
+  keepAwakeDuringWorkout: boolean;
+}
