@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" fill="none">
+  <title>Goat — concept A2 "Ram": horned head, narrow muzzle</title>
+  <path d="M35 44 C 21 38, 12 26, 15 8" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M61 44 C 75 38, 84 26, 81 8" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M36 43 H60 L55 61 L48 81 L41 61 Z" fill="currentColor"/>
+</svg>
