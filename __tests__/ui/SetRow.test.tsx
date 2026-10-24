@@ -1,0 +1,116 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { SetRow } from '@/ui/components';
+import { color, font, fontSize, size } from '@/ui/theme';
+
+describe('SetRow', () => {
+  it('renders minimum required props with 64px height, >=56px controls, tabular-nums, and S8 testIDs', async () => {
+    const onToggleComplete = jest.fn();
+    await render(
+      <SetRow setNumber={1} weightKg={100} reps={8} onToggleComplete={onToggleComplete} />,
+    );
+
+    const weightButton = screen.getByRole('button', { name: 'Peso serie 1: 100 kg' });
+    const repsButton = screen.getByRole('button', { name: 'Repeticiones serie 1: 8 reps' });
+    const checkButton = screen.getByRole('checkbox', { name: 'Completar serie 1' });
+    const setNumberText = screen.getByText('1');
+    const weightText = screen.getByText('100 kg');
+    const repsText = screen.getByText('8 reps');
+
+    expect(weightButton).toBeOnTheScreen();
+    expect(repsButton).toBeOnTheScreen();
+    expect(checkButton).toBeOnTheScreen();
+
+    expect(weightButton).toHaveProp('testID', 'set-row-weight-1');
+    expect(repsButton).toHaveProp('testID', 'set-row-reps-1');
+    expect(checkButton).toHaveProp('testID', 'set-row-check-1');
+
+    expect(weightButton).toHaveStyle({
+      minWidth: size.touchMin,
+      minHeight: size.touchMin,
+    });
+    expect(repsButton).toHaveStyle({
+      minWidth: size.touchMin,
+      minHeight: size.touchMin,
+    });
+    expect(checkButton).toHaveStyle({
+      width: size.touchMin,
+      height: size.touchMin,
+      minWidth: size.touchMin,
+      minHeight: size.touchMin,
+    });
+
+    expect(setNumberText).toHaveStyle({
+      color: color.inkSecondary,
+      fontSize: fontSize.callout,
+      fontVariant: ['tabular-nums'],
+    });
+    expect(weightText).toHaveStyle({
+      color: color.ink,
+      fontFamily: font.bodySemibold,
+      fontSize: fontSize.body,
+      fontVariant: ['tabular-nums'],
+    });
+    expect(repsText).toHaveStyle({
+      color: color.ink,
+      fontFamily: font.bodySemibold,
+      fontSize: fontSize.body,
+      fontVariant: ['tabular-nums'],
+    });
+
+    const row = screen.getByTestId('set-row');
+    expect(row).toHaveStyle({
+      height: size.setRow,
+      minHeight: size.setRow,
+      backgroundColor: color.surface,
+    });
+  });
+
+  it('handles weight step, reps step, and completion check interactions', async () => {
+    const onWeightChange = jest.fn();
+    const onRepsChange = jest.fn();
+    const onToggleComplete = jest.fn();
+
+    await render(
+      <SetRow
+        setNumber={1}
+        weightKg={80}
+        reps={5}
+        onWeightChange={onWeightChange}
+        onRepsChange={onRepsChange}
+        onToggleComplete={onToggleComplete}
+      />,
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Peso serie 1: 80 kg' }));
+    expect(onWeightChange).toHaveBeenCalledWith(82.5);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Repeticiones serie 1: 5 reps' }));
+    expect(onRepsChange).toHaveBeenCalledWith(6);
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Completar serie 1' }));
+    expect(onToggleComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies active and completed state visual tokens properly', async () => {
+    await render(<SetRow setNumber={2} weightKg={120} reps={5} status="active" />);
+
+    expect(screen.getByTestId('set-row')).toHaveStyle({
+      backgroundColor: color.surfaceRaised,
+    });
+
+    await screen.rerender(<SetRow setNumber={2} weightKg={120} reps={5} status="completed" />);
+
+    const completedCheck = screen.getByRole('checkbox', {
+      name: 'Serie 2 completada',
+      checked: true,
+    });
+    expect(completedCheck).toHaveStyle({
+      backgroundColor: color.accentSubtle,
+      borderColor: color.accent,
+    });
+    expect(screen.getByText('120 kg')).toHaveStyle({
+      color: color.inkSecondary,
+      fontVariant: ['tabular-nums'],
+    });
+  });
+});
