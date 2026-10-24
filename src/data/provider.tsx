@@ -1,0 +1,68 @@
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+
+import { getDatabase, initializeDatabase } from '@/data/client';
+import type { ExerciseRepository } from '@/data/repositories/exercise.repository';
+import { createExerciseRepository } from '@/data/repositories/exercise.repository.impl';
+import type { PrRepository } from '@/data/repositories/pr.repository';
+import { createPrRepository } from '@/data/repositories/pr.repository.impl';
+import type { SessionRepository } from '@/data/repositories/session.repository';
+import { createSessionRepository } from '@/data/repositories/session.repository.impl';
+
+export interface Repositories {
+  exercise: ExerciseRepository;
+  session: SessionRepository;
+  pr: PrRepository;
+}
+
+export type DatabaseStatus = 'loading' | 'ready' | 'error';
+
+interface DatabaseContextValue {
+  status: DatabaseStatus;
+  error: string | null;
+  repositories: Repositories | null;
+}
+
+const DatabaseContext = createContext<DatabaseContextValue>({
+  status: 'loading',
+  error: null,
+  repositories: null,
+});
+
+export function DatabaseProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<DatabaseStatus>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [repositories, setRepositories] = useState<Repositories | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    initializeDatabase()
+      .then(() => {
+        if (cancelled) return;
+        const { db } = getDatabase();
+        setRepositories({
+          exercise: createExerciseRepository(db),
+          session: createSessionRepository(db),
+          pr: createPrRepository(db),
+        });
+        setStatus('ready');
+      })
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+        setStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const value = useMemo(() => ({ status, error, repositories }), [status, error, repositories]);
+
+  return <DatabaseContext.Provider value={value}>{children}</DatabaseContext.Provider>;
+}
+
+export function useDatabase(): DatabaseContextValue {
+  return useContext(DatabaseContext);
+}

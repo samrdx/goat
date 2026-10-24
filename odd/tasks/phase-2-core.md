@@ -24,9 +24,9 @@
 
 ## Tasks
 
-- [x] **T1a — Domain + schema** (`src/domain/pr.ts`, `src/domain/volume.ts`, `src/data/schema.ts`, `src/data/db.ts`, exercise repository) — 42 tests green, real SQLite via better-sqlite3 in Jest and expo-sqlite on device. Commit `PENDING`.
-- [ ] **T1b — Remaining data core** (session repository, PR repository, 60-exercise seed, kill-recovery test)
-- [ ] **T1 — Data core (original scope)** (`pi` worktree, owner reassigned to `opencode`, surface `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**`): S1–S6. Tests: PR math, volume, repository contract against in-memory SQLite, migration from empty DB, kill-recovery. Route: inline by `opencode`. Deferred behind the UX/UI phase.
+- [x] **T1a — Domain + schema** (`src/domain/pr.ts`, `src/domain/volume.ts`, `src/data/schema.ts`, `src/data/db.ts`, exercise repository) — commit `29b89e6`.
+- [x] **T1b — Remaining data core** (session repository, PR repository with materialization on close, idempotent 60-exercise seed, kill-recovery test) — 55 tests green across 13 suites.
+- [x] **T1 — Data core** — complete. Device wiring (`src/data/client.ts`, `src/data/provider.tsx`) verified on the Pixel_7 emulator: Ajustes reports `Base local: lista` and `Ejercicios: 60`. (`pi` worktree, owner reassigned to `opencode`, surface `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**`): S1–S6. Tests: PR math, volume, repository contract against in-memory SQLite, migration from empty DB, kill-recovery. Route: inline by `opencode`. Deferred behind the UX/UI phase.
 - [x] **T2 — UI primitives** (`agy` worktree, owner `antigravity`, surface `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`): S7–S10. Tests: RNTL for each primitive, accessible name, touch-size assertion, tabular-nums assertion. Route: manual, user-run in the Antigravity IDE. Handoff: `odd/handoffs/agy-phase-2.md`. Orca `--agent antigravity` was attempted and failed at `agent_readiness` (the installed binary is the Electron IDE v2.0.6 with no terminal agent mode); dispatch `ctx_848844d14908` was released. Delivered via `agy -p` (Antigravity CLI, `gemini-4-argon-high`, 630 s, `--dangerously-skip-permissions`) in commit `25f8fb0`; integrated in `0945e90`.
 - [ ] **T3 — Integration** (`opencode`): merge both branches, wire screens in `app/**`, run `npm run verify` plus Android emulator and iPhone Expo Go smoke. Route: inline.
 - [ ] **T4 — Seam check**: run the full suite once on integrated `main` and confirm no file outside each owner's surface changed.
