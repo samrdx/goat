@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { PersonalRecordKind } from '@/domain/types';
-import { Button, Card, PRBadge, RestTimer, SetRow, Stepper } from '@/ui/components';
+import { Button, Card, PRBadge, RestTimer, SetRow, Stepper, ValueSheet } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -33,6 +33,7 @@ export function GalleryScreen() {
   const [rowWeight, setRowWeight] = useState(100);
   const [rowReps, setRowReps] = useState(5);
   const [remaining, setRemaining] = useState(75);
+  const [editing, setEditing] = useState<'weight' | 'reps' | null>(null);
 
   const prKinds: PersonalRecordKind[] = ['max_weight', 'max_reps_at_weight', 'best_1rm_estimate'];
 
@@ -107,8 +108,8 @@ export function GalleryScreen() {
             weightKg={rowWeight}
             reps={rowReps}
             status="active"
-            onWeightChange={setRowWeight}
-            onRepsChange={setRowReps}
+            onPressWeight={() => setEditing('weight')}
+            onPressReps={() => setEditing('reps')}
           />
           <Text style={styles.caption}>completada</Text>
           <SetRow setNumber={3} weightKg={120} reps={5} status="completed" />
@@ -134,6 +135,15 @@ export function GalleryScreen() {
           ))}
         </Section>
 
+        <ValueSheet
+          visible={editing !== null}
+          title={editing === 'reps' ? 'Repeticiones' : 'Peso'}
+          value={editing === 'reps' ? rowReps : rowWeight}
+          unit={editing === 'reps' ? 'reps' : 'kg'}
+          onValueChange={editing === 'reps' ? setRowReps : setRowWeight}
+          onClose={() => setEditing(null)}
+        />
+
         <Text style={styles.footer}>
           Galería de desarrollo. No se publica: existe para revisar el sistema en el dispositivo
           real.
@@ -145,7 +155,7 @@ export function GalleryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
-  content: { padding: space.lg, gap: space.xxl, paddingBottom: space.huge },
+  content: { padding: space.lg, paddingTop: space.xxxl, gap: space.xxl, paddingBottom: space.huge },
   brand: {
     fontFamily: font.display,
     fontSize: fontSize.display,

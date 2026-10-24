@@ -3,9 +3,6 @@ import { color, font, fontSize, lineHeight, radius, size, space } from '../theme
 
 const BORDER_WIDTH = size.hairline;
 const ACTIVE_BAR_WIDTH = size.activeBar;
-const DEFAULT_WEIGHT_STEP = 2.5;
-const DEFAULT_REPS_STEP = 1;
-const ROUNDING_FACTOR = 100;
 
 export type SetRowStatus = 'pending' | 'active' | 'completed';
 
@@ -18,12 +15,8 @@ export interface SetRowProps {
   active?: boolean;
   onToggleComplete?: () => void;
   onComplete?: () => void;
-  onWeightChange?: (nextWeightKg: number) => void;
-  onRepsChange?: (nextReps: number) => void;
   onPressWeight?: () => void;
   onPressReps?: () => void;
-  weightStep?: number;
-  repsStep?: number;
   testID?: string;
 }
 
@@ -49,32 +42,16 @@ export function SetRow({
   active,
   onToggleComplete,
   onComplete,
-  onWeightChange,
-  onRepsChange,
   onPressWeight,
   onPressReps,
-  weightStep = DEFAULT_WEIGHT_STEP,
-  repsStep = DEFAULT_REPS_STEP,
   testID = 'set-row',
 }: SetRowProps) {
   const resolvedStatus = resolveStatus(status, completed, active);
   const isActive = resolvedStatus === 'active';
   const isCompleted = resolvedStatus === 'completed';
 
-  const handlePressWeight = () => {
-    onPressWeight?.();
-    if (onWeightChange) {
-      const nextWeight = Math.round((weightKg + weightStep) * ROUNDING_FACTOR) / ROUNDING_FACTOR;
-      onWeightChange(nextWeight);
-    }
-  };
-
-  const handlePressReps = () => {
-    onPressReps?.();
-    if (onRepsChange) {
-      onRepsChange(reps + repsStep);
-    }
-  };
+  // Pressing a value never mutates it: the parent opens the ValueSheet so the
+  // correction stays deliberate and the row keeps its single-line layout.
 
   const handleToggleComplete = () => {
     onToggleComplete?.();
@@ -99,7 +76,7 @@ export function SetRow({
         testID={`set-row-weight-${setNumber}`}
         accessibilityRole="button"
         accessibilityLabel={`Peso serie ${setNumber}: ${weightKg} kg`}
-        onPress={handlePressWeight}
+        onPress={() => onPressWeight?.()}
         style={({ pressed }) => [styles.valueButton, pressed ? styles.valueButtonPressed : null]}
       >
         <Text style={[styles.dataText, isCompleted ? styles.dataTextCompleted : null]}>
@@ -111,7 +88,7 @@ export function SetRow({
         testID={`set-row-reps-${setNumber}`}
         accessibilityRole="button"
         accessibilityLabel={`Repeticiones serie ${setNumber}: ${reps} reps`}
-        onPress={handlePressReps}
+        onPress={() => onPressReps?.()}
         style={({ pressed }) => [styles.valueButton, pressed ? styles.valueButtonPressed : null]}
       >
         <Text style={[styles.dataText, isCompleted ? styles.dataTextCompleted : null]}>

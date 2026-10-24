@@ -65,9 +65,9 @@ describe('SetRow', () => {
     });
   });
 
-  it('handles weight step, reps step, and completion check interactions', async () => {
-    const onWeightChange = jest.fn();
-    const onRepsChange = jest.fn();
+  it('delegates value presses to the parent instead of mutating them', async () => {
+    const onPressWeight = jest.fn();
+    const onPressReps = jest.fn();
     const onToggleComplete = jest.fn();
 
     await render(
@@ -75,17 +75,21 @@ describe('SetRow', () => {
         setNumber={1}
         weightKg={80}
         reps={5}
-        onWeightChange={onWeightChange}
-        onRepsChange={onRepsChange}
+        onPressWeight={onPressWeight}
+        onPressReps={onPressReps}
         onToggleComplete={onToggleComplete}
       />,
     );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Peso serie 1: 80 kg' }));
-    expect(onWeightChange).toHaveBeenCalledWith(82.5);
+    expect(onPressWeight).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Repeticiones serie 1: 5 reps' }));
-    expect(onRepsChange).toHaveBeenCalledWith(6);
+    expect(onPressReps).toHaveBeenCalledTimes(1);
+
+    // Pressing a value must never change it on its own: correction lives in ValueSheet.
+    expect(screen.getByText('80 kg')).toBeOnTheScreen();
+    expect(screen.getByText('5 reps')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Completar serie 1' }));
     expect(onToggleComplete).toHaveBeenCalledTimes(1);
