@@ -83,25 +83,25 @@ equivalente. Fuente OFL, bundleable vía `expo-google-fonts`. Archivo de referen
 Nunca se usa Barlow Condensed Black por debajo de 20px: a ese tamaño los
 contraforma se cierran.
 
-### Símbolo (dos candidatos vivos)
+### Símbolo (decidido)
 
-| Candidato | Archivo | Lectura |
-|---|---|---|
-| **Espiral de cuerno** | `candidates/logo-horn.svg` | Cuerno de cabra en espiral. Se lee además como una **G**, que refuerza el nombre. Aguanta 24px con buena masa. |
-| **Cabeza astada** | `candidates/logo-ram.svg` | Cabeza de rumiante geométrica. Muy fuerte a 24px, pero a tamaño grande se lee **toro**, no cabra. |
+**Espiral de cuerno** (`logo-mark.svg`) — cinta en espiral de grosor decreciente
+que representa el cuerno de cabra y funciona en doble lectura como una **G**.
+Aguanta 24px de alto con silueta limpia y sin confundirse con un toro.
 
-Comparativa renderizada: `comparison.png`.
+Vista previa renderizada: `logo-preview.png`. Las iteraciones descartadas quedan
+en `explorations/`.
 
 ### Reglas de uso
 
 - Monocromo siempre. Neón sobre negro, o negro sobre neón. Sin excepciones.
 - No se rota, no se le agregan sombras, no se le pone texto dentro.
-- Area de resguardo: equivalente al radio del símbolo a cada lado.
+- Área de resguardo: equivalente al radio del símbolo a cada lado.
 - Tamaño mínimo: 24px de alto en pantalla, 32px en impresión.
 
-El símbolo y el wordmark se componen por separado. Lockup horizontal de referencia:
-`candidates/lockup-horn.svg` (símbolo a la izquierda, 20px de aire, wordmark
-alineado ópticamente al centro del símbolo, no a su baseline).
+El símbolo y el wordmark se componen por separado. Lockup horizontal oficial:
+`logo-lockup.svg` (símbolo a la izquierda, 20px de aire, wordmark alineado
+ópticamente al centro del símbolo, no a su baseline).
 
 ## 7. Voz
 
