@@ -17,13 +17,15 @@ construye para eso**: se construye para usarse en el gym este mes.
 | Hecho | Consecuencia |
 |---|---|
 | El desarrollo es en Linux (CachyOS) | No hay Xcode. Compilar iOS localmente es imposible. |
-| Hay un iPhone personal | Se prueba con **Expo Go** vía QR, sin build nativo. |
-| Hay emulador Android + un Android físico | Se prueba con `adb` y Expo Go / dev build local. |
+| Hay emulador Android + un Android físico | **Target primario de build y test** vía `adb` y Expo Go / dev build local. |
+| Hay un iPhone personal | **Dispositivo de validación diaria** con **Expo Go** (gratis, vía QR, sin build nativo). |
+| Runtime de host: Node 26 (`npm` / `npx`) | Se usa `npm` / `npx` como gestor y runner (`bun` no está instalado actualmente en `PATH`). |
 | Sin Apple Developer Program | Nada de HealthKit, widgets ni dev builds en iPhone. |
 | Presupuesto: $0 | Free tier de todo. |
 
 **Decisión derivada:** Expo + React Native + TypeScript. Es el único stack que
-permite iterar en el iPhone físico desde Linux sin pagar ni comprar hardware.
+permite compilar/testear en Android como target primario e iterar a diario en el
+iPhone físico vía Expo Go desde Linux sin pagar ni comprar hardware.
 
 ## 3. Stack
 
@@ -42,8 +44,8 @@ permite iterar en el iPhone físico desde Linux sin pagar ni comprar hardware.
 | Validación | Zod | Validar en bordes: formularios, import/export |
 | Lint/format | Biome | Un solo binario, rápido, sin configurar dos herramientas |
 | Testing | Jest + React Native Testing Library | Unitarios de lógica y componentes |
-| E2E | Maestro (fase 4) | Corre en emulador Android local, gratis |
-| Package manager | Bun | Ya instalado, resolución rápida |
+| E2E | Maestro (fase 5) | Corre en emulador Android local, gratis |
+| Package manager | `npm` / `npx` (Node 26) | Node 26 está instalado en el host (`bun` no está actualmente en `PATH`) |
 
 **Descartado a propósito:** NativeWind (suma una capa de build por poco beneficio
 en una app de 6 pantallas), Supabase (agrega red y auth a un problema que es
@@ -81,7 +83,7 @@ src/
       pr.repository.ts
   ui/                       # design system mínimo
     theme.ts                # tokens: color, spacing, tipografía
-    components/             # SetRow, RestTimer, Stepper, Button, Card
+    components/             # SetRow, RestTimer, Stepper, Button, Card, PRBadge
 ```
 
 **Contrato clave:** `repositories` expone interfaces async. Hoy resuelven contra
@@ -151,14 +153,15 @@ Estos no son "nice to have", son el producto:
 
 | Fase | Entregable | Criterio de terminado |
 |---|---|---|
-| 0 | Proyecto Expo + TS + Biome + Router + Drizzle + tema | Corre en iPhone y Android, lint y tests verdes |
-| 1 | Schema, migraciones, repositorios, catálogo base (~60 ejercicios) | Tests de repos contra SQLite en memoria |
-| 2 | Sesión activa + logging + timer de descanso | **Una sesión real completa en el gym, sin tocar la compu** |
-| 3 | Historial + PRs + detalle de ejercicio | PRs correctos verificados contra un cálculo manual |
-| 4 | Pulido: haptics, export/import, Maestro E2E | Flujo completo automatizado en emulador |
-| 5 | (Escala) sync, catálogo ampliado, publicación | Solo si el MVP se usa 8 semanas seguidas |
+| 0 | **Design Foundation & estructura base** (`brand.md`, logo espiral de cuerno `logo-mark.svg`, `tokens.ts`, `components.md`, skill `goat-design`, esqueleto de carpetas y `src/ui/theme.ts`) | **Completada** — identidad visual, tokens, especificación de 6 primitivas y estructura base en el repo |
+| 1 | Proyecto Expo + TS + Biome + Router + Drizzle + tema | Corre en Android (target primario) e iPhone (Expo Go), lint y tests verdes |
+| 2 | Schema, migraciones, repositorios, catálogo base (~60 ejercicios) | Tests de repos contra SQLite en memoria |
+| 3 | Sesión activa + logging + timer de descanso | **Una sesión real completa en el gym, sin tocar la compu** |
+| 4 | Historial + PRs + detalle de ejercicio | PRs correctos verificados contra un cálculo manual |
+| 5 | Pulido: haptics, export/import, Maestro E2E | Flujo completo automatizado en emulador |
+| 6 | (Escala) sync, catálogo ampliado, publicación | Solo si el MVP se usa 8 semanas seguidas |
 
-La Fase 2 es el punto de no retorno: si a las dos semanas no estás registrando
+La Fase 3 es el punto de no retorno: si a las dos semanas no estás registrando
 tus entrenamientos reales con esto, el diseño está mal y hay que simplificar.
 
 ## 9. Estrategia de testing
@@ -166,12 +169,16 @@ tus entrenamientos reales con esto, el diseño está mal y hay que simplificar.
 - **Unitario (Jest):** `domain/pr.ts`, `domain/volume.ts`, formatters de unidad,
   repositorios contra SQLite en memoria. Es donde vive el riesgo real.
 - **Componentes (RNTL):** `SetRow`, `RestTimer`, formulario de serie.
-- **Device:** iPhone con Expo Go (`npx expo start --tunnel` si la red del gym
-  aísla clientes), Android con emulador y con el físico vía `adb`.
-- **E2E (Maestro, fase 4):** flujo "empezar sesión → 3 series → cerrar → ver PR".
+- **Device:** Android (emulador + dispositivo físico vía `adb`) es el **target
+  primario de build y test**; el iPhone personal es el **dispositivo de
+  validación diaria** vía Expo Go (gratis, usando `npx expo start --tunnel` si la
+  red del gym aísla clientes).
+- **Tooling de ejecución:** `npm` y `npx` sobre Node 26 instalado en el host
+  (`bun` no está instalado actualmente en `PATH`).
+- **E2E (Maestro, fase 5):** flujo "empezar sesión → 3 series → cerrar → ver PR".
 
 Nota: `adb` no respondió en el entorno actual; hay que instalar
-`android-platform-tools` antes de la Fase 0.
+`android-platform-tools` antes de la Fase 1.
 
 ## 10. Costos reales
 
@@ -185,7 +192,7 @@ Nota: `adb` no respondió en el entorno actual; hay que instalar
 
 | Riesgo | Mitigación |
 |---|---|
-| Sobrediseñar la UI antes de usarla | Fase 2 usable en ~2 semanas y probarla en el gym real |
+| Sobrediseñar la UI antes de usarla | Fase 3 usable en ~2 semanas y probarla en el gym real |
 | Catálogo de ejercicios pobre | Curación manual de 60 ejercicios propios; sin APIs pagas |
 | Migraciones Drizzle con datos reales | Nunca editar una migración aplicada; migraciones aditivas |
 | Abandono del proyecto | Scope cerrado, sin backend, sin auth, sin features de marketing |
@@ -195,4 +202,4 @@ Nota: `adb` no respondió en el entorno actual; hay que instalar
 1. ~~kg o lb~~ → **kg**. La base guarda kg, la UI no necesita selector de unidad
    en v1. Si algún día se agrega lb, es solo una capa de presentación.
 2. ¿Hace falta un catálogo de ejercicios amplio o alcanza con tus ~30 de siempre?
-3. ¿"Repetir último entrenamiento" es must-have de Fase 2 o puede ir a Fase 3?
+3. ¿"Repetir último entrenamiento" es must-have de Fase 3 o puede ir a Fase 4?
