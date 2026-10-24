@@ -1,12 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
-import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
+import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 const DEFAULT_REST_SECONDS = 90;
 
@@ -90,13 +90,35 @@ export function WorkoutScreen() {
       weightKg: draft.weightKg,
       reps: draft.reps,
     });
+
+    // The countdown is derived from a wall-clock deadline, so it stays correct
+    // after the app is backgrounded or the JS timer is throttled.
     setRestUntil(Date.now() + DEFAULT_REST_SECONDS * 1000);
     setNow(Date.now());
     await load();
   };
 
+  const removeExercise = async (exercise: SessionExercise) => {
+    if (!repositories) return;
+    await repositories.session.removeExerciseFromSession(exercise.id);
+    await load();
+  };
+
+  const confirmRemove = (exercise: SessionExercise) => {
+    const name = names[exercise.exerciseId] ?? 'este ejercicio';
+    Alert.alert(
+      'Quitar ejercicio',
+      `Se borran las series registradas de ${name}. Las series ya guardadas en sesiones anteriores no se tocan.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Quitar', style: 'destructive', onPress: () => void removeExercise(exercise) },
+      ],
+    );
+  };
+
   const finish = async () => {
     if (!repositories || !session) return;
+    setRestUntil(null);
     await repositories.session.completeSession(session.id);
     await repositories.pr.recomputeForSession(session.id);
     router.replace('/(tabs)');
@@ -153,14 +175,28 @@ export function WorkoutScreen() {
               testID={`workout-exercise-${exercise.id}`}
             >
               <View style={styles.exerciseHeader}>
-                <Text style={styles.exerciseTitle} numberOfLines={1}>
-                  {names[exercise.exerciseId] ?? exercise.exerciseId}
-                </Text>
-                {previous ? (
-                  <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
-                    Ant: {previous.weightKg} kg × {previous.reps}
+                <View style={styles.exerciseTitleBlock}>
+                  <Text style={styles.exerciseTitle} numberOfLines={1}>
+                    {names[exercise.exerciseId] ?? exercise.exerciseId}
                   </Text>
-                ) : null}
+                  {previous ? (
+                    <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
+                      Ant: {previous.weightKg} kg × {previous.reps}
+                    </Text>
+                  ) : null}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Quitar ${names[exercise.exerciseId] ?? 'ejercicio'}`}
+                  testID={`workout-remove-${exercise.id}`}
+                  onPress={() => confirmRemove(exercise)}
+                  style={({ pressed }) => [
+                    styles.removeButton,
+                    pressed && styles.removeButtonPressed,
+                  ]}
+                >
+                  <Text style={styles.removeIcon}>×</Text>
+                </Pressable>
               </View>
 
               {exercise.sets.map((set) => (
@@ -250,9 +286,24 @@ const styles = StyleSheet.create({
   exerciseBlock: { gap: space.xs },
   exerciseHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: space.sm,
+  },
+  exerciseTitleBlock: { flex: 1, gap: 2 },
+  removeButton: {
+    width: size.touchMin,
+    height: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+  },
+  removeButtonPressed: { backgroundColor: color.surfaceRaised },
+  removeIcon: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
+    color: color.inkSecondary,
   },
   exerciseTitle: {
     flex: 1,

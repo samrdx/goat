@@ -15,20 +15,18 @@ The app can store a workout. It cannot yet **record** one: there is no active-wo
 
 ## P0 — the app does not exist without these
 
-1. **Active workout screen** (`app/workout/[id].tsx`). Add an exercise from the catalogue, render `SetRow`s pre-filled from `getLastSetsForExercise`, confirm a set in one tap, correct it through `ValueSheet`, close the session.
+1. **DONE — Active workout screen** (`app/workout/[id].tsx`). Add an exercise from the catalogue, render `SetRow`s pre-filled from `getLastSetsForExercise`, confirm a set in one tap, correct it through `ValueSheet`, close the session.
    Evidence: every competitor's core loop is this screen; ours is a placeholder.
    Real building blocks: `sessionRepository` (7 methods, all tested), `SetRow`, `ValueSheet`, `Stepper`.
    Missing: a `repeatSession`-style clone (see P1-1), nothing else.
 
-2. **Resume banner on Hoy.** If `getActiveSession()` returns a session, the primary CTA must say "Continuar entrenamiento" and route into it.
+2. **DONE — Resume banner on Hoy.** If `getActiveSession()` returns a session, the primary CTA must say "Continuar entrenamiento" and route into it.
    Evidence: reported data loss in Strong and Fitbod when a session is abandoned by navigation.
    Status: `getActiveSession()` exists and is tested; this is wiring only.
 
-3. **Rest timer wired to a real timestamp.** `RestTimer` renders, but nothing starts it on set completion.
-   Evidence: the single most-praised workflow in the anchor app is "finish a set, put the phone in your pocket". An in-memory interval dies in the background.
-   Shape: store `targetEndMs`, schedule one local notification, recompute remaining on `AppState` resume.
+3. **PARTIAL — Rest timer.** The countdown now starts on set completion and is derived from a wall-clock deadline (`restUntil`), so it stays correct after the app is backgrounded or the interval is throttled. **The background notification is blocked**: `expo-notifications@58.1.6` throws `Cannot find native module 'ExpoTopicSubscriptionModule'` when evaluated in Expo Go, and the throw surfaces as a global uncaught error that a dynamic import cannot catch. `Constants.executionEnvironment` does not identify Expo Go here either. The dependency was removed rather than shipped broken. Unblocking requires a **dev build** (`npx expo run:android`), which is its own workstream.
 
-4. **Previous-session sub-label.** A muted `Ant: 80 kg × 8` line under the exercise header so the lifter sees the target without leaving the screen.
+4. **DONE — Previous-session sub-label.** A muted `Ant: 80 kg × 8` line under the exercise header so the lifter sees the target without leaving the screen.
    Evidence: reviewers of the anchor app revolted when an update hid previous sets.
    Status: data available through `getLastSetsForExercise`; render only.
 
