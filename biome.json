@@ -1,13 +1,26 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.3/schema.json",
   "files": {
-    "includes": ["**", "!node_modules", "!.expo", "!dist", "!.agents", "!.atl", "!assets"]
+    "includes": [
+      "**",
+      "!node_modules",
+      "!.expo",
+      "!dist",
+      "!.agents",
+      "!.atl",
+      "!assets",
+      "!expo-env.d.ts"
+    ]
   },
   "overrides": [
     {
       "includes": ["**/*.md"],
-      "formatter": { "enabled": false },
-      "linter": { "enabled": false }
+      "formatter": {
+        "enabled": false
+      },
+      "linter": {
+        "enabled": false
+      }
     }
   ],
   "formatter": {

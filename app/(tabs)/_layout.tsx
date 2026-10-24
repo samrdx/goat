@@ -1,21 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 
+import { HistoryTabIcon, HomeTabIcon, SettingsTabIcon } from '@/ui/components/tab-icons';
 import { color, font, fontSize, size } from '@/ui/theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+type IconComponent = (props: { color: string; size: number }) => React.JSX.Element;
 
-function tabIcon(name: IconName) {
-  return ({
-    color: tint,
-    size: iconSize,
-  }: {
-    focused: boolean;
-    color: ColorValue;
-    size: number;
-  }) => <Ionicons name={name} size={iconSize} color={tint as string} />;
+function renderIcon(Icon: IconComponent) {
+  return ({ color: tint, size: iconSize }: { color: ColorValue; size: number }) => (
+    <Icon color={(tint as string) ?? color.inkSecondary} size={iconSize} />
+  );
 }
 
 export default function TabsLayout() {
@@ -41,7 +35,7 @@ export default function TabsLayout() {
         options={{
           title: 'Hoy',
           tabBarButtonTestID: 'tab-home',
-          tabBarIcon: tabIcon('barbell-outline'),
+          tabBarIcon: renderIcon(HomeTabIcon),
         }}
       />
       <Tabs.Screen
@@ -49,7 +43,7 @@ export default function TabsLayout() {
         options={{
           title: 'Historial',
           tabBarButtonTestID: 'tab-history',
-          tabBarIcon: tabIcon('time-outline'),
+          tabBarIcon: renderIcon(HistoryTabIcon),
         }}
       />
       <Tabs.Screen
@@ -57,7 +51,7 @@ export default function TabsLayout() {
         options={{
           title: 'Ajustes',
           tabBarButtonTestID: 'tab-settings',
-          tabBarIcon: tabIcon('options-outline'),
+          tabBarIcon: renderIcon(SettingsTabIcon),
         }}
       />
     </Tabs>
