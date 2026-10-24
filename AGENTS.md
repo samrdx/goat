@@ -58,3 +58,12 @@ All project skills are installed as self-contained files in `.agents/skills/<ski
 - [ ] Confirm every file you plan to touch falls inside your **Allowed Edit Surface** in Section 2.
 - [ ] Read the matching `SKILL.md` files from `.agents/skills/` (and `.atl/skill-registry.md` when delegating to subagents) before writing code.
 - [ ] Never import `expo-sqlite` or Drizzle inside `src/ui/**`, `src/features/**`, or `app/**` — consume repository interfaces from `src/data/repositories/` only.
+
+## 6. Testing Contract
+
+The full strategy lives in `docs/testing-strategy.md`. Non-negotiables for every agent:
+
+- Every interactive element ships `accessibilityRole` + `accessibilityLabel` (Spanish) + a kebab-case `testID` of the form `{screen-or-component}-{element}`.
+- RNTL queries prefer `getByRole` / `getByLabelText`; `getByTestId` is the last resort.
+- The agent that writes production code writes its tests in the same commit. `opencode` rejects a branch whose owner skipped tests instead of backfilling them.
+- Numeric text always asserts `fontVariant: ['tabular-nums']`.
