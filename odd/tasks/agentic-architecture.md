@@ -18,7 +18,7 @@
 - [x] T1 — Unify `.agents/skills/` (move `goat-design` from `.opencode/skills/` to `.agents/skills/`) and install the 12 skills (`vercel-react-native-skills`, `animate-expo`, `expo-dev-client`, `expo-ui`, `expo-native-ui`, `expo-router`, `expo-examples`, `drizzle-orm-patterns`, `react-native-testing`, `limrun-maestro-testing`, `design-mobile-apps`, `brainstorming`, `agent-browser`) into the project. (Route: delegated direct worker)
 - [x] T2 — Author root `AGENTS.md` and update `PLAN.md` with the 3-worktree agentic architecture (`opencode`, `pi`, `antigravity`), strict allowed edit surfaces, contract-first sync rules, and skill routing table. (Route: delegated direct worker)
 - [x] T3 — Refresh `.atl/skill-registry.md` via `gentle-ai skill-registry refresh --force`, configure `.gitignore` for `.atl/`, and persist `skill-registry` to Engram. (Route: delegated direct worker + parent Engram sync)
-- [ ] T4 — Commit work unit, merge `feat/design-foundation` into `main`, and sync `/home/samrdx/orca/workspaces/goat/pi` (`samrdx/pi`) and `/home/samrdx/orca/workspaces/goat/agy` (`samrdx/agy`) to `main` so all 3 worktrees share the exact baseline. (Route: direct inline git state)
+- [x] T4 — Commit work unit (`0ee0b1e`), fast-forward `master` / `main`, and sync `/home/samrdx/orca/workspaces/goat/pi` (`samrdx/pi`) and `/home/samrdx/orca/workspaces/goat/agy` (`samrdx/agy`) so all 3 worktrees share the exact baseline. (Route: direct inline git state)
 
 ## Acceptance Criteria & Checks
 
