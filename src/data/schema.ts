@@ -1,0 +1,90 @@
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+/**
+ * Goat's SQLite schema.
+ *
+ * Weights are stored in kilograms only. The UI formats; it never converts state.
+ * Every timestamp is an ISO-8601 string so it sorts lexicographically and
+ * survives a round trip through JSON export.
+ */
+
+export const exercises = sqliteTable(
+  'exercises',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    primaryMuscle: text('primary_muscle').notNull(),
+    equipment: text('equipment').notNull(),
+    isCustom: integer('is_custom', { mode: 'boolean' }).notNull().default(false),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('exercises_name_unique').on(table.name)],
+);
+
+export const sessions = sqliteTable('sessions', {
+  id: text('id').primaryKey(),
+  startedAt: text('started_at').notNull(),
+  finishedAt: text('finished_at'),
+  notes: text('notes'),
+});
+
+export const sessionExercises = sqliteTable(
+  'session_exercises',
+  {
+    id: text('id').primaryKey(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id, { onDelete: 'restrict' }),
+    position: integer('position').notNull(),
+    notes: text('notes'),
+  },
+  (table) => [index('session_exercises_session_idx').on(table.sessionId)],
+);
+
+export const sets = sqliteTable(
+  'sets',
+  {
+    id: text('id').primaryKey(),
+    sessionExerciseId: text('session_exercise_id')
+      .notNull()
+      .references(() => sessionExercises.id, { onDelete: 'cascade' }),
+    setNumber: integer('set_number').notNull(),
+    /** Kilograms. Never a display unit. */
+    weightKg: real('weight_kg').notNull(),
+    reps: integer('reps').notNull(),
+    rir: integer('rir'),
+    isWarmup: integer('is_warmup', { mode: 'boolean' }).notNull().default(false),
+    completedAt: text('completed_at').notNull(),
+  },
+  (table) => [
+    index('sets_session_exercise_idx').on(table.sessionExerciseId),
+    index('sets_completed_at_idx').on(table.completedAt),
+  ],
+);
+
+export const personalRecords = sqliteTable(
+  'personal_records',
+  {
+    id: text('id').primaryKey(),
+    exerciseId: text('exercise_id')
+      .notNull()
+      .references(() => exercises.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    value: real('value').notNull(),
+    setId: text('set_id')
+      .notNull()
+      .references(() => sets.id, { onDelete: 'cascade' }),
+    achievedAt: text('achieved_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('personal_records_exercise_kind_unique').on(table.exerciseId, table.kind),
+  ],
+);
+
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
