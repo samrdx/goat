@@ -20,5 +20,5 @@ S5. "Crear ejercicio" is hidden until the catalogue request has settled. An empt
 
 ## Tasks
 
-- T1 — Antigravity, `samrdx/agy`, S1–S5. Handoff: `odd/handoffs/agy-phase-4.md`.
-- T2 — Opencode integrates after that commit lands. No app route edit is expected.
+- T1 — Antigravity, `samrdx/agy`, S1–S5. Done in `c5cdbcd`.
+- T2 — Opencode integrated in `4516bb5`. No route edit. Focused tests: `npx jest __tests__/features/workout-screen.test.tsx __tests__/features/exercise-picker-screen.test.tsx` — 6 passed. Suite: `npm test` — 18 suites, 80 passed.
