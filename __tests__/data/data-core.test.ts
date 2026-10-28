@@ -1,6 +1,9 @@
+import { eq } from 'drizzle-orm';
+
 import { createExerciseRepository } from '@/data/repositories/exercise.repository.impl';
 import { createPrRepository } from '@/data/repositories/pr.repository.impl';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
+import { sessionExercises } from '@/data/schema';
 import { SEED_EXERCISES, seedExercises } from '@/data/seed/exercises';
 import { createTestDatabase } from './test-db';
 
@@ -126,6 +129,161 @@ describe('session repository', () => {
     const active = await session.getActiveSession();
     expect(active?.exercises).toHaveLength(1);
     expect(active?.exercises[0]?.sets).toEqual([]);
+    sqlite.close();
+  });
+});
+
+describe('repeat session', () => {
+  it('clones the source exercises in order and copies no sets', async () => {
+    const { db, exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
+    const [row] = await exercise.searchByQuery('Remo con barra');
+    if (!row) throw new Error('seed missing Remo con barra');
+
+    const source = await session.startSession();
+    const first = await session.addExerciseToSession(source.id, press.id);
+    await session.addExerciseToSession(source.id, row.id);
+    await db
+      .update(sessionExercises)
+      .set({ notes: 'última serie al fallo' })
+      .where(eq(sessionExercises.id, first.id));
+    await session.logSet({ sessionExerciseId: first.id, weightKg: 100, reps: 5 });
+    await session.completeSession(source.id);
+
+    const repeated = await session.repeatSession(source.id);
+
+    expect(repeated.id).not.toBe(source.id);
+    expect(repeated.finishedAt).toBeNull();
+    expect(repeated.exercises.map((exerciseRow) => exerciseRow.exerciseId)).toEqual([
+      press.id,
+      row.id,
+    ]);
+    expect(repeated.exercises.map((exerciseRow) => exerciseRow.position)).toEqual([1, 2]);
+    expect(repeated.exercises.map((exerciseRow) => exerciseRow.notes)).toEqual([
+      'última serie al fallo',
+      null,
+    ]);
+    expect(repeated.exercises.every((exerciseRow) => exerciseRow.sets.length === 0)).toBe(true);
+    expect((await session.getActiveSession())?.id).toBe(repeated.id);
+    sqlite.close();
+  });
+
+  it('refuses to repeat while a session is active and leaves its rows untouched', async () => {
+    const { exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
+
+    const source = await session.startSession();
+    const sourceExercise = await session.addExerciseToSession(source.id, press.id);
+    await session.logSet({ sessionExerciseId: sourceExercise.id, weightKg: 80, reps: 8 });
+    await session.completeSession(source.id);
+
+    const active = await session.startSession();
+    const activeExercise = await session.addExerciseToSession(active.id, press.id);
+    const activeSet = await session.logSet({
+      sessionExerciseId: activeExercise.id,
+      weightKg: 100,
+      reps: 5,
+    });
+
+    await expect(session.repeatSession(source.id)).rejects.toThrow(/active/i);
+
+    const stillActive = await session.getActiveSession();
+    expect(stillActive?.id).toBe(active.id);
+    expect(stillActive?.exercises.map((exerciseRow) => exerciseRow.id)).toEqual([
+      activeExercise.id,
+    ]);
+    expect(stillActive?.exercises[0]?.sets).toEqual([activeSet]);
+    expect(await session.listRecentSessions(10)).toHaveLength(2);
+    sqlite.close();
+  });
+
+  it('refuses an unknown source id and starts nothing', async () => {
+    const { session, sqlite } = await withRepos();
+
+    await expect(session.repeatSession('se_missing')).rejects.toThrow(/unknown/i);
+
+    expect(await session.getActiveSession()).toBeNull();
+    expect(await session.listRecentSessions(10)).toEqual([]);
+    sqlite.close();
+  });
+
+  it('refuses an open session as a template', async () => {
+    const { exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
+    const open = await session.startSession();
+    await session.addExerciseToSession(open.id, press.id);
+
+    await expect(session.repeatSession(open.id)).rejects.toThrow(/open/i);
+
+    expect((await session.getActiveSession())?.id).toBe(open.id);
+    expect(await session.listRecentSessions(10)).toHaveLength(1);
+    sqlite.close();
+  });
+});
+
+describe('update set', () => {
+  async function loggedSet() {
+    const { exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
+    const created = await session.startSession();
+    const sessionExercise = await session.addExerciseToSession(created.id, press.id);
+    const set = await session.logSet({
+      sessionExerciseId: sessionExercise.id,
+      weightKg: 100,
+      reps: 5,
+    });
+    return { session, sqlite, created, set };
+  }
+
+  it('changes weight, reps and warmup while keeping set number and completion time', async () => {
+    const { session, sqlite, set } = await loggedSet();
+
+    const updated = await session.updateSet(set.id, {
+      weightKg: 102.5,
+      reps: 6,
+      isWarmup: true,
+    });
+
+    expect(updated.id).toBe(set.id);
+    expect(updated.weightKg).toBe(102.5);
+    expect(updated.reps).toBe(6);
+    expect(updated.isWarmup).toBe(true);
+    expect(updated.setNumber).toBe(set.setNumber);
+    expect(updated.completedAt).toBe(set.completedAt);
+
+    const active = await session.getActiveSession();
+    expect(active?.exercises[0]?.sets).toEqual([updated]);
+    sqlite.close();
+  });
+
+  it('updates only the fields present in the patch', async () => {
+    const { session, sqlite, set } = await loggedSet();
+
+    const updated = await session.updateSet(set.id, { reps: 8 });
+
+    expect(updated.reps).toBe(8);
+    expect(updated.weightKg).toBe(set.weightKg);
+    expect(updated.isWarmup).toBe(set.isWarmup);
+    expect(updated.rir).toBe(set.rir);
+    expect(updated.completedAt).toBe(set.completedAt);
+    sqlite.close();
+  });
+
+  it('refuses a set from a finished session and leaves the row unchanged', async () => {
+    const { session, sqlite, created, set } = await loggedSet();
+    await session.completeSession(created.id);
+
+    await expect(session.updateSet(set.id, { weightKg: 200 })).rejects.toThrow(/active/i);
+
+    const [finished] = await session.listRecentSessions(1);
+    expect(finished?.exercises[0]?.sets).toEqual([set]);
+    sqlite.close();
+  });
+
+  it('refuses an unknown set id', async () => {
+    const { session, sqlite } = await loggedSet();
+
+    await expect(session.updateSet('st_missing', { reps: 3 })).rejects.toThrow(/unknown/i);
     sqlite.close();
   });
 });

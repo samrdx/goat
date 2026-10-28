@@ -1,17 +1,19 @@
 # Backlog — verified against the code
 
-Source: `odd/research/competitive-analysis.md`, corrected by its §7 verification appendix. Every item below states what **actually exists today** at `e74c910`, not what the report assumed.
+Source: `odd/research/competitive-analysis.md`, corrected by its §7 verification appendix. The table below was rechecked at `8183c08` (2026-10-27). The P0 notes further down were written earlier; trust this table, then `odd/tasks/phase-3-loop.md`.
 
 ## Where the app stands
 
-| Layer | State |
+| Layer | State at `8183c08` |
 |---|---|
-| Design system | 6 primitives, 23 component/token tests, `/gallery` route |
-| Data | schema + migrations + 4 repositories + 60-exercise seed, 32 data/domain tests |
-| Device | `expo-sqlite` initialises, migrates and seeds on the emulator |
-| Screens | Home (empty), Historial (empty), Ajustes (reports DB state), Galería, two route shells |
+| Design system | 6 primitives, `/gallery`, `ValueSheet` for the draft row |
+| Data | schema + migrations + repositories + 60-exercise seed. No `repeatSession`. No `updateSet`. |
+| Workout loop | Hoy, picker, active session, resume banner, wall-clock rest timer, dev-build notification |
+| History and backup | Session history screen. Versioned JSON export/import. |
+| Still a shell | `app/exercise/[id].tsx` |
+| Not in the UI | Repeat last workout, custom-exercise creation, warmup switch, correction of a stored set |
 
-The app can store a workout. It cannot yet **record** one: there is no active-workout screen.
+Next slice: `odd/tasks/phase-3-loop.md`. Reference images are not in it.
 
 ## P0 — the app does not exist without these
 

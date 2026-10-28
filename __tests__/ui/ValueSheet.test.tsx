@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ValueSheet } from '@/ui/components';
+import { color, size } from '@/ui/theme';
 
 describe('ValueSheet', () => {
-  it('renders the current value, steps it, and closes once', async () => {
+  it('renders the current value, steps it, closes once, and omits the warmup switch by default', async () => {
     const onValueChange = jest.fn();
     const onClose = jest.fn();
 
@@ -19,6 +20,7 @@ describe('ValueSheet', () => {
 
     expect(screen.getByRole('header', { name: 'Peso' })).toBeOnTheScreen();
     expect(screen.getByText('100')).toHaveStyle({ fontVariant: ['tabular-nums'] });
+    expect(screen.queryByRole('switch', { name: 'Serie de calentamiento' })).not.toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Aumentar peso' }));
     expect(onValueChange).toHaveBeenCalledWith(102.5);
@@ -46,5 +48,58 @@ describe('ValueSheet', () => {
 
     await fireEvent.press(screen.getByLabelText('Cerrar'));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the warmup switch when showWarmup is true and calls onWarmupChange', async () => {
+    const onWarmupChange = jest.fn();
+
+    await render(
+      <ValueSheet
+        visible
+        title="Peso"
+        value={60}
+        unit="kg"
+        showWarmup
+        warmup={false}
+        onWarmupChange={onWarmupChange}
+        onValueChange={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    const warmupSwitch = screen.getByRole('switch', {
+      name: 'Serie de calentamiento',
+      checked: false,
+    });
+    expect(warmupSwitch).toBeOnTheScreen();
+    expect(warmupSwitch).toHaveStyle({
+      minHeight: size.touchMin,
+      backgroundColor: color.surface,
+    });
+
+    await fireEvent.press(warmupSwitch);
+    expect(onWarmupChange).toHaveBeenCalledWith(true);
+
+    await screen.rerender(
+      <ValueSheet
+        visible
+        title="Peso"
+        value={60}
+        unit="kg"
+        showWarmup
+        warmup
+        onWarmupChange={onWarmupChange}
+        onValueChange={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    const checkedSwitch = screen.getByRole('switch', {
+      name: 'Serie de calentamiento',
+      checked: true,
+    });
+    expect(checkedSwitch).toBeOnTheScreen();
+    await fireEvent.press(checkedSwitch);
+    expect(onWarmupChange).toHaveBeenCalledWith(false);
   });
 });
