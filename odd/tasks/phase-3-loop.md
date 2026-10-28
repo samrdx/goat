@@ -36,7 +36,7 @@ Reference images, bundled illustrations, and user photos. Animated exercise medi
 
 - T1 — Pi, delegated, S1–S3. Done in `19348e7`, merged as `bc472ca`.
 - T2 — Antigravity, delegated, S4–S7 (feature component and title link only). Done in `59faea2`, merged as `e837079`.
-- T3 — Opencode, inline, S7 route swap and S8. Done on `feat/phase-3-loop`. Focused tests: `npx jest __tests__/app/today-screen.test.tsx __tests__/features/exercise-detail-screen.test.tsx __tests__/data/data-core.test.ts` — 25 passed. Suite: `npm test` — 18 suites, 76 passed.
+- T3 — Opencode, inline, S7 route swap and S8. Done in `04283a6`. Focused tests: `npx jest __tests__/app/today-screen.test.tsx __tests__/features/exercise-detail-screen.test.tsx __tests__/data/data-core.test.ts` — 25 passed. Suite: `npm test` — 18 suites, 76 passed.
 
 ## Log
 
