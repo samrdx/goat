@@ -42,3 +42,4 @@ Reference images, bundled illustrations, and user photos. Animated exercise medi
 
 L1. User asked to organize the next three tasks and hand prompts to Pi and Antigravity. Reference images were deferred.
 L2. 2026-10-27. Both agent commits landed. Opencode merged them and wired the exercise route plus "Repetir último" on Hoy. Repeat stays hidden while a session is active.
+L3. 2026-10-28. PR #1 merged to `main` as `e12abba`. Local `main`, `samrdx/pi`, and `samrdx/agy` were fast-forwarded to that commit. Stored-set correction is still UI-only debt: `updateSet` exists, completed rows do not call it.

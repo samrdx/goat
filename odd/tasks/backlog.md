@@ -1,19 +1,19 @@
 # Backlog — verified against the code
 
-Source: `odd/research/competitive-analysis.md`, corrected by its §7 verification appendix. The table below was rechecked at `8183c08` (2026-10-27). The P0 notes further down were written earlier; trust this table, then `odd/tasks/phase-3-loop.md`.
+Source: `odd/research/competitive-analysis.md`, corrected by its §7 verification appendix. The table below was rechecked after PR #1 merged as `e12abba` (2026-10-28). The P0 notes further down were written earlier; trust this table, then `odd/tasks/phase-4-correct-set.md`.
 
 ## Where the app stands
 
-| Layer | State at `8183c08` |
+| Layer | State at `e12abba` |
 |---|---|
-| Design system | 6 primitives, `/gallery`, `ValueSheet` for the draft row |
-| Data | schema + migrations + repositories + 60-exercise seed. No `repeatSession`. No `updateSet`. |
-| Workout loop | Hoy, picker, active session, resume banner, wall-clock rest timer, dev-build notification |
-| History and backup | Session history screen. Versioned JSON export/import. |
-| Still a shell | `app/exercise/[id].tsx` |
-| Not in the UI | Repeat last workout, custom-exercise creation, warmup switch, correction of a stored set |
+| Design system | 6 primitives, `/gallery`, `ValueSheet` for the draft row and the warmup switch |
+| Data | `repeatSession` and `updateSet` exist and are tested. `updateSet` is not called from the UI. |
+| Workout loop | Hoy, picker, active session, resume banner, rest timer, dev-build notification, repeat last |
+| Exercise detail | `app/exercise/[id].tsx` renders `ExerciseDetailScreen` |
+| Custom exercise | Picker empty state can create one. It also shows that button before the catalogue loads, and it starts a session if none is active. |
+| Not in the UI | Correction of a stored set. Reference images. |
 
-Next slice: `odd/tasks/phase-3-loop.md`. Reference images are not in it.
+Next slice: `odd/tasks/phase-4-correct-set.md`. Reference images stay out.
 
 ## P0 — the app does not exist without these
 
