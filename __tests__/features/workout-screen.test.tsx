@@ -32,6 +32,8 @@ const mockListAll = jest.fn<Promise<Exercise[]>, []>();
 const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
 const mockGetLastSetsForExercise = jest.fn<Promise<WorkoutSet[]>, [string, number]>();
 const mockLogSet = jest.fn();
+const mockDeleteSet = jest.fn();
+const mockUpdateSet = jest.fn();
 
 const mockRepositories = {
   exercise: {
@@ -47,10 +49,12 @@ const mockRepositories = {
     addExerciseToSession: jest.fn(),
     removeExerciseFromSession: jest.fn(),
     logSet: mockLogSet,
-    deleteSet: jest.fn(),
+    deleteSet: mockDeleteSet,
     completeSession: jest.fn(),
     listRecentSessions: jest.fn(),
     getLastSetsForExercise: mockGetLastSetsForExercise,
+    repeatSession: jest.fn(),
+    updateSet: mockUpdateSet,
   },
   pr: {
     listByExercise: jest.fn(),
@@ -158,5 +162,172 @@ describe('WorkoutScreen', () => {
         isWarmup: true,
       });
     });
+    expect(mockUpdateSet).not.toHaveBeenCalled();
+  });
+
+  it('corrects a completed set via ValueSheet calling updateSet with only changed fields, reloads the session, and does not call logSet', async () => {
+    const completedSet: WorkoutSet = {
+      id: 'set-1',
+      sessionExerciseId: 'se-1',
+      setNumber: 1,
+      weightKg: 100,
+      reps: 5,
+      rir: null,
+      isWarmup: false,
+      completedAt: '2026-01-01T10:01:00.000Z',
+    };
+
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: null,
+          sets: [completedSet],
+        },
+      ],
+    });
+
+    await render(<WorkoutScreen />);
+
+    const completedWeightButton = await screen.findByRole('button', {
+      name: 'Peso serie 1: 100 kg',
+    });
+    await fireEvent.press(completedWeightButton);
+
+    expect(screen.getByRole('header', { name: 'Peso' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('switch', { name: 'Serie de calentamiento', checked: false }),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Aumentar peso' }));
+
+    const updatedAfterWeight: WorkoutSet = {
+      ...completedSet,
+      weightKg: 102.5,
+    };
+    mockUpdateSet.mockResolvedValueOnce(updatedAfterWeight);
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: null,
+          sets: [updatedAfterWeight],
+        },
+      ],
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+    await waitFor(() => {
+      expect(mockUpdateSet).toHaveBeenCalledWith('set-1', { weightKg: 102.5 });
+    });
+    expect(mockLogSet).not.toHaveBeenCalled();
+
+    expect(await screen.findByRole('button', { name: 'Peso serie 1: 102.5 kg' })).toBeOnTheScreen();
+
+    // Also verify editing reps + warmup sends only { reps, isWarmup }
+    await fireEvent.press(screen.getByRole('button', { name: 'Repeticiones serie 1: 5 reps' }));
+    expect(screen.getByRole('header', { name: 'Repeticiones' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Aumentar repeticiones' }));
+    await fireEvent.press(
+      screen.getByRole('switch', { name: 'Serie de calentamiento', checked: false }),
+    );
+
+    const updatedAfterReps: WorkoutSet = {
+      ...updatedAfterWeight,
+      reps: 6,
+      isWarmup: true,
+    };
+    mockUpdateSet.mockResolvedValueOnce(updatedAfterReps);
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: null,
+          sets: [updatedAfterReps],
+        },
+      ],
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+    await waitFor(() => {
+      expect(mockUpdateSet).toHaveBeenCalledWith('set-1', { reps: 6, isWarmup: true });
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Repeticiones serie 1: 6 reps' }),
+    ).toBeOnTheScreen();
+    expect(mockLogSet).not.toHaveBeenCalled();
+  });
+
+  it('closes ValueSheet, keeps previous row values, and does not call deleteSet or logSet when updateSet rejects', async () => {
+    const completedSet: WorkoutSet = {
+      id: 'set-1',
+      sessionExerciseId: 'se-1',
+      setNumber: 1,
+      weightKg: 100,
+      reps: 5,
+      rir: null,
+      isWarmup: false,
+      completedAt: '2026-01-01T10:01:00.000Z',
+    };
+
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: null,
+          sets: [completedSet],
+        },
+      ],
+    });
+    mockUpdateSet.mockRejectedValueOnce(new Error('DB write failed'));
+
+    await render(<WorkoutScreen />);
+
+    const completedWeightButton = await screen.findByRole('button', {
+      name: 'Peso serie 1: 100 kg',
+    });
+    await fireEvent.press(completedWeightButton);
+    await fireEvent.press(screen.getByRole('button', { name: 'Aumentar peso' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
+    await waitFor(() => {
+      expect(mockUpdateSet).toHaveBeenCalledWith('set-1', { weightKg: 102.5 });
+    });
+
+    expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Peso serie 1: 100 kg' })).toBeOnTheScreen();
+    expect(mockDeleteSet).not.toHaveBeenCalled();
+    expect(mockLogSet).not.toHaveBeenCalled();
   });
 });

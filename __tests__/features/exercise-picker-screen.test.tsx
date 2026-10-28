@@ -133,4 +133,67 @@ describe('ExercisePickerScreen', () => {
     expect(mockAddExerciseToSession).toHaveBeenCalledWith('session-1', 'ex-custom-1');
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
+
+  it('does not call startSession or write when getActiveSession returns null for pick and create', async () => {
+    mockGetActiveSession.mockResolvedValue(null);
+
+    await render(<ExercisePickerScreen />);
+
+    const pickButton = await screen.findByRole('button', { name: 'Agregar Press de banca' });
+    await fireEvent.press(pickButton);
+
+    await waitFor(() => {
+      expect(mockGetActiveSession).toHaveBeenCalledTimes(1);
+    });
+    expect(mockStartSession).not.toHaveBeenCalled();
+    expect(mockAddExerciseToSession).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+
+    const searchInput = screen.getByLabelText('Buscar ejercicio');
+    await fireEvent.changeText(searchInput, 'Sentadilla búlgara');
+
+    const createButton = await screen.findByRole('button', { name: 'Crear ejercicio' });
+    await fireEvent.press(createButton);
+
+    const saveButton = screen.getByRole('button', { name: 'Guardar ejercicio' });
+    await fireEvent.press(saveButton);
+
+    await waitFor(() => {
+      expect(mockGetActiveSession).toHaveBeenCalledTimes(2);
+    });
+    expect(mockStartSession).not.toHaveBeenCalled();
+    expect(mockCreateCustom).not.toHaveBeenCalled();
+    expect(mockAddExerciseToSession).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  it('hides Crear ejercicio while the catalogue request is pending and shows it when the settled filter is empty', async () => {
+    let resolveCatalogue!: (value: Exercise[]) => void;
+    mockListAll.mockReturnValueOnce(
+      new Promise<Exercise[]>((resolve) => {
+        resolveCatalogue = resolve;
+      }),
+    );
+
+    await render(<ExercisePickerScreen />);
+
+    expect(screen.queryByRole('button', { name: 'Crear ejercicio' })).not.toBeOnTheScreen();
+
+    resolveCatalogue([
+      {
+        id: 'ex-bench',
+        name: 'Press de banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText('Buscar ejercicio'), 'Sin coincidencia');
+
+    expect(await screen.findByRole('button', { name: 'Crear ejercicio' })).toBeOnTheScreen();
+  });
 });

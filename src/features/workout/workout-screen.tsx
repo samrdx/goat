@@ -17,6 +17,20 @@ interface Draft {
   isWarmup: boolean;
 }
 
+type EditingState =
+  | {
+      kind: 'draft';
+      sessionExerciseId: string;
+      field: 'weight' | 'reps';
+    }
+  | {
+      kind: 'set';
+      set: WorkoutSet;
+      field: 'weight' | 'reps';
+      value: number;
+      isWarmup: boolean;
+    };
+
 function draftFrom(set: WorkoutSet | undefined): Draft {
   return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8, isWarmup: false };
 }
@@ -29,10 +43,7 @@ export function WorkoutScreen() {
   const [lastByExercise, setLastByExercise] = useState<Record<string, WorkoutSet[]>>({});
   const [names, setNames] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [editing, setEditing] = useState<{
-    sessionExerciseId: string;
-    field: 'weight' | 'reps';
-  } | null>(null);
+  const [editing, setEditing] = useState<EditingState | null>(null);
   const [restUntil, setRestUntil] = useState<number | null>(null);
   const [restNotificationId, setRestNotificationId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -156,8 +167,47 @@ export function WorkoutScreen() {
   }, [restUntil, now]);
 
   const editingValue = editing
-    ? (drafts[editing.sessionExerciseId]?.[editing.field === 'weight' ? 'weightKg' : 'reps'] ?? 0)
+    ? editing.kind === 'set'
+      ? editing.value
+      : (drafts[editing.sessionExerciseId]?.[editing.field === 'weight' ? 'weightKg' : 'reps'] ?? 0)
     : 0;
+
+  const editingWarmup = editing
+    ? editing.kind === 'set'
+      ? editing.isWarmup
+      : (drafts[editing.sessionExerciseId]?.isWarmup ?? false)
+    : false;
+
+  const closeEditing = async () => {
+    if (!editing) return;
+    if (editing.kind === 'draft') {
+      setEditing(null);
+      return;
+    }
+
+    const { set, field, value, isWarmup } = editing;
+    setEditing(null);
+    if (!repositories) return;
+
+    const patch: { weightKg?: number; reps?: number; isWarmup?: boolean } = {};
+    if (field === 'weight' && value !== set.weightKg) {
+      patch.weightKg = value;
+    }
+    if (field === 'reps' && value !== set.reps) {
+      patch.reps = value;
+    }
+    if (isWarmup !== set.isWarmup) {
+      patch.isWarmup = isWarmup;
+    }
+    if (Object.keys(patch).length === 0) return;
+
+    try {
+      await repositories.session.updateSet(set.id, patch);
+      await load();
+    } catch {
+      // Leave the row on the previous values and keep the sheet closed when updateSet rejects.
+    }
+  };
 
   if (status === 'loading') {
     return (
@@ -244,6 +294,24 @@ export function WorkoutScreen() {
                   reps={set.reps}
                   status="completed"
                   testID={`set-row-${exercise.id}-${set.setNumber}`}
+                  onPressWeight={() =>
+                    setEditing({
+                      kind: 'set',
+                      set,
+                      field: 'weight',
+                      value: set.weightKg,
+                      isWarmup: set.isWarmup,
+                    })
+                  }
+                  onPressReps={() =>
+                    setEditing({
+                      kind: 'set',
+                      set,
+                      field: 'reps',
+                      value: set.reps,
+                      isWarmup: set.isWarmup,
+                    })
+                  }
                 />
               ))}
 
@@ -254,9 +322,11 @@ export function WorkoutScreen() {
                 status="active"
                 testID={`set-row-${exercise.id}-${nextSetNumber}`}
                 onPressWeight={() =>
-                  setEditing({ sessionExerciseId: exercise.id, field: 'weight' })
+                  setEditing({ kind: 'draft', sessionExerciseId: exercise.id, field: 'weight' })
                 }
-                onPressReps={() => setEditing({ sessionExerciseId: exercise.id, field: 'reps' })}
+                onPressReps={() =>
+                  setEditing({ kind: 'draft', sessionExerciseId: exercise.id, field: 'reps' })
+                }
                 onToggleComplete={() => void confirmSet(exercise)}
               />
             </View>
@@ -294,17 +364,29 @@ export function WorkoutScreen() {
         value={editingValue}
         unit={editing?.field === 'reps' ? 'reps' : 'kg'}
         showWarmup={editing !== null}
-        warmup={editing ? (drafts[editing.sessionExerciseId]?.isWarmup ?? false) : false}
+        warmup={editingWarmup}
         onWarmupChange={(next) => {
           if (!editing) return;
+          if (editing.kind === 'set') {
+            setEditing((current) =>
+              current?.kind === 'set' ? { ...current, isWarmup: next } : current,
+            );
+            return;
+          }
           updateDraft(editing.sessionExerciseId, { isWarmup: next });
         }}
         onValueChange={(next) => {
           if (!editing) return;
+          if (editing.kind === 'set') {
+            setEditing((current) =>
+              current?.kind === 'set' ? { ...current, value: next } : current,
+            );
+            return;
+          }
           if (editing.field === 'reps') updateDraft(editing.sessionExerciseId, { reps: next });
           else updateDraft(editing.sessionExerciseId, { weightKg: next });
         }}
-        onClose={() => setEditing(null)}
+        onClose={() => void closeEditing()}
       />
     </SafeAreaView>
   );
