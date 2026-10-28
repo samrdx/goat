@@ -4,13 +4,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
-import { Card } from '@/ui/components';
+import { Button, Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 export default function TodayScreen() {
   const { status, repositories } = useDatabase();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [lastFinishedId, setLastFinishedId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [repeating, setRepeating] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -23,6 +25,16 @@ export default function TodayScreen() {
         })
         .catch(() => {
           if (!cancelled) setActiveSessionId(null);
+        });
+      repositories.session
+        .listRecentSessions(5)
+        .then((sessions) => {
+          if (cancelled) return;
+          const finished = sessions.find((session) => session.finishedAt !== null);
+          setLastFinishedId(finished?.id ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setLastFinishedId(null);
         });
       return () => {
         cancelled = true;
@@ -44,6 +56,17 @@ export default function TodayScreen() {
   const continueSession = () => {
     if (!activeSessionId) return;
     router.push(`/workout/${activeSessionId}`);
+  };
+
+  const repeatLast = async () => {
+    if (!repositories || !lastFinishedId || activeSessionId || repeating) return;
+    setRepeating(true);
+    try {
+      const session = await repositories.session.repeatSession(lastFinishedId);
+      router.push(`/workout/${session.id}`);
+    } finally {
+      setRepeating(false);
+    }
   };
 
   const databaseLabel =
@@ -81,6 +104,16 @@ export default function TodayScreen() {
             <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
           </Pressable>
         )}
+
+        {!activeSessionId && lastFinishedId ? (
+          <Button
+            label="Repetir último"
+            onPress={() => void repeatLast()}
+            variant="secondary"
+            disabled={repeating}
+            testID="home-repeat-session"
+          />
+        ) : null}
 
         {activeSessionId ? (
           <Card

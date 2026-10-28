@@ -34,6 +34,11 @@ Reference images, bundled illustrations, and user photos. Animated exercise medi
 
 ## Tasks
 
-- T1 — Pi, delegated, S1–S3. Handoff: `odd/handoffs/pi-phase-3.md`.
-- T2 — Antigravity, delegated, S4–S7 (feature component and title link only). Handoff: `odd/handoffs/agy-phase-3.md`.
-- T3 — Opencode, inline after T1 and T2 merge. S7 route swap and S8. Handoff: `odd/handoffs/opencode-phase-3.md`.
+- T1 — Pi, delegated, S1–S3. Done in `19348e7`, merged as `bc472ca`.
+- T2 — Antigravity, delegated, S4–S7 (feature component and title link only). Done in `59faea2`, merged as `e837079`.
+- T3 — Opencode, inline, S7 route swap and S8. Done on `feat/phase-3-loop`. Focused tests: `npx jest __tests__/app/today-screen.test.tsx __tests__/features/exercise-detail-screen.test.tsx __tests__/data/data-core.test.ts` — 25 passed. Suite: `npm test` — 18 suites, 76 passed.
+
+## Log
+
+L1. User asked to organize the next three tasks and hand prompts to Pi and Antigravity. Reference images were deferred.
+L2. 2026-10-27. Both agent commits landed. Opencode merged them and wired the exercise route plus "Repetir último" on Hoy. Repeat stays hidden while a session is active.
