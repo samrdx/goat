@@ -14,10 +14,11 @@ const DEFAULT_REST_SECONDS = 90;
 interface Draft {
   weightKg: number;
   reps: number;
+  isWarmup: boolean;
 }
 
 function draftFrom(set: WorkoutSet | undefined): Draft {
-  return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8 };
+  return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8, isWarmup: false };
 }
 
 export function WorkoutScreen() {
@@ -91,7 +92,9 @@ export function WorkoutScreen() {
       sessionExerciseId: exercise.id,
       weightKg: draft.weightKg,
       reps: draft.reps,
+      isWarmup: draft.isWarmup,
     });
+    updateDraft(exercise.id, { isWarmup: false });
 
     // The countdown is derived from a wall-clock deadline, so it stays correct
     // after the app is backgrounded or the JS timer is throttled. The OS
@@ -199,9 +202,20 @@ export function WorkoutScreen() {
             >
               <View style={styles.exerciseHeader}>
                 <View style={styles.exerciseTitleBlock}>
-                  <Text style={styles.exerciseTitle} numberOfLines={1}>
-                    {names[exercise.exerciseId] ?? exercise.exerciseId}
-                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver ${names[exercise.exerciseId] ?? exercise.exerciseId}`}
+                    testID={`workout-open-exercise-${exercise.id}`}
+                    onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+                    style={({ pressed }) => [
+                      styles.exerciseTitleButton,
+                      pressed && styles.exerciseTitleButtonPressed,
+                    ]}
+                  >
+                    <Text style={styles.exerciseTitle} numberOfLines={1}>
+                      {names[exercise.exerciseId] ?? exercise.exerciseId}
+                    </Text>
+                  </Pressable>
                   {previous ? (
                     <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
                       Ant: {previous.weightKg} kg × {previous.reps}
@@ -279,6 +293,12 @@ export function WorkoutScreen() {
         title={editing?.field === 'reps' ? 'Repeticiones' : 'Peso'}
         value={editingValue}
         unit={editing?.field === 'reps' ? 'reps' : 'kg'}
+        showWarmup={editing !== null}
+        warmup={editing ? (drafts[editing.sessionExerciseId]?.isWarmup ?? false) : false}
+        onWarmupChange={(next) => {
+          if (!editing) return;
+          updateDraft(editing.sessionExerciseId, { isWarmup: next });
+        }}
         onValueChange={(next) => {
           if (!editing) return;
           if (editing.field === 'reps') updateDraft(editing.sessionExerciseId, { reps: next });
@@ -313,7 +333,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
   },
-  exerciseTitleBlock: { flex: 1, gap: 2 },
+  exerciseTitleBlock: { flex: 1, gap: space.xxs },
+  exerciseTitleButton: {
+    minHeight: size.touchMin,
+    justifyContent: 'center',
+    borderRadius: radius.sm,
+  },
+  exerciseTitleButtonPressed: {
+    backgroundColor: color.surfaceRaised,
+  },
   removeButton: {
     width: size.touchMin,
     height: size.touchMin,
@@ -329,7 +357,6 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
   },
   exerciseTitle: {
-    flex: 1,
     fontFamily: font.display,
     fontSize: fontSize.headline,
     lineHeight: lineHeight.headline,
@@ -346,7 +373,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingBottom: space.md,
     backgroundColor: color.bg,
-    borderTopWidth: 1,
+    borderTopWidth: size.hairline,
     borderTopColor: color.border,
     borderRadius: radius.lg,
   },

@@ -10,6 +10,9 @@ export interface ValueSheetProps {
   unit: StepperUnit;
   onValueChange: (next: number) => void;
   onClose: () => void;
+  showWarmup?: boolean;
+  warmup?: boolean;
+  onWarmupChange?: (next: boolean) => void;
   testID?: string;
 }
 
@@ -26,8 +29,17 @@ export function ValueSheet({
   unit,
   onValueChange,
   onClose,
+  showWarmup = false,
+  warmup = false,
+  onWarmupChange,
   testID = 'value-sheet',
 }: ValueSheetProps) {
+  const isWarmup = Boolean(warmup);
+
+  const handleToggleWarmup = () => {
+    onWarmupChange?.(!isWarmup);
+  };
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.root} testID={testID}>
@@ -49,6 +61,25 @@ export function ValueSheet({
             onValueChange={onValueChange}
             testID="value-sheet-stepper"
           />
+          {showWarmup ? (
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel="Serie de calentamiento"
+              accessibilityState={{ checked: isWarmup }}
+              testID="value-sheet-warmup"
+              onPress={handleToggleWarmup}
+              style={({ pressed }) => [
+                styles.warmupRow,
+                isWarmup ? styles.warmupRowActive : null,
+                pressed ? styles.warmupRowPressed : null,
+              ]}
+            >
+              <Text style={styles.warmupLabel}>Serie de calentamiento</Text>
+              <View style={[styles.switchTrack, isWarmup ? styles.switchTrackActive : null]}>
+                <View style={[styles.switchThumb, isWarmup ? styles.switchThumbActive : null]} />
+              </View>
+            </Pressable>
+          ) : null}
           <Button label="Listo" onPress={onClose} variant="primary" testID="value-sheet-done" />
         </View>
       </View>
@@ -82,5 +113,54 @@ const styles = StyleSheet.create({
     lineHeight: lineHeight.headline,
     color: color.ink,
     textTransform: 'uppercase',
+  },
+  warmupRow: {
+    minHeight: size.touchMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+    gap: space.sm,
+  },
+  warmupRowActive: {
+    borderColor: color.inkSecondary,
+  },
+  warmupRowPressed: {
+    backgroundColor: color.surfaceRaised,
+  },
+  warmupLabel: {
+    flex: 1,
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.body,
+    lineHeight: lineHeight.body,
+    color: color.ink,
+  },
+  switchTrack: {
+    width: space.xxxl,
+    height: space.xl,
+    borderRadius: radius.pill,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    backgroundColor: color.bg,
+    padding: space.xxs,
+    justifyContent: 'center',
+  },
+  switchTrackActive: {
+    borderColor: color.ink,
+    backgroundColor: color.surfaceRaised,
+    alignItems: 'flex-end',
+  },
+  switchThumb: {
+    width: space.md,
+    height: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: color.inkMuted,
+  },
+  switchThumbActive: {
+    backgroundColor: color.ink,
   },
 });
