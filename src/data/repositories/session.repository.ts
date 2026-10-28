@@ -20,4 +20,11 @@ export interface SessionRepository {
   listRecentSessions(limit: number): Promise<WorkoutSession[]>;
   /** Pre-fills the next set with what the lifter did last time. */
   getLastSetsForExercise(exerciseId: string, limit: number): Promise<WorkoutSet[]>;
+  /** Starts a new session cloned from a finished one; exercises only, no sets. */
+  repeatSession(sourceSessionId: string): Promise<WorkoutSession>;
+  /** Corrects a set of the active session without touching its number or timestamp. */
+  updateSet(
+    setId: string,
+    patch: { weightKg?: number; reps?: number; isWarmup?: boolean },
+  ): Promise<WorkoutSet>;
 }

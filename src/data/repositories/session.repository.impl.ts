@@ -10,13 +10,10 @@ function newId(prefix: string): string {
 }
 
 type SessionRow = typeof sessions.$inferSelect;
+type SetRow = typeof sets.$inferSelect;
 
-async function hydrateSets(db: Database, ids: string[]): Promise<WorkoutSet[]> {
-  if (ids.length === 0) {
-    return [];
-  }
-  const rows = await db.select().from(sets).where(inArray(sets.sessionExerciseId, ids));
-  return rows.map((row) => ({
+function toSet(row: SetRow): WorkoutSet {
+  return {
     id: row.id,
     sessionExerciseId: row.sessionExerciseId,
     setNumber: row.setNumber,
@@ -25,7 +22,15 @@ async function hydrateSets(db: Database, ids: string[]): Promise<WorkoutSet[]> {
     rir: row.rir,
     isWarmup: row.isWarmup,
     completedAt: row.completedAt,
-  }));
+  };
+}
+
+async function hydrateSets(db: Database, ids: string[]): Promise<WorkoutSet[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  const rows = await db.select().from(sets).where(inArray(sets.sessionExerciseId, ids));
+  return rows.map(toSet);
 }
 
 async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSession> {
@@ -181,6 +186,132 @@ export function createSessionRepository(db: Database): SessionRepository {
         .orderBy(desc(sets.completedAt))
         .limit(limit);
       return rows;
+    },
+
+    /**
+     * Starts a new active session cloned from a finished one.
+     *
+     * Only the exercise list is cloned. Completed sets belong to the workout the
+     * lifter already did; the screen prefills the next draft from
+     * `getLastSetsForExercise`, so copying them here would fake work never done.
+     */
+    async repeatSession(sourceSessionId) {
+      const [source] = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.id, sourceSessionId))
+        .limit(1);
+      if (!source) {
+        throw new Error(`Unknown session: ${sourceSessionId}`);
+      }
+      if (source.finishedAt === null) {
+        throw new Error(`Session is still open: ${sourceSessionId}`);
+      }
+
+      const active = await this.getActiveSession();
+      if (active) {
+        throw new Error('Cannot repeat a session while another one is active');
+      }
+
+      const sourceExercises = await db
+        .select()
+        .from(sessionExercises)
+        .where(eq(sessionExercises.sessionId, sourceSessionId))
+        .orderBy(asc(sessionExercises.position));
+
+      const row: SessionRow = {
+        id: newId('se'),
+        startedAt: new Date().toISOString(),
+        finishedAt: null,
+        notes: null,
+      };
+
+      // Drizzle's better-sqlite3 transaction is synchronous, while expo-sqlite is
+      // not, so the boundary is driven with plain statements the two drivers share.
+      await db.run(sql.raw('BEGIN'));
+      try {
+        await db.insert(sessions).values(row);
+        if (sourceExercises.length > 0) {
+          await db.insert(sessionExercises).values(
+            sourceExercises.map((exercise) => ({
+              id: newId('sx'),
+              sessionId: row.id,
+              exerciseId: exercise.exerciseId,
+              position: exercise.position,
+              notes: exercise.notes,
+            })),
+          );
+        }
+        await db.run(sql.raw('COMMIT'));
+      } catch (error) {
+        await db.run(sql.raw('ROLLBACK'));
+        throw error;
+      }
+
+      return hydrateSession(db, row);
+    },
+
+    /**
+     * Corrects a set of the active session.
+     *
+     * Only the patched fields change: the set number is the order the lifter
+     * logged and `completedAt` is when it happened, so neither is editable.
+     * Personal records are recomputed on `completeSession`, never here.
+     */
+    async updateSet(setId, patch) {
+      const [row] = await db
+        .select({
+          id: sets.id,
+          sessionExerciseId: sets.sessionExerciseId,
+          sessionId: sessionExercises.sessionId,
+          setNumber: sets.setNumber,
+          weightKg: sets.weightKg,
+          reps: sets.reps,
+          rir: sets.rir,
+          isWarmup: sets.isWarmup,
+          completedAt: sets.completedAt,
+        })
+        .from(sets)
+        .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
+        .where(eq(sets.id, setId))
+        .limit(1);
+
+      if (!row) {
+        throw new Error(`Unknown set: ${setId}`);
+      }
+
+      const [active] = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(isNull(sessions.finishedAt))
+        .orderBy(desc(sessions.startedAt))
+        .limit(1);
+
+      if (!active || active.id !== row.sessionId) {
+        throw new Error(`Set does not belong to the active session: ${setId}`);
+      }
+
+      const changes: Partial<Pick<SetRow, 'weightKg' | 'reps' | 'isWarmup'>> = {};
+      if (patch.weightKg !== undefined) {
+        changes.weightKg = patch.weightKg;
+      }
+      if (patch.reps !== undefined) {
+        changes.reps = patch.reps;
+      }
+      if (patch.isWarmup !== undefined) {
+        changes.isWarmup = patch.isWarmup;
+      }
+
+      if (Object.keys(changes).length === 0) {
+        return toSet(row);
+      }
+
+      await db.update(sets).set(changes).where(eq(sets.id, setId));
+      const [updated] = await db.select().from(sets).where(eq(sets.id, setId)).limit(1);
+      if (!updated) {
+        throw new Error(`Unknown set: ${setId}`);
+      }
+      return toSet(updated);
     },
   };
 }
