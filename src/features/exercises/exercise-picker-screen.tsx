@@ -46,6 +46,7 @@ export function ExercisePickerScreen() {
 
   const [query, setQuery] = useState('');
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [createVisible, setCreateVisible] = useState(false);
@@ -55,7 +56,12 @@ export function ExercisePickerScreen() {
 
   const load = useCallback(async () => {
     if (!repositories) return;
-    setCatalogue(await repositories.exercise.listAll());
+    setLoaded(false);
+    try {
+      setCatalogue(await repositories.exercise.listAll());
+    } finally {
+      setLoaded(true);
+    }
   }, [repositories]);
 
   useEffect(() => {
@@ -68,21 +74,14 @@ export function ExercisePickerScreen() {
     return catalogue.filter((exercise) => exercise.name.toLowerCase().includes(term));
   }, [catalogue, query]);
 
-  const addExerciseAndReturn = async (exerciseId: string) => {
-    if (!repositories) return;
-    let active = await repositories.session.getActiveSession();
-    if (!active) {
-      active = await repositories.session.startSession();
-    }
-    await repositories.session.addExerciseToSession(active.id, exerciseId);
-    router.back();
-  };
-
   const pick = async (exercise: Exercise) => {
     if (!repositories || busy) return;
     setBusy(true);
     try {
-      await addExerciseAndReturn(exercise.id);
+      const active = await repositories.session.getActiveSession();
+      if (!active) return;
+      await repositories.session.addExerciseToSession(active.id, exercise.id);
+      router.back();
     } finally {
       setBusy(false);
     }
@@ -100,13 +99,16 @@ export function ExercisePickerScreen() {
     if (!repositories || busy || trimmed.length === 0) return;
     setBusy(true);
     try {
+      const active = await repositories.session.getActiveSession();
+      if (!active) return;
       const created = await repositories.exercise.createCustom({
         name: trimmed,
         primaryMuscle,
         equipment,
       });
       setCreateVisible(false);
-      await addExerciseAndReturn(created.id);
+      await repositories.session.addExerciseToSession(active.id, created.id);
+      router.back();
     } finally {
       setBusy(false);
     }
@@ -138,13 +140,15 @@ export function ExercisePickerScreen() {
             <Text style={styles.empty} testID="exercise-picker-empty">
               Sin ejercicios que coincidan.
             </Text>
-            <Button
-              label="Crear ejercicio"
-              accessibilityLabel="Crear ejercicio"
-              onPress={openCreateModal}
-              variant="primary"
-              testID="exercise-picker-create"
-            />
+            {loaded ? (
+              <Button
+                label="Crear ejercicio"
+                accessibilityLabel="Crear ejercicio"
+                onPress={openCreateModal}
+                variant="primary"
+                testID="exercise-picker-create"
+              />
+            ) : null}
           </View>
         }
         renderItem={({ item }) => (
