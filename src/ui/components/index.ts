@@ -5,6 +5,8 @@ export {
   type EquipmentAvatarIconProps,
   ExerciseAvatarIcon,
   type ExerciseAvatarIconProps,
+  ExerciseBodymapSvg,
+  type ExerciseBodymapSvgProps,
   MuscleAvatarIcon,
   type MuscleAvatarIconProps,
   SearchIcon,

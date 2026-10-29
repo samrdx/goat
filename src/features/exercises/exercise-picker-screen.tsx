@@ -280,6 +280,7 @@ export function ExercisePickerScreen() {
                   <ExerciseAvatarIcon
                     muscle={item.primaryMuscle}
                     equipment={item.equipment}
+                    exerciseName={item.name}
                     size={size.icon}
                   />
                 </View>
