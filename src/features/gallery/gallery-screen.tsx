@@ -120,6 +120,7 @@ export function GalleryScreen() {
             remainingSeconds={remaining}
             totalSeconds={90}
             onSkip={() => setRemaining(0)}
+            onSubtract15={() => setRemaining((s) => Math.max(0, s - 15))}
             onAdd15={() => setRemaining((s) => s + 15)}
           />
         </Section>

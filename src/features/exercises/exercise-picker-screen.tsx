@@ -40,11 +40,20 @@ const EQUIPMENT_OPTIONS: { value: Equipment; label: string }[] = [
   { value: 'other', label: 'Otro' },
 ];
 
+function toAsciiSlug(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, '-');
+}
+
 export function ExercisePickerScreen() {
   const router = useRouter();
   const { repositories } = useDatabase();
 
   const [query, setQuery] = useState('');
+  const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | 'all'>('all');
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,9 +79,16 @@ export function ExercisePickerScreen() {
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return catalogue;
-    return catalogue.filter((exercise) => exercise.name.toLowerCase().includes(term));
-  }, [catalogue, query]);
+    return catalogue.filter((exercise) => {
+      if (selectedMuscle !== 'all' && exercise.primaryMuscle !== selectedMuscle) {
+        return false;
+      }
+      if (term && !exercise.name.toLowerCase().includes(term)) {
+        return false;
+      }
+      return true;
+    });
+  }, [catalogue, query, selectedMuscle]);
 
   const pick = async (exercise: Exercise) => {
     if (!repositories || busy) return;
@@ -130,6 +146,63 @@ export function ExercisePickerScreen() {
         />
       </View>
 
+      <View style={styles.filterStripWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterStrip}
+          keyboardShouldPersistTaps="handled"
+          testID="exercise-picker-filters"
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filtrar por Todos"
+            accessibilityState={{ selected: selectedMuscle === 'all' }}
+            testID="exercise-picker-filter-todos"
+            onPress={() => setSelectedMuscle('all')}
+            style={({ pressed }) => [
+              styles.optionChip,
+              selectedMuscle === 'all' ? styles.optionChipSelected : null,
+              pressed ? styles.optionChipPressed : null,
+            ]}
+          >
+            <Text
+              style={[
+                styles.optionChipText,
+                selectedMuscle === 'all' ? styles.optionChipTextSelected : null,
+              ]}
+            >
+              Todos
+            </Text>
+          </Pressable>
+
+          {MUSCLE_OPTIONS.map((option) => {
+            const selected = selectedMuscle === option.value;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="button"
+                accessibilityLabel={`Filtrar por ${option.label}`}
+                accessibilityState={{ selected }}
+                testID={`exercise-picker-filter-${toAsciiSlug(option.label)}`}
+                onPress={() => setSelectedMuscle(option.value)}
+                style={({ pressed }) => [
+                  styles.optionChip,
+                  selected ? styles.optionChipSelected : null,
+                  pressed ? styles.optionChipPressed : null,
+                ]}
+              >
+                <Text
+                  style={[styles.optionChipText, selected ? styles.optionChipTextSelected : null]}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
@@ -152,18 +225,29 @@ export function ExercisePickerScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Agregar ${item.name}`}
-            testID={`exercise-picker-item-${item.id}`}
-            onPress={() => void pick(item)}
-            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-          >
-            <Text style={styles.itemName}>{item.name}</Text>
-            <Text style={styles.itemMeta}>
-              {item.primaryMuscle} · {item.equipment}
-            </Text>
-          </Pressable>
+          <View style={styles.itemRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Agregar ${item.name}`}
+              testID={`exercise-picker-item-${item.id}`}
+              onPress={() => void pick(item)}
+              style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+            >
+              <Text style={styles.itemName}>{item.name}</Text>
+              <Text style={styles.itemMeta}>
+                {item.primaryMuscle} · {item.equipment}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ver historial de ${item.name}`}
+              testID={`exercise-picker-detail-${item.id}`}
+              onPress={() => router.push(`/exercise/${item.id}`)}
+              style={({ pressed }) => [styles.detailButton, pressed && styles.detailButtonPressed]}
+            >
+              <Text style={styles.detailButtonText}>i</Text>
+            </Pressable>
+          </View>
         )}
       />
 
@@ -313,8 +397,22 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     fontSize: fontSize.body,
   },
+  filterStripWrap: {
+    paddingBottom: space.xs,
+  },
+  filterStrip: {
+    paddingHorizontal: space.md,
+    gap: space.xs,
+    alignItems: 'center',
+  },
   list: { paddingHorizontal: space.md, paddingBottom: space.xl, gap: space.xs },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: space.xs,
+  },
   item: {
+    flex: 1,
     minHeight: size.touchMin,
     justifyContent: 'center',
     paddingHorizontal: space.md,
@@ -326,6 +424,26 @@ const styles = StyleSheet.create({
     gap: space.xxs,
   },
   itemPressed: { backgroundColor: color.surfaceRaised },
+  detailButton: {
+    minWidth: size.touchMin,
+    minHeight: size.touchMin,
+    width: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  detailButtonPressed: {
+    backgroundColor: color.surfaceRaised,
+  },
+  detailButtonText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
+  },
   itemName: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.body,

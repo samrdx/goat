@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Exercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import { cancelRestFinished, scheduleRestFinished } from '@/features/workout/rest-notifications';
 import { WorkoutScreen } from '@/features/workout/workout-screen';
+import { color } from '@/ui/theme';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -329,5 +331,41 @@ describe('WorkoutScreen', () => {
     expect(screen.getByRole('button', { name: 'Peso serie 1: 100 kg' })).toBeOnTheScreen();
     expect(mockDeleteSet).not.toHaveBeenCalled();
     expect(mockLogSet).not.toHaveBeenCalled();
+  });
+
+  it('renders live elapsed header stats with tabular-nums, navigates via exercise detail button, and supports -15s rest adjustments', async () => {
+    jest.setSystemTime(new Date('2026-01-01T10:02:05.000Z'));
+
+    await render(<WorkoutScreen />);
+
+    const headerStats = await screen.findByTestId('workout-header-stats');
+    expect(headerStats).toHaveTextContent('02:05 · 0 series');
+    expect(headerStats).toHaveStyle({
+      color: color.ink,
+      fontVariant: ['tabular-nums'],
+    });
+
+    const detailButton = screen.getByRole('button', { name: 'Ver historial de Press de banca' });
+    expect(detailButton).toHaveProp('testID', 'workout-exercise-detail-ex-bench');
+    await fireEvent.press(detailButton);
+    expect(mockPush).toHaveBeenCalledWith('/exercise/ex-bench');
+
+    // Confirm a set to start the 90s rest timer
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Completar serie 1' }));
+
+    expect(
+      await screen.findByRole('timer', { name: 'Tiempo restante de descanso: 01:30' }),
+    ).toBeOnTheScreen();
+
+    // Subtract 15s -> 75s remaining and reschedules notification
+    await fireEvent.press(screen.getByRole('button', { name: 'Restar 15 segundos' }));
+
+    await waitFor(() => {
+      expect(scheduleRestFinished).toHaveBeenCalledWith(75);
+    });
+    expect(
+      screen.getByRole('timer', { name: 'Tiempo restante de descanso: 01:15' }),
+    ).toBeOnTheScreen();
+    expect(cancelRestFinished).toHaveBeenCalled();
   });
 });

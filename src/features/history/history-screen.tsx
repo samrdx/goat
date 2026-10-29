@@ -1,13 +1,13 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
 import { sessionVolume } from '@/domain/volume';
 import { Card } from '@/ui/components';
-import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
+import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 const SESSION_LIMIT = 20;
 const RECORD_LIMIT = 5;
@@ -38,6 +38,8 @@ export function HistoryScreen() {
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [records, setRecords] = useState<PersonalRecord[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [detailsById, setDetailsById] = useState<Record<string, WorkoutSession>>({});
 
   useFocusEffect(
     useCallback(() => {
@@ -66,6 +68,34 @@ export function HistoryScreen() {
       };
     }, [repositories]),
   );
+
+  const toggleSession = async (session: WorkoutSession) => {
+    const nextExpanded = !expandedIds[session.id];
+    setExpandedIds((current) => ({ ...current, [session.id]: nextExpanded }));
+    if (!nextExpanded || detailsById[session.id]) {
+      return;
+    }
+
+    const sessionRepoWithDetail = repositories?.session as
+      | (NonNullable<typeof repositories>['session'] & {
+          getDetail?: (sessionId: string) => Promise<WorkoutSession | null>;
+        })
+      | undefined;
+
+    if (typeof sessionRepoWithDetail?.getDetail === 'function') {
+      try {
+        const fetched = await sessionRepoWithDetail.getDetail(session.id);
+        if (fetched) {
+          setDetailsById((current) => ({ ...current, [session.id]: fetched }));
+          return;
+        }
+      } catch {
+        // Fall back to the session already loaded in memory.
+      }
+    }
+
+    setDetailsById((current) => ({ ...current, [session.id]: session }));
+  };
 
   const totals = useMemo(
     () => ({
@@ -112,21 +142,76 @@ export function HistoryScreen() {
 
             {sessions.map((session) => {
               const sets = sessionSets(session);
-              const volume = sessionVolume(sets);
+              const volume = Math.round(sessionVolume(sets));
+              const isExpanded = Boolean(expandedIds[session.id]);
+              const detailSession = detailsById[session.id] ?? session;
+              const detailSets = sessionSets(detailSession);
+              const detailVolume = Math.round(sessionVolume(detailSets));
+              const formattedDate = formatDate(session.startedAt);
+
               return (
                 <View
                   key={session.id}
-                  style={styles.sessionCard}
+                  style={styles.sessionWrapper}
                   testID={`history-session-${session.id}`}
                 >
-                  <View style={styles.sessionHeader}>
-                    <Text style={styles.sessionDate}>{formatDate(session.startedAt)}</Text>
-                    <Text style={styles.sessionDuration}>{formatDuration(session)}</Text>
-                  </View>
-                  <Text style={styles.sessionMeta}>
-                    {session.exercises.length} ejercicios · {sets.length} series ·{' '}
-                    {Math.round(volume)} kg
-                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isExpanded }}
+                    accessibilityLabel={`Sesión del ${formattedDate}, ${session.exercises.length} ejercicios, ${sets.length} series, ${volume} kg`}
+                    testID={`history-session-card-${session.id}`}
+                    onPress={() => void toggleSession(session)}
+                    style={({ pressed }) => [
+                      styles.sessionCard,
+                      pressed ? styles.sessionCardPressed : null,
+                    ]}
+                  >
+                    <View style={styles.sessionHeader}>
+                      <Text style={styles.sessionDate}>{formattedDate}</Text>
+                      <Text style={styles.sessionDuration}>{formatDuration(session)}</Text>
+                    </View>
+                    <Text style={styles.sessionMeta}>
+                      {session.exercises.length} ejercicios · {sets.length} series · {volume} kg
+                    </Text>
+                  </Pressable>
+
+                  {isExpanded ? (
+                    <View
+                      style={styles.sessionDetail}
+                      testID={`history-session-detail-${session.id}`}
+                    >
+                      <Text
+                        style={styles.detailVolume}
+                        testID={`history-session-volume-${session.id}`}
+                      >
+                        Volumen total: {detailVolume} kg
+                      </Text>
+
+                      {detailSession.exercises.map((exercise) => {
+                        const exerciseName = names[exercise.exerciseId] ?? exercise.exerciseId;
+                        return (
+                          <View
+                            key={exercise.id}
+                            style={styles.detailExerciseBlock}
+                            testID={`history-session-exercise-${exercise.id}`}
+                          >
+                            <Text style={styles.detailExerciseName}>{exerciseName}</Text>
+                            <View style={styles.detailSetList}>
+                              {exercise.sets.map((set) => (
+                                <Text
+                                  key={set.id}
+                                  style={styles.detailSetText}
+                                  testID={`history-session-set-${set.id}`}
+                                >
+                                  {set.weightKg} kg × {set.reps}
+                                </Text>
+                              ))}
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  ) : null}
                 </View>
               );
             })}
@@ -185,13 +270,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
     padding: space.md,
     marginBottom: space.xs,
   },
-  summaryItem: { flex: 1, alignItems: 'center', gap: 2 },
-  summaryDivider: { width: 1, alignSelf: 'stretch', backgroundColor: color.border },
+  summaryItem: { flex: 1, alignItems: 'center', gap: space.xxs },
+  summaryDivider: { width: size.hairline, alignSelf: 'stretch', backgroundColor: color.border },
   summaryValue: {
     fontFamily: font.display,
     fontSize: fontSize.title,
@@ -204,13 +289,21 @@ const styles = StyleSheet.create({
     fontSize: fontSize.caption,
     color: color.inkMuted,
   },
+  sessionWrapper: {
+    gap: space.xxs,
+  },
   sessionCard: {
+    minHeight: size.touchMin,
+    justifyContent: 'center',
     backgroundColor: color.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
     padding: space.md,
     gap: space.xxs,
+  },
+  sessionCardPressed: {
+    backgroundColor: color.surfaceRaised,
   },
   sessionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   sessionDate: {
@@ -230,6 +323,42 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
+  sessionDetail: {
+    backgroundColor: color.surfaceRaised,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.sm,
+  },
+  detailVolume: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  detailExerciseBlock: {
+    gap: space.xxs,
+  },
+  detailExerciseName: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+  },
+  detailSetList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs,
+  },
+  detailSetText: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
   recordsBlock: { marginTop: space.lg, gap: space.xs },
   sectionTitle: {
     fontFamily: font.display,
@@ -247,7 +376,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     backgroundColor: color.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
   },
   recordName: {
@@ -259,7 +388,7 @@ const styles = StyleSheet.create({
   recordValue: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.callout,
-    color: color.accent,
+    color: color.ink,
     fontVariant: ['tabular-nums'],
   },
 });

@@ -10,6 +10,7 @@ describe('RestTimer', () => {
     const countdown = screen.getByRole('timer', {
       name: 'Tiempo restante de descanso: 01:30',
     });
+    const subtract15Button = screen.getByRole('button', { name: 'Restar 15 segundos' });
     const add15Button = screen.getByRole('button', { name: 'Sumar 15 segundos' });
     const skipButton = screen.getByRole('button', { name: 'Omitir descanso' });
 
@@ -23,9 +24,15 @@ describe('RestTimer', () => {
       fontVariant: ['tabular-nums'],
     });
 
+    expect(subtract15Button).toHaveProp('testID', 'rest-timer-subtract-15');
     expect(add15Button).toHaveProp('testID', 'rest-timer-add-15');
     expect(skipButton).toHaveProp('testID', 'rest-timer-skip');
 
+    expect(subtract15Button).toHaveStyle({
+      minWidth: size.touchMin,
+      minHeight: size.touchMin,
+      height: size.touchMin,
+    });
     expect(add15Button).toHaveStyle({
       minWidth: size.touchMin,
       minHeight: size.touchMin,
@@ -37,30 +44,48 @@ describe('RestTimer', () => {
       height: size.touchMin,
     });
 
+    expect(screen.getByText('-15s')).toHaveStyle({
+      color: color.ink,
+      fontVariant: ['tabular-nums'],
+    });
     expect(screen.getByText('+15s')).toHaveStyle({
       color: color.ink,
       fontVariant: ['tabular-nums'],
     });
+
+    expect(screen.getByTestId('rest-timer-progress-track')).toBeOnTheScreen();
+    expect(screen.getByTestId('rest-timer-progress-fill')).toHaveStyle({
+      backgroundColor: color.accent,
+      width: '100%',
+    });
   });
 
-  it('invokes +15s and skip callbacks when pressed and updates across timer values', async () => {
+  it('invokes -15s, +15s, and skip callbacks when pressed and updates progress across timer values', async () => {
     const onSkip = jest.fn();
     const onAddSeconds = jest.fn();
     const onAdd15 = jest.fn();
+    const onSubtract15 = jest.fn();
 
     await render(
       <RestTimer
         remainingSeconds={45}
-        totalSeconds={90}
         onSkip={onSkip}
         onAddSeconds={onAddSeconds}
         onAdd15={onAdd15}
+        onSubtract15={onSubtract15}
       />,
     );
 
     expect(
       screen.getByRole('timer', { name: 'Tiempo restante de descanso: 00:45' }),
     ).toBeOnTheScreen();
+    expect(screen.getByTestId('rest-timer-progress-fill')).toHaveStyle({
+      width: '50%',
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Restar 15 segundos' }));
+    expect(onAddSeconds).toHaveBeenCalledWith(-15);
+    expect(onSubtract15).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sumar 15 segundos' }));
     expect(onAddSeconds).toHaveBeenCalledWith(15);
@@ -73,5 +98,8 @@ describe('RestTimer', () => {
     expect(
       screen.getByRole('timer', { name: 'Tiempo restante de descanso: 00:00' }),
     ).toBeOnTheScreen();
+    expect(screen.getByTestId('rest-timer-progress-fill')).toHaveStyle({
+      width: '0%',
+    });
   });
 });

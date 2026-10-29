@@ -196,4 +196,54 @@ describe('ExercisePickerScreen', () => {
 
     expect(await screen.findByRole('button', { name: 'Crear ejercicio' })).toBeOnTheScreen();
   });
+
+  it('filters exercises by muscle pill in one tap and navigates to exercise detail via info button', async () => {
+    mockListAll.mockResolvedValue([
+      {
+        id: 'ex-bench',
+        name: 'Press de banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'ex-row',
+        name: 'Remo con barra',
+        primaryMuscle: 'back',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    await render(<ExercisePickerScreen />);
+
+    expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+    expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
+
+    const todosChip = screen.getByRole('button', { name: 'Filtrar por Todos', selected: true });
+    expect(todosChip).toHaveProp('testID', 'exercise-picker-filter-todos');
+
+    const espaldaChip = screen.getByRole('button', {
+      name: 'Filtrar por Espalda',
+      selected: false,
+    });
+    expect(espaldaChip).toHaveProp('testID', 'exercise-picker-filter-espalda');
+
+    await fireEvent.press(espaldaChip);
+
+    expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
+    expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Filtrar por Todos' }));
+    expect(screen.getByText('Press de banca')).toBeOnTheScreen();
+
+    const detailButton = screen.getByRole('button', { name: 'Ver historial de Press de banca' });
+    expect(detailButton).toHaveProp('testID', 'exercise-picker-detail-ex-bench');
+    await fireEvent.press(detailButton);
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/exercise/ex-bench');
+    expect(mockAddExerciseToSession).not.toHaveBeenCalled();
+  });
 });
