@@ -14,8 +14,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
 import type { Equipment, Exercise, MuscleGroup } from '@/domain/types';
-import { Button } from '@/ui/components';
+import { Button, ExerciseAvatarIcon, SearchIcon } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import {
+  EQUIPMENT_LABELS,
+  EquipmentFilterSheet,
+  MUSCLE_LABELS,
+  MuscleFilterSheet,
+} from './exercise-filter-sheets';
+
+const ROW_AVATAR_SIZE = space.xxl + space.sm;
+const INFO_BADGE_SIZE = space.xxl;
 
 const MUSCLE_OPTIONS: { value: MuscleGroup; label: string }[] = [
   { value: 'chest', label: 'Pecho' },
@@ -40,20 +49,16 @@ const EQUIPMENT_OPTIONS: { value: Equipment; label: string }[] = [
   { value: 'other', label: 'Otro' },
 ];
 
-function toAsciiSlug(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, '-');
-}
-
 export function ExercisePickerScreen() {
   const router = useRouter();
   const { repositories } = useDatabase();
 
   const [query, setQuery] = useState('');
+  const [selectedEquipment, setSelectedEquipment] = useState<Equipment | 'all'>('all');
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | 'all'>('all');
+  const [equipmentSheetVisible, setEquipmentSheetVisible] = useState(false);
+  const [muscleSheetVisible, setMuscleSheetVisible] = useState(false);
+
   const [catalogue, setCatalogue] = useState<Exercise[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,6 +85,9 @@ export function ExercisePickerScreen() {
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return catalogue.filter((exercise) => {
+      if (selectedEquipment !== 'all' && exercise.equipment !== selectedEquipment) {
+        return false;
+      }
       if (selectedMuscle !== 'all' && exercise.primaryMuscle !== selectedMuscle) {
         return false;
       }
@@ -88,7 +96,7 @@ export function ExercisePickerScreen() {
       }
       return true;
     });
-  }, [catalogue, query, selectedMuscle]);
+  }, [catalogue, query, selectedEquipment, selectedMuscle]);
 
   const pick = async (exercise: Exercise) => {
     if (!repositories || busy) return;
@@ -105,8 +113,8 @@ export function ExercisePickerScreen() {
 
   const openCreateModal = () => {
     setCustomName(query.trim());
-    setPrimaryMuscle('chest');
-    setEquipment('barbell');
+    setPrimaryMuscle(selectedMuscle === 'all' ? 'chest' : selectedMuscle);
+    setEquipment(selectedEquipment === 'all' ? 'barbell' : selectedEquipment);
     setCreateVisible(true);
   };
 
@@ -130,77 +138,109 @@ export function ExercisePickerScreen() {
     }
   };
 
+  const equipmentTriggerLabel =
+    selectedEquipment === 'all' ? 'Todo el equipamiento' : EQUIPMENT_LABELS[selectedEquipment];
+  const muscleTriggerLabel =
+    selectedMuscle === 'all' ? 'Todos los músculos' : MUSCLE_LABELS[selectedMuscle];
+  const isFiltered =
+    selectedEquipment !== 'all' || selectedMuscle !== 'all' || query.trim().length > 0;
+
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <View style={styles.searchWrap}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Buscar ejercicio"
-          placeholderTextColor={color.inkMuted}
-          accessibilityLabel="Buscar ejercicio"
-          testID="exercise-picker-search"
-          style={styles.search}
-          autoCorrect={false}
-          returnKeyType="search"
-        />
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Cancelar"
+          testID="exercise-picker-close"
+          onPress={() => router.back()}
+          style={({ pressed }) => [styles.topPillButton, pressed ? styles.topPillPressed : null]}
+        >
+          <Text style={styles.topPillText}>Cancelar</Text>
+        </Pressable>
+
+        <Text style={styles.topTitle} accessibilityRole="header">
+          Agregar ejercicio
+        </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={loaded && filtered.length > 0 ? 'Crear ejercicio' : 'Crear'}
+          testID="exercise-picker-open-create"
+          onPress={openCreateModal}
+          style={({ pressed }) => [styles.topPillButton, pressed ? styles.topPillPressed : null]}
+        >
+          <Text style={styles.topPillAccentText}>Crear</Text>
+        </Pressable>
       </View>
 
-      <View style={styles.filterStripWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterStrip}
-          keyboardShouldPersistTaps="handled"
-          testID="exercise-picker-filters"
-        >
+      <View style={styles.controlsBlock}>
+        <View style={styles.searchRow}>
+          <SearchIcon size={space.lg} strokeColor={color.inkMuted} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar ejercicio"
+            placeholderTextColor={color.inkMuted}
+            accessibilityLabel="Buscar ejercicio"
+            testID="exercise-picker-search"
+            style={styles.search}
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          {query.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Limpiar búsqueda"
+              testID="exercise-picker-search-clear"
+              onPress={() => setQuery('')}
+              style={styles.clearSearchButton}
+            >
+              <Text style={styles.clearSearchText}>×</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={styles.filterTriggersRow}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Filtrar por Todos"
-            accessibilityState={{ selected: selectedMuscle === 'all' }}
-            testID="exercise-picker-filter-todos"
-            onPress={() => setSelectedMuscle('all')}
+            accessibilityLabel={`Filtrar por equipamiento: ${equipmentTriggerLabel}`}
+            accessibilityState={{ selected: selectedEquipment !== 'all' }}
+            testID="exercise-picker-equipment-trigger"
+            onPress={() => setEquipmentSheetVisible(true)}
             style={({ pressed }) => [
-              styles.optionChip,
-              selectedMuscle === 'all' ? styles.optionChipSelected : null,
-              pressed ? styles.optionChipPressed : null,
+              styles.filterTriggerButton,
+              selectedEquipment !== 'all' ? styles.filterTriggerButtonActive : null,
+              pressed ? styles.filterTriggerButtonPressed : null,
             ]}
           >
-            <Text
-              style={[
-                styles.optionChipText,
-                selectedMuscle === 'all' ? styles.optionChipTextSelected : null,
-              ]}
-            >
-              Todos
+            <Text style={styles.filterTriggerText} numberOfLines={1}>
+              {equipmentTriggerLabel}
             </Text>
           </Pressable>
 
-          {MUSCLE_OPTIONS.map((option) => {
-            const selected = selectedMuscle === option.value;
-            return (
-              <Pressable
-                key={option.value}
-                accessibilityRole="button"
-                accessibilityLabel={`Filtrar por ${option.label}`}
-                accessibilityState={{ selected }}
-                testID={`exercise-picker-filter-${toAsciiSlug(option.label)}`}
-                onPress={() => setSelectedMuscle(option.value)}
-                style={({ pressed }) => [
-                  styles.optionChip,
-                  selected ? styles.optionChipSelected : null,
-                  pressed ? styles.optionChipPressed : null,
-                ]}
-              >
-                <Text
-                  style={[styles.optionChipText, selected ? styles.optionChipTextSelected : null]}
-                >
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Filtrar por músculo: ${muscleTriggerLabel}`}
+            accessibilityState={{ selected: selectedMuscle !== 'all' }}
+            testID="exercise-picker-muscle-trigger"
+            onPress={() => setMuscleSheetVisible(true)}
+            style={({ pressed }) => [
+              styles.filterTriggerButton,
+              selectedMuscle !== 'all' ? styles.filterTriggerButtonActive : null,
+              pressed ? styles.filterTriggerButtonPressed : null,
+            ]}
+          >
+            <Text style={styles.filterTriggerText} numberOfLines={1}>
+              {muscleTriggerLabel}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.sectionHeaderWrap}>
+        <Text style={styles.sectionHeaderText} testID="exercise-picker-section-header">
+          {isFiltered ? `Resultados (${filtered.length})` : 'Ejercicios populares'}
+        </Text>
       </View>
 
       <FlatList
@@ -224,41 +264,71 @@ export function ExercisePickerScreen() {
             ) : null}
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={styles.itemRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Agregar ${item.name}`}
-              testID={`exercise-picker-item-${item.id}`}
-              onPress={() => void pick(item)}
-              style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-            >
-              <Text style={styles.itemName}>{item.name}</Text>
-              <Text style={styles.itemMeta}>
-                {item.primaryMuscle} · {item.equipment}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Ver historial de ${item.name}`}
-              testID={`exercise-picker-detail-${item.id}`}
-              onPress={() => router.push(`/exercise/${item.id}`)}
-              style={({ pressed }) => [styles.detailButton, pressed && styles.detailButtonPressed]}
-            >
-              <Text style={styles.detailButtonText}>i</Text>
-            </Pressable>
-          </View>
-        )}
+        renderItem={({ item }) => {
+          const muscleLabel = MUSCLE_LABELS[item.primaryMuscle] ?? item.primaryMuscle;
+          const equipmentLabel = EQUIPMENT_LABELS[item.equipment] ?? item.equipment;
+          return (
+            <View style={styles.itemRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Agregar ${item.name}`}
+                testID={`exercise-picker-item-${item.id}`}
+                onPress={() => void pick(item)}
+                style={({ pressed }) => [styles.item, pressed ? styles.itemPressed : null]}
+              >
+                <View style={styles.rowAvatar}>
+                  <ExerciseAvatarIcon
+                    muscle={item.primaryMuscle}
+                    equipment={item.equipment}
+                    size={size.icon}
+                  />
+                </View>
+                <View style={styles.itemTextBlock}>
+                  <Text style={styles.itemName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.itemMeta} numberOfLines={1}>
+                    {muscleLabel} · {equipmentLabel}
+                  </Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Ver historial de ${item.name}`}
+                testID={`exercise-picker-detail-${item.id}`}
+                onPress={() => router.push(`/exercise/${item.id}`)}
+                style={({ pressed }) => [
+                  styles.detailButton,
+                  pressed ? styles.detailButtonPressed : null,
+                ]}
+              >
+                <View style={styles.infoBadge}>
+                  <Text style={styles.detailButtonText}>i</Text>
+                </View>
+              </Pressable>
+            </View>
+          );
+        }}
       />
 
-      <View style={styles.footer}>
-        <Button
-          label="Cerrar"
-          onPress={() => router.back()}
-          variant="secondary"
-          testID="exercise-picker-close"
-        />
-      </View>
+      <EquipmentFilterSheet
+        visible={equipmentSheetVisible}
+        selectedEquipment={selectedEquipment}
+        matchingCount={filtered.length}
+        onSelectEquipment={setSelectedEquipment}
+        onClear={() => setSelectedEquipment('all')}
+        onClose={() => setEquipmentSheetVisible(false)}
+      />
+
+      <MuscleFilterSheet
+        visible={muscleSheetVisible}
+        selectedMuscle={selectedMuscle}
+        matchingCount={filtered.length}
+        onSelectMuscle={setSelectedMuscle}
+        onClear={() => setSelectedMuscle('all')}
+        onClose={() => setMuscleSheetVisible(false)}
+      />
 
       <Modal
         visible={createVisible}
@@ -385,64 +455,157 @@ export function ExercisePickerScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
-  searchWrap: { padding: space.md, paddingBottom: space.xs },
-  search: {
-    minHeight: size.touchMin,
-    backgroundColor: color.surface,
-    borderRadius: radius.md,
-    borderWidth: size.hairline,
-    borderColor: color.border,
-    paddingHorizontal: space.md,
-    color: color.ink,
-    fontFamily: font.body,
-    fontSize: fontSize.body,
-  },
-  filterStripWrap: {
-    paddingBottom: space.xs,
-  },
-  filterStrip: {
-    paddingHorizontal: space.md,
-    gap: space.xs,
-    alignItems: 'center',
-  },
-  list: { paddingHorizontal: space.md, paddingBottom: space.xl, gap: space.xs },
-  itemRow: {
+  topBar: {
     flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: space.xs,
-  },
-  item: {
-    flex: 1,
-    minHeight: size.touchMin,
-    justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: space.md,
-    paddingVertical: space.xs,
+    paddingTop: space.xs,
+    paddingBottom: space.xs,
+    gap: space.sm,
+  },
+  topPillButton: {
+    minHeight: size.touchMin,
+    minWidth: size.touchMin,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
     backgroundColor: color.surface,
-    borderRadius: radius.md,
     borderWidth: size.hairline,
     borderColor: color.border,
-    gap: space.xxs,
-  },
-  itemPressed: { backgroundColor: color.surfaceRaised },
-  detailButton: {
-    minWidth: size.touchMin,
-    minHeight: size.touchMin,
-    width: size.touchMin,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: color.surface,
-    borderRadius: radius.md,
-    borderWidth: size.hairline,
-    borderColor: color.border,
   },
-  detailButtonPressed: {
+  topPillPressed: {
     backgroundColor: color.surfaceRaised,
   },
-  detailButtonText: {
+  topPillText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+  },
+  topPillAccentText: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
+    color: color.ink,
+  },
+  topTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.body,
+    lineHeight: lineHeight.body,
+    color: color.ink,
+  },
+  controlsBlock: {
+    paddingHorizontal: space.md,
+    paddingTop: space.xs,
+    paddingBottom: space.sm,
+    gap: space.sm,
+  },
+  searchRow: {
+    minHeight: size.touchMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    paddingLeft: space.md,
+    gap: space.xs,
+  },
+  search: {
+    flex: 1,
+    minHeight: size.touchMin,
+    color: color.ink,
+    fontFamily: font.body,
+    fontSize: fontSize.body,
+    paddingRight: space.sm,
+  },
+  clearSearchButton: {
+    minWidth: size.touchMin,
+    minHeight: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearSearchText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
     color: color.inkSecondary,
+  },
+  filterTriggersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  filterTriggerButton: {
+    flex: 1,
+    minHeight: size.touchMin,
+    paddingHorizontal: space.xs,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterTriggerButtonActive: {
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.activeBar,
+    borderColor: color.accent,
+  },
+  filterTriggerButtonPressed: {
+    backgroundColor: color.surfaceRaised,
+  },
+  filterTriggerText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+  },
+  sectionHeaderWrap: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
+  sectionHeaderText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  list: { paddingHorizontal: space.md, paddingBottom: space.xl },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: size.hairline,
+    borderBottomColor: color.border,
+  },
+  item: {
+    flex: 1,
+    minHeight: size.setRow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: space.sm,
+    paddingRight: space.xs,
+    gap: space.md,
+  },
+  itemPressed: { backgroundColor: color.surface },
+  rowAvatar: {
+    width: ROW_AVATAR_SIZE,
+    height: ROW_AVATAR_SIZE,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemTextBlock: {
+    flex: 1,
+    gap: space.xxs,
   },
   itemName: {
     fontFamily: font.bodySemibold,
@@ -452,8 +615,36 @@ const styles = StyleSheet.create({
   },
   itemMeta: {
     fontFamily: font.body,
-    fontSize: fontSize.caption,
-    color: color.inkMuted,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
+  },
+  detailButton: {
+    minWidth: size.touchMin,
+    minHeight: size.touchMin,
+    width: size.touchMin,
+    height: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailButtonPressed: {
+    opacity: 0.8,
+  },
+  infoBadge: {
+    width: INFO_BADGE_SIZE,
+    height: INFO_BADGE_SIZE,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailButtonText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
   },
   emptyBlock: {
     paddingVertical: space.md,
@@ -463,11 +654,6 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     fontSize: fontSize.callout,
     color: color.inkSecondary,
-  },
-  footer: {
-    padding: space.md,
-    borderTopWidth: size.hairline,
-    borderTopColor: color.border,
   },
   modalRoot: {
     flex: 1,

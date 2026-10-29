@@ -197,7 +197,138 @@ describe('ExercisePickerScreen', () => {
     expect(await screen.findByRole('button', { name: 'Crear ejercicio' })).toBeOnTheScreen();
   });
 
-  it('filters exercises by muscle pill in one tap and navigates to exercise detail via info button', async () => {
+  it('renders Hevy-inspired main picker layout, clears search, and navigates to exercise detail via info button', async () => {
+    mockListAll.mockResolvedValue([
+      {
+        id: 'ex-bench',
+        name: 'Press de banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'ex-curl',
+        name: 'Curl con mancuerna',
+        primaryMuscle: 'biceps',
+        equipment: 'dumbbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    await render(<ExercisePickerScreen />);
+
+    expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+    expect(screen.getByText('Pecho · Barra')).toBeOnTheScreen();
+    expect(screen.getByText('Curl con mancuerna')).toBeOnTheScreen();
+    expect(screen.getByText('Bíceps · Mancuerna')).toBeOnTheScreen();
+    expect(screen.getByText('Ejercicios populares')).toBeOnTheScreen();
+
+    const cancelBtn = screen.getByRole('button', { name: 'Cancelar' });
+    expect(cancelBtn).toHaveProp('testID', 'exercise-picker-close');
+
+    const topCreateBtn = screen.getByRole('button', { name: 'Crear ejercicio' });
+    expect(topCreateBtn).toHaveProp('testID', 'exercise-picker-open-create');
+
+    const searchInput = screen.getByLabelText('Buscar ejercicio');
+    await fireEvent.changeText(searchInput, 'Curl');
+
+    expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
+    expect(screen.getByText('Curl con mancuerna')).toBeOnTheScreen();
+    const resultsHeader = screen.getByText('Resultados (1)');
+    expect(resultsHeader).toHaveStyle({ fontVariant: ['tabular-nums'] });
+
+    const clearSearchBtn = screen.getByRole('button', { name: 'Limpiar búsqueda' });
+    expect(clearSearchBtn).toHaveProp('testID', 'exercise-picker-search-clear');
+    await fireEvent.press(clearSearchBtn);
+
+    expect(screen.getByText('Press de banca')).toBeOnTheScreen();
+    expect(screen.getByText('Ejercicios populares')).toBeOnTheScreen();
+
+    const detailButton = screen.getByRole('button', { name: 'Ver historial de Press de banca' });
+    expect(detailButton).toHaveProp('testID', 'exercise-picker-detail-ex-bench');
+    await fireEvent.press(detailButton);
+
+    expect(mockRouter.push).toHaveBeenCalledWith('/exercise/ex-bench');
+    expect(mockAddExerciseToSession).not.toHaveBeenCalled();
+  });
+
+  it('opens Equipamiento bottom sheet, filters exercises by equipment card, and supports Limpiar filtros', async () => {
+    mockListAll.mockResolvedValue([
+      {
+        id: 'ex-bench',
+        name: 'Press de banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'ex-curl',
+        name: 'Curl con mancuerna',
+        primaryMuscle: 'biceps',
+        equipment: 'dumbbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+
+    await render(<ExercisePickerScreen />);
+    expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+
+    const equipmentTrigger = screen.getByRole('button', {
+      name: 'Filtrar por equipamiento: Todo el equipamiento',
+      selected: false,
+    });
+    expect(equipmentTrigger).toHaveProp('testID', 'exercise-picker-equipment-trigger');
+    await fireEvent.press(equipmentTrigger);
+
+    expect(screen.getByRole('header', { name: 'Equipamiento' })).toBeOnTheScreen();
+
+    const dumbbellCard = screen.getByRole('button', {
+      name: 'Filtrar por Mancuerna',
+      selected: false,
+    });
+    expect(dumbbellCard).toHaveProp('testID', 'equipment-filter-card-dumbbell');
+    await fireEvent.press(dumbbellCard);
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Filtrar por Mancuerna',
+        selected: true,
+      }),
+    ).toBeOnTheScreen();
+
+    const applyLabel = screen.getByText('Mostrar 1 resultados');
+    expect(applyLabel).toHaveStyle({ fontVariant: ['tabular-nums'] });
+
+    const applyButton = screen.getByRole('button', { name: 'Mostrar 1 resultados' });
+    expect(applyButton).toHaveProp('testID', 'equipment-sheet-apply');
+    await fireEvent.press(applyButton);
+
+    expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
+    expect(screen.getByText('Curl con mancuerna')).toBeOnTheScreen();
+
+    const activeEquipmentTrigger = screen.getByRole('button', {
+      name: 'Filtrar por equipamiento: Mancuerna',
+      selected: true,
+    });
+    await fireEvent.press(activeEquipmentTrigger);
+
+    const clearFiltersButton = screen.getByRole('button', {
+      name: 'Limpiar filtros',
+    });
+    expect(clearFiltersButton).toHaveProp('testID', 'equipment-sheet-clear');
+    await fireEvent.press(clearFiltersButton);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Mostrar 2 resultados' }));
+
+    expect(screen.getByText('Press de banca')).toBeOnTheScreen();
+    expect(screen.getByText('Curl con mancuerna')).toBeOnTheScreen();
+  });
+
+  it('opens Grupo muscular bottom sheet with Tren superior and Tren inferior sections and filters by muscle', async () => {
     mockListAll.mockResolvedValue([
       {
         id: 'ex-bench',
@@ -215,35 +346,68 @@ describe('ExercisePickerScreen', () => {
         isCustom: false,
         createdAt: '2026-01-01T00:00:00.000Z',
       },
+      {
+        id: 'ex-squat',
+        name: 'Sentadilla trasera',
+        primaryMuscle: 'quads',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
     ]);
 
     await render(<ExercisePickerScreen />);
-
     expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
-    expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
 
-    const todosChip = screen.getByRole('button', { name: 'Filtrar por Todos', selected: true });
-    expect(todosChip).toHaveProp('testID', 'exercise-picker-filter-todos');
+    const muscleTrigger = screen.getByRole('button', {
+      name: 'Filtrar por músculo: Todos los músculos',
+      selected: false,
+    });
+    expect(muscleTrigger).toHaveProp('testID', 'exercise-picker-muscle-trigger');
+    await fireEvent.press(muscleTrigger);
 
-    const espaldaChip = screen.getByRole('button', {
+    expect(screen.getByRole('header', { name: 'Grupo muscular' })).toBeOnTheScreen();
+    expect(screen.getByText('Tren superior')).toBeOnTheScreen();
+    expect(screen.getByText('Tren inferior')).toBeOnTheScreen();
+
+    const backCard = screen.getByRole('button', {
       name: 'Filtrar por Espalda',
       selected: false,
     });
-    expect(espaldaChip).toHaveProp('testID', 'exercise-picker-filter-espalda');
+    expect(backCard).toHaveProp('testID', 'muscle-filter-card-back');
+    await fireEvent.press(backCard);
 
-    await fireEvent.press(espaldaChip);
+    expect(
+      screen.getByRole('button', {
+        name: 'Filtrar por Espalda',
+        selected: true,
+      }),
+    ).toBeOnTheScreen();
+
+    const applyButton = screen.getByRole('button', { name: 'Mostrar 1 resultados' });
+    expect(applyButton).toHaveProp('testID', 'muscle-sheet-apply');
+    await fireEvent.press(applyButton);
 
     expect(screen.queryByText('Press de banca')).not.toBeOnTheScreen();
+    expect(screen.queryByText('Sentadilla trasera')).not.toBeOnTheScreen();
     expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Filtrar por Todos' }));
+    const activeMuscleTrigger = screen.getByRole('button', {
+      name: 'Filtrar por músculo: Espalda',
+      selected: true,
+    });
+    await fireEvent.press(activeMuscleTrigger);
+
+    const clearMuscleButton = screen.getByRole('button', {
+      name: 'Limpiar filtros',
+    });
+    expect(clearMuscleButton).toHaveProp('testID', 'muscle-sheet-clear');
+    await fireEvent.press(clearMuscleButton);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Mostrar 3 resultados' }));
+
     expect(screen.getByText('Press de banca')).toBeOnTheScreen();
-
-    const detailButton = screen.getByRole('button', { name: 'Ver historial de Press de banca' });
-    expect(detailButton).toHaveProp('testID', 'exercise-picker-detail-ex-bench');
-    await fireEvent.press(detailButton);
-
-    expect(mockRouter.push).toHaveBeenCalledWith('/exercise/ex-bench');
-    expect(mockAddExerciseToSession).not.toHaveBeenCalled();
+    expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
+    expect(screen.getByText('Sentadilla trasera')).toBeOnTheScreen();
   });
 });
