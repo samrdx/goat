@@ -5,6 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import {
+  applyRoutineToActiveSession,
+  type RoutineTemplate,
+} from '@/features/routines/routines-data';
+import { RoutinesHub } from '@/features/routines/routines-hub';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
@@ -49,6 +54,7 @@ export function WorkoutScreen() {
   const [restTotalSeconds, setRestTotalSeconds] = useState<number>(DEFAULT_REST_SECONDS);
   const [restNotificationId, setRestNotificationId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [showRoutinesPanel, setShowRoutinesPanel] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -166,6 +172,13 @@ export function WorkoutScreen() {
     router.replace('/(tabs)');
   };
 
+  const startRoutine = async (routine: RoutineTemplate) => {
+    if (!repositories) return;
+    await applyRoutineToActiveSession(repositories, routine);
+    setShowRoutinesPanel(false);
+    await load();
+  };
+
   const remainingSeconds = useMemo(() => {
     if (!restUntil) return 0;
     return Math.max(0, Math.ceil((restUntil - now) / 1000));
@@ -266,6 +279,13 @@ export function WorkoutScreen() {
             title="Sin ejercicios todavía."
             subtitle="Agregá el primero para empezar a registrar series."
             testID="workout-empty"
+          />
+        ) : null}
+
+        {session.exercises.length === 0 || showRoutinesPanel ? (
+          <RoutinesHub
+            availableExerciseNames={Object.values(names)}
+            onStartRoutine={(routine) => void startRoutine(routine)}
           />
         ) : null}
 
@@ -381,6 +401,13 @@ export function WorkoutScreen() {
           onPress={() => router.push('/exercise-picker')}
           variant="secondary"
           testID="workout-add-exercise"
+        />
+        <Button
+          label="Explorar rutinas"
+          accessibilityLabel="Mostrar u ocultar panel de rutinas"
+          onPress={() => setShowRoutinesPanel((prev) => !prev)}
+          variant="secondary"
+          testID="workout-open-routines"
         />
         <Button
           label="Terminar entrenamiento"
