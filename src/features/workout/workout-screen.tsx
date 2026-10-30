@@ -4,6 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
+import { DEFAULT_REST_SECONDS } from '@/domain/rest';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import {
   applyRoutineToActiveSession,
@@ -14,8 +15,6 @@ import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
-
-const DEFAULT_REST_SECONDS = 90;
 
 interface Draft {
   weightKg: number;
@@ -51,6 +50,7 @@ export function WorkoutScreen() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [editing, setEditing] = useState<EditingState | null>(null);
   const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [restSeconds, setRestSeconds] = useState<number>(DEFAULT_REST_SECONDS);
   const [restTotalSeconds, setRestTotalSeconds] = useState<number>(DEFAULT_REST_SECONDS);
   const [restNotificationId, setRestNotificationId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -62,6 +62,24 @@ export function WorkoutScreen() {
     const timer = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(timer);
   }, [session, restUntil]);
+
+  // The default rest lives in the `settings` table so it survives restarts. A
+  // failed read keeps the 90 second default instead of blocking the workout.
+  useEffect(() => {
+    if (!repositories) return;
+    let cancelled = false;
+
+    repositories.settings
+      .getDefaultRestSeconds()
+      .then((seconds) => {
+        if (!cancelled) setRestSeconds(seconds);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repositories]);
 
   const load = useCallback(async () => {
     if (!repositories) return;
@@ -119,13 +137,13 @@ export function WorkoutScreen() {
     // The countdown is derived from a wall-clock deadline, so it stays correct
     // after the app is backgrounded or the JS timer is throttled. The OS
     // notification is scheduled afterwards and never blocks the timer.
-    setRestTotalSeconds(DEFAULT_REST_SECONDS);
-    setRestUntil(Date.now() + DEFAULT_REST_SECONDS * 1000);
+    setRestTotalSeconds(restSeconds);
+    setRestUntil(Date.now() + restSeconds * 1000);
     setNow(Date.now());
 
     void (async () => {
       await cancelRestFinished(restNotificationId);
-      const id = await scheduleRestFinished(DEFAULT_REST_SECONDS);
+      const id = await scheduleRestFinished(restSeconds);
       setRestNotificationId(id);
     })();
 

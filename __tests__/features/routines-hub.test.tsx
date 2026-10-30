@@ -63,6 +63,10 @@ const mockRepositories = {
     listRecent: jest.fn(),
     recomputeForSession: jest.fn(),
   },
+  settings: {
+    getDefaultRestSeconds: jest.fn(() => Promise.resolve(90)),
+    setDefaultRestSeconds: jest.fn(() => Promise.resolve()),
+  },
 };
 
 const mockDbState = {

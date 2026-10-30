@@ -36,6 +36,7 @@ const mockGetLastSetsForExercise = jest.fn<Promise<WorkoutSet[]>, [string, numbe
 const mockLogSet = jest.fn();
 const mockDeleteSet = jest.fn();
 const mockUpdateSet = jest.fn();
+const mockGetDefaultRestSeconds = jest.fn<Promise<number>, []>();
 
 const mockRepositories = {
   exercise: {
@@ -62,6 +63,10 @@ const mockRepositories = {
     listByExercise: jest.fn(),
     listRecent: jest.fn(),
     recomputeForSession: jest.fn(),
+  },
+  settings: {
+    getDefaultRestSeconds: mockGetDefaultRestSeconds,
+    setDefaultRestSeconds: jest.fn(),
   },
 };
 
@@ -105,6 +110,7 @@ describe('WorkoutScreen', () => {
         },
       ],
     });
+    mockGetDefaultRestSeconds.mockResolvedValue(90);
     mockGetLastSetsForExercise.mockResolvedValue([
       {
         id: 'prev-set-1',
@@ -367,5 +373,35 @@ describe('WorkoutScreen', () => {
       screen.getByRole('timer', { name: 'Tiempo restante de descanso: 01:15' }),
     ).toBeOnTheScreen();
     expect(cancelRestFinished).toHaveBeenCalled();
+  });
+
+  it('uses the configured rest duration for the deadline and the notification', async () => {
+    mockGetDefaultRestSeconds.mockResolvedValue(120);
+
+    await render(<WorkoutScreen />);
+
+    await screen.findByRole('checkbox', { name: 'Completar serie 1' });
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Completar serie 1' }));
+
+    expect(
+      await screen.findByRole('timer', { name: 'Tiempo restante de descanso: 02:00' }),
+    ).toBeOnTheScreen();
+    await waitFor(() => {
+      expect(scheduleRestFinished).toHaveBeenCalledWith(120);
+    });
+  });
+
+  it('keeps the 90 second default when reading the setting fails', async () => {
+    mockGetDefaultRestSeconds.mockRejectedValue(new Error('settings unavailable'));
+
+    await render(<WorkoutScreen />);
+
+    await screen.findByRole('checkbox', { name: 'Completar serie 1' });
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Completar serie 1' }));
+
+    expect(
+      await screen.findByRole('timer', { name: 'Tiempo restante de descanso: 01:30' }),
+    ).toBeOnTheScreen();
+    expect(scheduleRestFinished).toHaveBeenCalledWith(90);
   });
 });
