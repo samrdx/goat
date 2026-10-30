@@ -5,7 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import {
+  applyRoutineToActiveSession,
+  type RoutineTemplate,
+} from '@/features/routines/routines-data';
+import { RoutinesHub } from '@/features/routines/routines-hub';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
+import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
 
@@ -45,14 +51,17 @@ export function WorkoutScreen() {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [editing, setEditing] = useState<EditingState | null>(null);
   const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [restTotalSeconds, setRestTotalSeconds] = useState<number>(DEFAULT_REST_SECONDS);
   const [restNotificationId, setRestNotificationId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [showRoutinesPanel, setShowRoutinesPanel] = useState(false);
 
   useEffect(() => {
-    if (!restUntil) return;
-    const timer = setInterval(() => setNow(Date.now()), 500);
+    if (!session) return;
+    const intervalMs = restUntil ? 500 : 1000;
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
     return () => clearInterval(timer);
-  }, [restUntil]);
+  }, [session, restUntil]);
 
   const load = useCallback(async () => {
     if (!repositories) return;
@@ -110,6 +119,7 @@ export function WorkoutScreen() {
     // The countdown is derived from a wall-clock deadline, so it stays correct
     // after the app is backgrounded or the JS timer is throttled. The OS
     // notification is scheduled afterwards and never blocks the timer.
+    setRestTotalSeconds(DEFAULT_REST_SECONDS);
     setRestUntil(Date.now() + DEFAULT_REST_SECONDS * 1000);
     setNow(Date.now());
 
@@ -126,6 +136,7 @@ export function WorkoutScreen() {
     await cancelRestFinished(restNotificationId);
     setRestNotificationId(null);
     if (rescheduleForSeconds && rescheduleForSeconds > 0) {
+      setRestTotalSeconds((prev) => Math.max(prev, rescheduleForSeconds));
       setRestUntil(Date.now() + rescheduleForSeconds * 1000);
       setNow(Date.now());
       const id = await scheduleRestFinished(rescheduleForSeconds);
@@ -161,10 +172,29 @@ export function WorkoutScreen() {
     router.replace('/(tabs)');
   };
 
+  const startRoutine = async (routine: RoutineTemplate) => {
+    if (!repositories) return;
+    await applyRoutineToActiveSession(repositories, routine);
+    setShowRoutinesPanel(false);
+    await load();
+  };
+
   const remainingSeconds = useMemo(() => {
     if (!restUntil) return 0;
     return Math.max(0, Math.ceil((restUntil - now) / 1000));
   }, [restUntil, now]);
+
+  const elapsedSeconds = useMemo(() => {
+    if (!session) return 0;
+    const startedMs = new Date(session.startedAt).getTime();
+    if (Number.isNaN(startedMs)) return 0;
+    return Math.max(0, Math.floor((now - startedMs) / 1000));
+  }, [session, now]);
+
+  const completedSetsCount = useMemo(() => {
+    if (!session) return 0;
+    return session.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0);
+  }, [session]);
 
   const editingValue = editing
     ? editing.kind === 'set'
@@ -231,6 +261,19 @@ export function WorkoutScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.headerBlock} testID="workout-header">
+          <Text style={styles.headerTitle} accessibilityRole="header">
+            Entrenamiento
+          </Text>
+          <Text
+            style={styles.headerStats}
+            testID="workout-header-stats"
+            accessibilityLabel={`Duración ${formatRestSeconds(elapsedSeconds)}, ${completedSetsCount} series`}
+          >
+            {formatRestSeconds(elapsedSeconds)} · {completedSetsCount} series
+          </Text>
+        </View>
+
         {session.exercises.length === 0 ? (
           <Card
             title="Sin ejercicios todavía."
@@ -239,10 +282,18 @@ export function WorkoutScreen() {
           />
         ) : null}
 
+        {session.exercises.length === 0 || showRoutinesPanel ? (
+          <RoutinesHub
+            availableExerciseNames={Object.values(names)}
+            onStartRoutine={(routine) => void startRoutine(routine)}
+          />
+        ) : null}
+
         {session.exercises.map((exercise) => {
           const draft = drafts[exercise.id] ?? draftFrom(undefined);
           const previous = lastByExercise[exercise.exerciseId]?.[0];
           const nextSetNumber = exercise.sets.length + 1;
+          const exerciseName = names[exercise.exerciseId] ?? exercise.exerciseId;
 
           return (
             <View
@@ -254,7 +305,7 @@ export function WorkoutScreen() {
                 <View style={styles.exerciseTitleBlock}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Ver ${names[exercise.exerciseId] ?? exercise.exerciseId}`}
+                    accessibilityLabel={`Ver ${exerciseName}`}
                     testID={`workout-open-exercise-${exercise.id}`}
                     onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
                     style={({ pressed }) => [
@@ -263,7 +314,7 @@ export function WorkoutScreen() {
                     ]}
                   >
                     <Text style={styles.exerciseTitle} numberOfLines={1}>
-                      {names[exercise.exerciseId] ?? exercise.exerciseId}
+                      {exerciseName}
                     </Text>
                   </Pressable>
                   {previous ? (
@@ -272,6 +323,18 @@ export function WorkoutScreen() {
                     </Text>
                   ) : null}
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver historial de ${exerciseName}`}
+                  testID={`workout-exercise-detail-${exercise.exerciseId}`}
+                  onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+                  style={({ pressed }) => [
+                    styles.detailButton,
+                    pressed && styles.detailButtonPressed,
+                  ]}
+                >
+                  <Text style={styles.detailIcon}>i</Text>
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Quitar ${names[exercise.exerciseId] ?? 'ejercicio'}`}
@@ -340,6 +403,13 @@ export function WorkoutScreen() {
           testID="workout-add-exercise"
         />
         <Button
+          label="Explorar rutinas"
+          accessibilityLabel="Mostrar u ocultar panel de rutinas"
+          onPress={() => setShowRoutinesPanel((prev) => !prev)}
+          variant="secondary"
+          testID="workout-open-routines"
+        />
+        <Button
           label="Terminar entrenamiento"
           onPress={() => void finish()}
           variant="primary"
@@ -351,8 +421,9 @@ export function WorkoutScreen() {
         <View style={styles.timerBar}>
           <RestTimer
             remainingSeconds={remainingSeconds}
-            totalSeconds={DEFAULT_REST_SECONDS}
+            totalSeconds={restTotalSeconds}
             onSkip={() => void stopRest()}
+            onSubtract15={() => void stopRest(Math.max(0, remainingSeconds - 15))}
             onAdd15={() => void stopRest(remainingSeconds + 15)}
           />
         </View>
@@ -408,6 +479,26 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     color: color.inkSecondary,
   },
+  headerBlock: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  headerTitle: {
+    fontFamily: font.display,
+    fontSize: fontSize.title,
+    lineHeight: lineHeight.title,
+    color: color.ink,
+    textTransform: 'uppercase',
+  },
+  headerStats: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
   exerciseBlock: { gap: space.xs },
   exerciseHeader: {
     flexDirection: 'row',
@@ -423,6 +514,22 @@ const styles = StyleSheet.create({
   },
   exerciseTitleButtonPressed: {
     backgroundColor: color.surfaceRaised,
+  },
+  detailButton: {
+    minWidth: size.touchMin,
+    minHeight: size.touchMin,
+    width: size.touchMin,
+    height: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+  },
+  detailButtonPressed: { backgroundColor: color.surfaceRaised },
+  detailIcon: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
   },
   removeButton: {
     width: size.touchMin,

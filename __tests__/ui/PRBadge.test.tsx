@@ -35,6 +35,8 @@ describe('PRBadge', () => {
       backgroundColor: color.accentSubtle,
       borderColor: color.accent,
       borderRadius: radius.pill,
+      opacity: 1,
+      transform: [{ scale: 1 }],
     });
 
     expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);

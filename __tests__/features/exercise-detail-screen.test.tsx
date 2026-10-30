@@ -55,7 +55,7 @@ describe('ExerciseDetailScreen', () => {
     mockSearchParams = { id: 'ex-squat' };
   });
 
-  it('renders exercise metadata, personal records, and recent sets with tabular-nums', async () => {
+  it('renders exercise metadata, bodymap, MuscleWiki attributes, execution steps, personal records, and recent sets with tabular-nums', async () => {
     mockGetById.mockResolvedValue({
       id: 'ex-squat',
       name: 'Sentadilla trasera',
@@ -91,6 +91,37 @@ describe('ExerciseDetailScreen', () => {
 
     expect(await screen.findByRole('header', { name: 'Sentadilla trasera' })).toBeOnTheScreen();
     expect(screen.getByText('Cuádriceps · Barra')).toBeOnTheScreen();
+
+    // Dual anatomical bodymap card
+    expect(screen.getByTestId('exercise-detail-bodymap')).toBeOnTheScreen();
+    expect(screen.getByText('Mapa muscular y movimiento')).toBeOnTheScreen();
+    expect(screen.getByText('Vista frontal')).toBeOnTheScreen();
+    expect(screen.getByText('Vista posterior')).toBeOnTheScreen();
+
+    // MuscleWiki technical attributes
+    expect(screen.getByTestId('exercise-detail-attributes')).toBeOnTheScreen();
+    expect(screen.getByText('Fuerza: Empuje')).toBeOnTheScreen();
+    expect(screen.getByText('Mecánica: Compuesto')).toBeOnTheScreen();
+    expect(screen.getByText('Nivel: Intermedio')).toBeOnTheScreen();
+    expect(screen.getByText('Agarre: Prono')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Músculos secundarios: Glúteos, Isquiotibiales, Core'),
+    ).toBeOnTheScreen();
+
+    // Step-by-step execution cues with tabular-nums step numbers
+    expect(screen.getByRole('header', { name: 'Ejecución paso a paso' })).toBeOnTheScreen();
+    expect(screen.getByTestId('exercise-detail-steps')).toBeOnTheScreen();
+    const firstStepNumber = screen.getByTestId('exercise-detail-step-number-1');
+    expect(firstStepNumber).toHaveStyle({
+      color: color.ink,
+      fontVariant: ['tabular-nums'],
+    });
+    expect(
+      screen.getByText(
+        'Apoyá la barra sobre los trapecios, separá los pies al ancho de hombros y activá el core.',
+      ),
+    ).toBeOnTheScreen();
+
     expect(screen.getByText('Peso máximo')).toBeOnTheScreen();
 
     const prValue = screen.getByText('140 kg');
@@ -106,6 +137,30 @@ describe('ExerciseDetailScreen', () => {
     });
 
     expect(mockGetLastSetsForExercise).toHaveBeenCalledWith('ex-squat', 20);
+  });
+
+  it('provides fallback MuscleWiki metadata and execution steps for custom exercises', async () => {
+    mockGetById.mockResolvedValue({
+      id: 'ex-custom-row',
+      name: 'Remo unilateral Vikingo',
+      primaryMuscle: 'back',
+      equipment: 'dumbbell',
+      isCustom: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    mockListByExercise.mockResolvedValue([]);
+    mockGetLastSetsForExercise.mockResolvedValue([]);
+
+    await render(<ExerciseDetailScreen />);
+
+    expect(
+      await screen.findByRole('header', { name: 'Remo unilateral Vikingo' }),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Fuerza: Tirón')).toBeOnTheScreen();
+    expect(screen.getByText('Mecánica: Compuesto')).toBeOnTheScreen();
+    expect(screen.getByText('Agarre: Neutro')).toBeOnTheScreen();
+    expect(screen.getByText('Músculos secundarios: Bíceps, Antebrazos')).toBeOnTheScreen();
+    expect(screen.getByTestId('exercise-detail-step-1')).toBeOnTheScreen();
   });
 
   it('renders a Spanish message when the exercise id is unknown', async () => {

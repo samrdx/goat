@@ -12,10 +12,15 @@ import type {
   PersonalRecordKind,
   WorkoutSet,
 } from '@/domain/types';
-import { Card } from '@/ui/components';
+import { getExerciseMetadata } from '@/features/exercises/musclewiki-metadata';
+import { Card, ExerciseAvatarIcon, ExerciseBodymapSvg } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 const RECENT_SETS_LIMIT = 20;
+const DEMO_BADGE_SIZE = size.setRow;
+const BODYMAP_WIDTH = space.huge * 3 + space.xl;
+const BODYMAP_HEIGHT = space.huge * 2 + space.sm;
+const STEP_BADGE_SIZE = space.xl + space.xxs;
 
 const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   chest: 'Pecho',
@@ -146,6 +151,11 @@ export function ExerciseDetailScreen() {
 
   const muscleLabel = MUSCLE_LABELS[exercise.primaryMuscle] ?? exercise.primaryMuscle;
   const equipmentLabel = EQUIPMENT_LABELS[exercise.equipment] ?? exercise.equipment;
+  const metadata = getExerciseMetadata(exercise);
+  const secondaryMusclesLabel =
+    metadata.secondaryMuscles.length > 0
+      ? metadata.secondaryMuscles.map((muscle) => MUSCLE_LABELS[muscle] ?? muscle).join(', ')
+      : 'Ninguno';
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']} testID="exercise-detail-screen">
@@ -157,6 +167,86 @@ export function ExerciseDetailScreen() {
           <Text style={styles.metaText} testID="exercise-detail-meta">
             {muscleLabel} · {equipmentLabel}
           </Text>
+        </View>
+
+        <View style={styles.bodymapCard} testID="exercise-detail-bodymap">
+          <View style={styles.demoBanner}>
+            <View style={styles.demoAvatarBadge}>
+              <ExerciseAvatarIcon
+                muscle={exercise.primaryMuscle}
+                equipment={exercise.equipment}
+                exerciseName={exercise.name}
+                size={space.xxl + space.xs}
+              />
+            </View>
+            <View style={styles.demoTextCol}>
+              <Text style={styles.demoTitle}>Mapa muscular y movimiento</Text>
+              <Text style={styles.demoSubtitle}>
+                Principal: {muscleLabel} · Secundarios: {secondaryMusclesLabel}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.bodymapCanvas}>
+            <ExerciseBodymapSvg
+              primaryMuscle={exercise.primaryMuscle}
+              secondaryMuscles={metadata.secondaryMuscles}
+              width={BODYMAP_WIDTH}
+              height={BODYMAP_HEIGHT}
+            />
+            <View style={styles.bodymapLabelsRow}>
+              <Text style={styles.bodymapLabel}>Vista frontal</Text>
+              <Text style={styles.bodymapLabel}>Vista posterior</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.attributesWrap} testID="exercise-detail-attributes">
+          <View style={styles.attributePill}>
+            <Text style={styles.attributePillText}>Fuerza: {metadata.forceLabel}</Text>
+          </View>
+          <View style={styles.attributePill}>
+            <Text style={styles.attributePillText}>Mecánica: {metadata.mechanicLabel}</Text>
+          </View>
+          <View style={styles.attributePill}>
+            <Text style={styles.attributePillText}>Nivel: {metadata.difficultyLabel}</Text>
+          </View>
+          <View style={styles.attributePill}>
+            <Text style={styles.attributePillText}>Agarre: {metadata.gripLabel}</Text>
+          </View>
+          <View style={styles.attributePill}>
+            <Text style={styles.attributePillText}>
+              Músculos secundarios: {secondaryMusclesLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.section} testID="exercise-detail-steps">
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Ejecución paso a paso
+          </Text>
+          <View style={styles.stepsCard}>
+            {metadata.steps.map((step, index) => {
+              const stepNumber = index + 1;
+              return (
+                <View
+                  key={`step-${stepNumber}`}
+                  style={styles.stepRow}
+                  testID={`exercise-detail-step-${stepNumber}`}
+                >
+                  <View style={styles.stepBadge}>
+                    <Text
+                      style={styles.stepNumberText}
+                      testID={`exercise-detail-step-number-${stepNumber}`}
+                    >
+                      {stepNumber}
+                    </Text>
+                  </View>
+                  <Text style={styles.stepBodyText}>{step}</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
 
         <View style={styles.section} testID="exercise-detail-records">
@@ -257,6 +347,123 @@ const styles = StyleSheet.create({
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
     color: color.inkSecondary,
+  },
+  bodymapCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.md,
+  },
+  demoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+  },
+  demoAvatarBadge: {
+    width: DEMO_BADGE_SIZE,
+    height: DEMO_BADGE_SIZE,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  demoTextCol: {
+    flex: 1,
+    gap: space.xxs,
+  },
+  demoTitle: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+  },
+  demoSubtitle: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+  },
+  bodymapCanvas: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.bg,
+    borderRadius: radius.sm,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    gap: space.xs,
+  },
+  bodymapLabelsRow: {
+    width: BODYMAP_WIDTH,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  bodymapLabel: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+  },
+  attributesWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.xs,
+  },
+  attributePill: {
+    backgroundColor: color.surfaceRaised,
+    borderRadius: radius.pill,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+  },
+  attributePillText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.ink,
+  },
+  stepsCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.sm,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+  },
+  stepBadge: {
+    width: STEP_BADGE_SIZE,
+    height: STEP_BADGE_SIZE,
+    borderRadius: radius.pill,
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.hairline,
+    borderColor: color.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumberText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  stepBodyText: {
+    flex: 1,
+    fontFamily: font.body,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
   },
   section: {
     gap: space.xs,
