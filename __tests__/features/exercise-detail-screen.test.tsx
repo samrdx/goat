@@ -92,6 +92,11 @@ describe('ExerciseDetailScreen', () => {
     expect(await screen.findByRole('header', { name: 'Sentadilla trasera' })).toBeOnTheScreen();
     expect(screen.getByText('Cuádriceps · Barra')).toBeOnTheScreen();
 
+    // Studio photography card (free-exercise-db)
+    expect(screen.getByTestId('exercise-detail-photos')).toBeOnTheScreen();
+    expect(screen.getByText('Técnica en estudio')).toBeOnTheScreen();
+    expect(screen.getByText('Fase 1: Posición inicial')).toBeOnTheScreen();
+
     // Dual anatomical bodymap card
     expect(screen.getByTestId('exercise-detail-bodymap')).toBeOnTheScreen();
     expect(screen.getByText('Mapa muscular y movimiento')).toBeOnTheScreen();
