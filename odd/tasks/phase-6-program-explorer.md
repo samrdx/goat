@@ -20,18 +20,31 @@ S5. The program catalogue is injectable. `RoutinesHub` and `ExploreProgramsModal
 
 S6. `applyRoutineToActiveSession` depends only on the two repository capabilities it uses (`exercise.listAll`, `session.getActiveSession`, `session.addExerciseToSession`), not on the whole `Repositories` type.
 
+S7. Every `TrainingProgram` carries a required `source` with a non-empty `label` and an optional `url`. A program without attribution does not compile.
+
+S8. The shipped catalogue is a base of standard splits with explicit attribution: Starting Strength Novato, 5/3/1, PHAT, Tren Superior/Inferior 4 días, División de Arnold 6 días and Candito Linear, alongside the six project-authored programs, which are labelled `Reparto propio (Goat)` instead of borrowing an author.
+
+S9. Every exercise name in the shipped catalogue matches a `SEED_EXERCISES` name exactly, so no shipped program can ever produce a `skipped` alert. This is enforced by a test, not by review.
+
+S10. The explorer renders the source under each program, in muted non-interactive text: a link would need a 56dp hit target and a browser hand-off, and the point is attribution, not navigation.
+
 ## Tasks
 
 - T1 — Result type, narrowed port, exact matching, no invented session, no substitution. RED via `__tests__/features/routine-application.test.ts`. Status: done.
 - T2 — Callers handle the result and surface `skipped`. Status: done.
 - T3 — Injectable `programs` in `RoutinesHub` and `ExploreProgramsModal`, proven by a test with a program that is not in `TRAINING_PROGRAMS`. Status: done.
 - T4 — `npm run verify` and the differential check on the three shipped call paths. Status: done.
+- T5 — Required `source` on `TrainingProgram`, attribution for the six project-authored programs, and six sourced standard splits. Status: done.
+- T6 — `__tests__/features/routines-catalogue.test.ts`: source present, https-only URLs, unique ids, non-empty days, and every exercise name present in `SEED_EXERCISES`. Status: done.
+- T7 — Source rendered in the explorer card with a component assertion. Status: done.
 
 ## Verification
 
 - RED observed: all 6 cases of `routine-application.test.ts` failed against the previous engine.
-- GREEN: `npx jest` — 25 suites, 116 passed. `npx biome check .` — 123 files clean. `npm run typecheck` — clean.
-- Differential: the shipped catalogue still applies fully. All 40 distinct exercise names across the 19 routines match a seeded exercise by exact name, so replacing `includes()` with exact matching removes no exercise from any program. Checked with a script over `routines-data.ts` and `data/seed/exercises.ts`, not by eye.
+- GREEN: `npx jest` — 26 suites, 120 passed. `npx biome check .` — 124 files clean. `npm run typecheck` — clean.
+- Differential: the shipped catalogue still applies fully. All 40 distinct exercise names across the original 19 routines match a seeded exercise by exact name, so replacing `includes()` with exact matching removes no exercise from any program. Checked with a script over `routines-data.ts` and `data/seed/exercises.ts`, not by eye.
+- Catalogue size after T5: 12 programs, 44 routines, 12 attributions. Every name resolves against the 60 seeded exercises.
+- Source URLs were checked with `curl` before being committed: `jimwendler.com`, `biolayne.com` and `canditotraininghq.com` return 200. Programs whose canonical source is a book cite the book instead of a link, because `startingstrength.com`, `muscleandstrengthpyramids.com` and the GZCL wiki return 403 to automated requests and an unverifiable link is worse than no link.
 - The only caller-visible change beyond the fixes: `WorkoutScreen` and the picker now show one alert when a routine references exercises missing from the catalogue.
 
 ## Log
@@ -43,3 +56,5 @@ L2 — Consequence of L1: the slice stops being "trim the catalogue" and becomes
 L3 — Second documentation defect found while closing this slice: `odd/research/figma-fitness-reference.md` attributed three scope rules to "`AGENTS.md` §1" that `AGENTS.md` never contained (no exercise photos, no accounts, no named routines). `grep` over `AGENTS.md` returns nothing for photo, routine, account, cloud, social or ads. Scope lives in `PLAN.md` §6. Corrected in §4 (with a note), §4.1, §4.3 and §6.1.
 
 L4 — `PLAN.md` §6 now lists the program explorer as in scope and no longer lists routines as out; only mesocycles and planned progression stay out. The same edit fixes the stale "kg/lb" claim in the Ajustes row: the app is kg-only by §12.1.
+
+L5 — User request, verbatim: "arma un catalogo base de splits estandar con fuente explicita para cada uno". Implemented as S7–S10. Decision inside it: the six existing programs are not attributable to an author, so they are labelled `Reparto propio (Goat)` rather than dressed up with a borrowed citation. GZCLP was drafted and dropped: its canonical source is a subreddit wiki that answers 403 to automated requests, and citing an unverifiable URL is the same defect as the invented `AGENTS.md` rules.
