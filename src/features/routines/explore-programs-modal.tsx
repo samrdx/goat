@@ -305,6 +305,13 @@ export function ExploreProgramsModal({
                       >
                         {program.routines.length} rutinas
                       </Text>
+                      <Text
+                        style={styles.programSource}
+                        numberOfLines={2}
+                        testID={`explore-program-source-${program.id}`}
+                      >
+                        {program.source.label}
+                      </Text>
                     </View>
                   </Pressable>
 
@@ -606,6 +613,12 @@ const styles = StyleSheet.create({
     lineHeight: lineHeight.callout,
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
+  },
+  programSource: {
+    fontFamily: font.body,
+    fontSize: fontSize.micro,
+    lineHeight: lineHeight.micro,
+    color: color.inkMuted,
   },
   routinesDrawer: {
     gap: space.sm,

@@ -203,6 +203,11 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
       fontVariant: ['tabular-nums'],
     });
 
+    // Every program shows who it comes from, so "Explorar" is never anonymous
+    expect(screen.getByTestId('explore-program-source-ppl-beginner-gym')).toHaveTextContent(
+      'Reparto propio (Goat)',
+    );
+
     // Cycle Nivel filter -> Principiante
     const levelFilter = screen.getByRole('button', { name: 'Filtrar por nivel: Nivel' });
     expect(levelFilter).toHaveProp('testID', 'explore-filter-level');
@@ -248,6 +253,7 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
       level: 'beginner',
       goal: 'general',
       equipment: 'dumbbell',
+      source: { label: 'Programa de prueba' },
       routines: [
         {
           id: 'custom-day-1',
