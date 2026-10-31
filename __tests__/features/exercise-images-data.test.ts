@@ -31,9 +31,7 @@ describe('exercise-images-data', () => {
 
   it('provides single thumbnail URL for picker avatars', () => {
     const thumb = getExerciseThumbnailUrl('Press banca');
-    expect(thumb).toBe(
-      `${FREE_EXERCISE_DB_BASE_URL}/Barbell_Bench_Press_-_Medium_Grip/0.jpg`,
-    );
+    expect(thumb).toBe(`${FREE_EXERCISE_DB_BASE_URL}/Barbell_Bench_Press_-_Medium_Grip/0.jpg`);
   });
 
   it('returns null for unknown or custom exercises gracefully', () => {

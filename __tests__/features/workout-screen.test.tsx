@@ -424,11 +424,24 @@ describe('WorkoutScreen', () => {
     expect(mockConfirmSetFeedback).not.toHaveBeenCalled();
     expect(mockRestFinishedFeedback).not.toHaveBeenCalled();
 
+    await fireEvent.press(screen.getByRole('button', { name: 'Peso serie 1: 80 kg' }));
+    const warmupSwitch = await screen.findByRole('switch', {
+      name: 'Serie de calentamiento',
+      checked: false,
+    });
+    await fireEvent.press(warmupSwitch);
+    await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
+
     const checkbox = await screen.findByRole('checkbox', { name: 'Completar serie 1' });
     await fireEvent.press(checkbox);
 
     await waitFor(() => {
-      expect(mockLogSet).toHaveBeenCalled();
+      expect(mockLogSet).toHaveBeenCalledWith({
+        sessionExerciseId: 'se-1',
+        weightKg: 80,
+        reps: 8,
+        isWarmup: true,
+      });
     });
     expect(mockConfirmSetFeedback).toHaveBeenCalledTimes(1);
   });
