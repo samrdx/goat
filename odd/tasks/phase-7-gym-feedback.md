@@ -8,7 +8,7 @@
 
 ## Specs
 
-S1. One module, `src/features/workout/gym-feedback.ts`, owns every haptic call: `confirmSetFeedback()` and `restFinishedFeedback()`. It is the only file that imports `expo-haptics`, and every call swallows its rejection so a device without a haptic motor never breaks a set.
+S1. One module, `src/features/workout/gym-feedback.ts`, owns every workout haptic call: `confirmSetFeedback()` and `restFinishedFeedback()`. It is the only file under `src/features/**` that imports `expo-haptics`; `PRBadge` keeps its own pre-existing import for its own success haptic (S4), and a `src/ui` component never imports from `src/features/**`. Every call swallows its rejection so a device without a haptic motor never breaks a set.
 
 S2. `WorkoutScreen` calls `confirmSetFeedback()` exactly once per confirmed set, after `logSet` resolves. A warmup set gets the same feedback: the lifter still needs to know the tap landed.
 
@@ -31,3 +31,7 @@ S7. The UI gate stays green: no hex literal, no raw numeric geometry, every `Pre
 L1 — Cause: `grep` for `keep-awake` over `src/` and `app/` on 2026-10-30 returns nothing, and the only `Haptics.` call in the codebase is in `PRBadge`. `PLAN.md` §7 requires `keep-awake` during an active session and haptic feedback; Fase 5 lists haptics as its first deliverable.
 
 L2 — User decision: delegate this and the persisted-routines slice through handoffs and read the commits when they land.
+
+L3 — Correction (2026-10-31, after delivery): S1 originally read "the only file that imports `expo-haptics`", which contradicts S4 (PRBadge keeps its success haptic) and the rule that `src/ui` never imports from `src/features`. Two files import it today: `src/ui/components/PRBadge.tsx` (pre-existing) and `gym-feedback.ts`. The shipped reading satisfies both specs; S1 was reworded instead of touching PRBadge.
+
+L4 — Correction (2026-10-31, after delivery): a workout test was named "works for warmup sets" without asserting a warmup set. S2 requires warmup parity, so the assertion is owed, not the rename.
