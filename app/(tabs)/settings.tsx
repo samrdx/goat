@@ -8,8 +8,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { importBackup, parseBackup } from '@/data/backup';
 import { getDatabase } from '@/data/client';
 import { useDatabase } from '@/data/provider';
+import { DEFAULT_REST_SECONDS } from '@/domain/rest';
 import { exportBackupFile } from '@/features/settings/export-backup';
-import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
+import { RestDurationRow } from '@/features/settings/rest-duration-row';
+import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 interface RowProps {
   label: string;
@@ -29,6 +31,42 @@ function SettingRow({ label, value, testID }: RowProps) {
 export default function SettingsScreen() {
   const { status, error, repositories } = useDatabase();
   const [catalogue, setCatalogue] = useState<number | null>(null);
+  const [restSeconds, setRestSeconds] = useState(DEFAULT_REST_SECONDS);
+
+  useEffect(() => {
+    if (!repositories) return;
+    let cancelled = false;
+
+    repositories.settings
+      .getDefaultRestSeconds()
+      .then((seconds) => {
+        if (!cancelled) setRestSeconds(seconds);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repositories]);
+
+  const applyRestSeconds = useCallback(
+    async (next: number) => {
+      const previous = restSeconds;
+      setRestSeconds(next);
+      if (!repositories) return;
+
+      try {
+        await repositories.settings.setDefaultRestSeconds(next);
+      } catch (cause) {
+        setRestSeconds(previous);
+        Alert.alert(
+          'No se pudo guardar el descanso',
+          cause instanceof Error ? cause.message : 'Error desconocido',
+        );
+      }
+    },
+    [repositories, restSeconds],
+  );
 
   useEffect(() => {
     if (!repositories) return;
@@ -115,7 +153,11 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <SettingRow label="Unidad" value="kg" testID="settings-unit" />
           <View style={styles.divider} />
-          <SettingRow label="Descanso" value="90 s" testID="settings-rest-timer" />
+          <RestDurationRow
+            seconds={restSeconds}
+            onChange={(next) => void applyRestSeconds(next)}
+            disabled={!repositories}
+          />
           <View style={styles.divider} />
           <SettingRow label="Base local" value={databaseLabel} testID="settings-database-status" />
           <View style={styles.divider} />
@@ -185,7 +227,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
     paddingHorizontal: space.md,
   },
@@ -206,7 +248,7 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
-  divider: { height: 1, backgroundColor: color.border },
+  divider: { height: size.hairline, backgroundColor: color.border },
   note: {
     fontFamily: font.body,
     fontSize: fontSize.caption,
@@ -223,7 +265,7 @@ const styles = StyleSheet.create({
     minHeight: space.xxxl + space.lg,
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
     paddingHorizontal: space.md,
     justifyContent: 'center',

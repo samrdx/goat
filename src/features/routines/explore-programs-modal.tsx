@@ -121,6 +121,7 @@ function nextInCycle<T>(list: readonly T[], current: T): T {
 export interface ExploreProgramsModalProps {
   visible: boolean;
   savedRoutineIds: ReadonlySet<string>;
+  programs?: readonly TrainingProgram[];
   onClose: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
   onSaveRoutine: (routine: RoutineTemplate) => void;
@@ -129,6 +130,7 @@ export interface ExploreProgramsModalProps {
 export function ExploreProgramsModal({
   visible,
   savedRoutineIds,
+  programs = TRAINING_PROGRAMS,
   onClose,
   onStartRoutine,
   onSaveRoutine,
@@ -140,13 +142,13 @@ export function ExploreProgramsModal({
   const [showAllPrograms, setShowAllPrograms] = useState(false);
 
   const filteredPrograms = useMemo(() => {
-    return TRAINING_PROGRAMS.filter((program) => {
+    return programs.filter((program) => {
       if (selectedLevel !== 'all' && program.level !== selectedLevel) return false;
       if (selectedGoal !== 'all' && program.goal !== selectedGoal) return false;
       if (selectedEquipment !== 'all' && program.equipment !== selectedEquipment) return false;
       return true;
     });
-  }, [selectedLevel, selectedGoal, selectedEquipment]);
+  }, [programs, selectedLevel, selectedGoal, selectedEquipment]);
 
   const visiblePrograms = useMemo(() => {
     if (showAllPrograms) return filteredPrograms;
@@ -302,6 +304,13 @@ export function ExploreProgramsModal({
                         testID={`explore-program-count-${program.id}`}
                       >
                         {program.routines.length} rutinas
+                      </Text>
+                      <Text
+                        style={styles.programSource}
+                        numberOfLines={2}
+                        testID={`explore-program-source-${program.id}`}
+                      >
+                        {program.source.label}
                       </Text>
                     </View>
                   </Pressable>
@@ -604,6 +613,12 @@ const styles = StyleSheet.create({
     lineHeight: lineHeight.callout,
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
+  },
+  programSource: {
+    fontFamily: font.body,
+    fontSize: fontSize.micro,
+    lineHeight: lineHeight.micro,
+    color: color.inkMuted,
   },
   routinesDrawer: {
     gap: space.sm,
