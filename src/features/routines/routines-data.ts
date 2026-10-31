@@ -1,6 +1,8 @@
-export type ProgramLevel = 'beginner' | 'intermediate' | 'advanced';
-export type ProgramGoal = 'hypertrophy' | 'strength' | 'general';
-export type ProgramEquipment = 'gym' | 'dumbbell' | 'bodyweight';
+import type { RoutineEquipment, RoutineGoal, RoutineLevel } from '@/domain/routine';
+
+export type ProgramLevel = RoutineLevel;
+export type ProgramGoal = RoutineGoal;
+export type ProgramEquipment = RoutineEquipment;
 
 export interface RoutineTemplate {
   id: string;
