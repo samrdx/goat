@@ -58,3 +58,17 @@ L3 — Second documentation defect found while closing this slice: `odd/research
 L4 — `PLAN.md` §6 now lists the program explorer as in scope and no longer lists routines as out; only mesocycles and planned progression stay out. The same edit fixes the stale "kg/lb" claim in the Ajustes row: the app is kg-only by §12.1.
 
 L5 — User request, verbatim: "arma un catalogo base de splits estandar con fuente explicita para cada uno". Implemented as S7–S10. Decision inside it: the six existing programs are not attributable to an author, so they are labelled `Reparto propio (Goat)` rather than dressed up with a borrowed citation. GZCLP was drafted and dropped: its canonical source is a subreddit wiki that answers 403 to automated requests, and citing an unverifiable URL is the same defect as the invented `AGENTS.md` rules.
+
+## Follow-on slice — design review gate (2026-10-30)
+
+L6 — User request, verbatim: "si, continua con eso que me comentas e integremoslo al proyecto". Implemented the native anti-slop gate instead of installing `Leonxlnx/taste-skill`, after evaluating it: it is a web art-direction skill whose gate opens a URL in Chrome, six of its ten steps need a DOM, and its house rules (no hairlines, no 9–16px radius) contradict `design/tokens/tokens.ts`. The transferable idea — capture, measure, fix, look again — is what landed.
+
+Delivered:
+- `scripts/lint-ui.mjs` — deterministic gate, R1–R4 in `docs/design-review.md`, wired into `npm run verify`.
+- `scripts/design-capture.sh` — three-width capture through `adb`, with a `trap` that always resets `wm size`.
+- `docs/design-review.md` — the twelve visual checks, the screen matrix, the three-round cap.
+- `AGENTS.md` §6 — the gate is part of the contract for every agent.
+
+Evidence: the gate was born with 6 real violations and they were fixed, not baselined: one hex literal in `rest-notifications.ts`, `borderTopWidth: 1` and `paddingTop: 8` in the tab layout, `borderWidth: 1` twice and `height: 1` in Ajustes. `npm run verify` now runs typecheck, Biome, the UI gate and 26 suites / 120 tests, all green.
+
+Gap, stated plainly: `adb` is not installed on this host, so `design-capture.sh` was only verified for its failure path (`exit 1` with the install instruction). It has never produced a screenshot here.
