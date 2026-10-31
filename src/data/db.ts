@@ -63,6 +63,16 @@ export const MIGRATIONS: readonly string[] = [
      key TEXT PRIMARY KEY NOT NULL,
      value TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS saved_routines (
+     id TEXT PRIMARY KEY NOT NULL,
+     name TEXT NOT NULL,
+     subtitle TEXT NOT NULL,
+     level TEXT NOT NULL,
+     goal TEXT NOT NULL,
+     equipment TEXT NOT NULL,
+     exercise_names TEXT NOT NULL,
+     created_at TEXT NOT NULL
+   )`,
 ];
 
 /** Runs every migration. Safe to call on every launch: all statements are idempotent. */

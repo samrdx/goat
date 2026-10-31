@@ -1,7 +1,20 @@
 import { buildBackup, importBackup, parseBackup } from '@/data/backup';
 import { createExerciseRepository } from '@/data/repositories/exercise.repository.impl';
+import { createRoutineRepository } from '@/data/repositories/routine.repository.impl';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
+import type { SavedRoutine } from '@/domain/routine';
 import { createTestDatabase } from './test-db';
+
+const SAVED_ROUTINE: SavedRoutine = {
+  id: 'routine_ppl',
+  name: 'Push Pull Legs',
+  subtitle: '6 días · Avanzado',
+  exerciseNames: ['Press banca', 'Dominadas', 'Sentadilla'],
+  level: 'advanced',
+  goal: 'hypertrophy',
+  equipment: 'gym',
+  createdAt: '2026-10-30T10:00:00.000Z',
+};
 
 describe('backup', () => {
   it('exports every table and survives a JSON round trip', async () => {
@@ -78,6 +91,58 @@ describe('backup', () => {
       (exercise) => exercise.name,
     );
     expect(names).toEqual(['Sentadilla']);
+    target.sqlite.close();
+  });
+
+  it('exports saved routines and restores them into an empty database', async () => {
+    const source = await createTestDatabase();
+    await createRoutineRepository(source.db).save(SAVED_ROUTINE);
+
+    const backup = await buildBackup(source.db);
+    source.sqlite.close();
+    expect(backup.tables.savedRoutines).toHaveLength(1);
+
+    const target = await createTestDatabase();
+    await importBackup(target.db, parseBackup(JSON.stringify(backup)));
+
+    await expect(createRoutineRepository(target.db).list()).resolves.toEqual([SAVED_ROUTINE]);
+    expect(backup.version).toBe(1);
+    target.sqlite.close();
+  });
+
+  it('imports a version 1 file written before saved routines existed', async () => {
+    const legacy = JSON.stringify({
+      app: 'goat',
+      version: 1,
+      exportedAt: '2026-10-01T10:00:00.000Z',
+      tables: {
+        exercises: [
+          {
+            id: 'ex1',
+            name: 'Remo',
+            primaryMuscle: 'back',
+            equipment: 'barbell',
+            isCustom: true,
+            createdAt: '2026-10-01T09:00:00.000Z',
+          },
+        ],
+        sessions: [],
+        sessionExercises: [],
+        sets: [],
+        personalRecords: [],
+        settings: [],
+      },
+    });
+    const target = await createTestDatabase();
+    await createRoutineRepository(target.db).save(SAVED_ROUTINE);
+
+    await expect(importBackup(target.db, parseBackup(legacy))).resolves.toBeUndefined();
+
+    const names = (await createExerciseRepository(target.db).listAll()).map(
+      (exercise) => exercise.name,
+    );
+    expect(names).toEqual(['Remo']);
+    await expect(createRoutineRepository(target.db).list()).resolves.toEqual([]);
     target.sqlite.close();
   });
 
