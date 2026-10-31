@@ -3,6 +3,7 @@ import { migrate } from '@/data/db';
 import {
   exercises,
   personalRecords,
+  savedRoutines,
   sessionExercises,
   sessions,
   sets,
@@ -30,19 +31,29 @@ export interface BackupFile {
     sets: unknown[];
     personalRecords: unknown[];
     settings: unknown[];
+    /** Absent in files exported before saved routines were persisted. */
+    savedRoutines?: unknown[];
   };
 }
 
 export async function buildBackup(db: Database): Promise<BackupFile> {
-  const [exerciseRows, sessionRows, sessionExerciseRows, setRows, recordRows, settingRows] =
-    await Promise.all([
-      db.select().from(exercises),
-      db.select().from(sessions),
-      db.select().from(sessionExercises),
-      db.select().from(sets),
-      db.select().from(personalRecords),
-      db.select().from(settings),
-    ]);
+  const [
+    exerciseRows,
+    sessionRows,
+    sessionExerciseRows,
+    setRows,
+    recordRows,
+    settingRows,
+    savedRoutineRows,
+  ] = await Promise.all([
+    db.select().from(exercises),
+    db.select().from(sessions),
+    db.select().from(sessionExercises),
+    db.select().from(sets),
+    db.select().from(personalRecords),
+    db.select().from(settings),
+    db.select().from(savedRoutines),
+  ]);
 
   return {
     app: 'goat',
@@ -55,6 +66,7 @@ export async function buildBackup(db: Database): Promise<BackupFile> {
       sets: setRows,
       personalRecords: recordRows,
       settings: settingRows,
+      savedRoutines: savedRoutineRows,
     },
   };
 }
@@ -83,6 +95,8 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   await migrate(db);
 
   const tables = backup.tables;
+  // Additive since version 1: an older file simply has no saved routines.
+  const savedRoutineRows = tables.savedRoutines ?? [];
 
   // Children first, then parents, to respect foreign keys.
   await db.delete(personalRecords);
@@ -91,6 +105,7 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   await db.delete(sessions);
   await db.delete(exercises);
   await db.delete(settings);
+  await db.delete(savedRoutines);
 
   if (tables.exercises.length > 0) {
     await db.insert(exercises).values(tables.exercises as (typeof exercises.$inferInsert)[]);
@@ -113,5 +128,10 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   }
   if (tables.settings.length > 0) {
     await db.insert(settings).values(tables.settings as (typeof settings.$inferInsert)[]);
+  }
+  if (savedRoutineRows.length > 0) {
+    await db
+      .insert(savedRoutines)
+      .values(savedRoutineRows as (typeof savedRoutines.$inferInsert)[]);
   }
 }
