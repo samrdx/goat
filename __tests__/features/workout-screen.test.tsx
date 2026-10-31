@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Exercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { cancelRestFinished, scheduleRestFinished } from '@/features/workout/rest-notifications';
 import { WorkoutScreen } from '@/features/workout/workout-screen';
@@ -28,6 +28,14 @@ jest.mock('expo-router', () => {
 jest.mock('@/features/workout/rest-notifications', () => ({
   cancelRestFinished: jest.fn(() => Promise.resolve()),
   scheduleRestFinished: jest.fn(() => Promise.resolve('notif-1')),
+}));
+
+const mockConfirmSetFeedback = jest.fn(() => Promise.resolve());
+const mockRestFinishedFeedback = jest.fn(() => Promise.resolve());
+
+jest.mock('@/features/workout/gym-feedback', () => ({
+  confirmSetFeedback: () => mockConfirmSetFeedback(),
+  restFinishedFeedback: () => mockRestFinishedFeedback(),
 }));
 
 const mockListAll = jest.fn<Promise<Exercise[]>, []>();
@@ -403,5 +411,66 @@ describe('WorkoutScreen', () => {
       await screen.findByRole('timer', { name: 'Tiempo restante de descanso: 01:30' }),
     ).toBeOnTheScreen();
     expect(scheduleRestFinished).toHaveBeenCalledWith(90);
+  });
+
+  it('calls confirmSetFeedback once after logSet resolves, works for warmup sets, and does not fire on mount', async () => {
+    await render(<WorkoutScreen />);
+
+    expect(mockConfirmSetFeedback).not.toHaveBeenCalled();
+    expect(mockRestFinishedFeedback).not.toHaveBeenCalled();
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Completar serie 1' });
+    await fireEvent.press(checkbox);
+
+    await waitFor(() => {
+      expect(mockLogSet).toHaveBeenCalled();
+    });
+    expect(mockConfirmSetFeedback).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call confirmSetFeedback when logSet rejects', async () => {
+    mockLogSet.mockRejectedValueOnce(new Error('Write failure'));
+
+    await render(<WorkoutScreen />);
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Completar serie 1' });
+    await fireEvent.press(checkbox);
+
+    await waitFor(() => {
+      expect(mockLogSet).toHaveBeenCalled();
+    });
+    expect(mockConfirmSetFeedback).not.toHaveBeenCalled();
+  });
+
+  it('calls restFinishedFeedback once when rest timer reaches zero from above, never on mount, and not twice for the same rest', async () => {
+    jest.setSystemTime(new Date('2026-01-01T10:00:00.000Z'));
+
+    await render(<WorkoutScreen />);
+
+    expect(mockRestFinishedFeedback).not.toHaveBeenCalled();
+
+    const checkbox = await screen.findByRole('checkbox', { name: 'Completar serie 1' });
+    await fireEvent.press(checkbox);
+
+    await screen.findByRole('timer', { name: 'Tiempo restante de descanso: 01:30' });
+    expect(mockRestFinishedFeedback).not.toHaveBeenCalled();
+
+    // Advance 45s: still resting
+    await act(async () => {
+      jest.advanceTimersByTime(45000);
+    });
+    expect(mockRestFinishedFeedback).not.toHaveBeenCalled();
+
+    // Advance remaining 46s: rest finishes
+    await act(async () => {
+      jest.advanceTimersByTime(46000);
+    });
+    expect(mockRestFinishedFeedback).toHaveBeenCalledTimes(1);
+
+    // Advance further: should not fire twice
+    await act(async () => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(mockRestFinishedFeedback).toHaveBeenCalledTimes(1);
   });
 });
