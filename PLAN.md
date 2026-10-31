@@ -137,13 +137,17 @@ Notas de diseño:
    último entrenamiento con un toque.
 4. **Detalle de ejercicio** — historial de series, PRs, mejor 1RM estimado.
 5. **Historial** — sesiones pasadas, volumen total, duración.
-6. **Ajustes** — kg/lb, duración de descanso por defecto, export/import JSON.
+6. **Ajustes** — unidad fija en kg, duración de descanso por defecto,
+   export/import JSON.
+7. **Explorador de programas** — catálogo de programas y días, rutinas
+   guardadas, arrancar un día en la sesión activa. El catálogo es dato, no
+   código: agregar un programa no toca la UI.
 
 ### Fuera (a propósito)
 
-Rutinas y mesociclos, gráficos avanzados, fotos de progreso, medidas corporales,
-cuentas de usuario, sync, HealthKit, social, suscripciones, tema oscuro
-configurable (arranca oscuro y listo).
+Mesociclos y progresión planificada, gráficos avanzados, fotos de progreso,
+medidas corporales, cuentas de usuario, sync, HealthKit, social, suscripciones,
+tema oscuro configurable (arranca oscuro y listo).
 
 Cada cosa de esta lista se puede agregar después sin reescribir el núcleo.
 
