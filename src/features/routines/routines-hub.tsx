@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { ExploreProgramsModal } from '@/features/routines/explore-programs-modal';
-import type { RoutineTemplate } from '@/features/routines/routines-data';
+import type { RoutineTemplate, TrainingProgram } from '@/features/routines/routines-data';
 import {
   createCustomRoutine,
   getSavedRoutines,
@@ -116,12 +116,14 @@ function ArrowRightSvg() {
 
 export interface RoutinesHubProps {
   availableExerciseNames?: readonly string[];
+  programs?: readonly TrainingProgram[];
   onStartEmptyWorkout?: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
 }
 
 export function RoutinesHub({
   availableExerciseNames,
+  programs = TRAINING_PROGRAMS,
   onStartEmptyWorkout,
   onStartRoutine,
 }: RoutinesHubProps) {
@@ -176,7 +178,7 @@ export function RoutinesHub({
     onStartRoutine(routine);
   };
 
-  const trainerProgram = TRAINING_PROGRAMS[0];
+  const trainerProgram = programs[0];
 
   return (
     <View style={styles.root} testID="routines-hub">
@@ -362,6 +364,7 @@ export function RoutinesHub({
       <ExploreProgramsModal
         visible={exploreVisible}
         savedRoutineIds={savedIds}
+        programs={programs}
         onClose={() => setExploreVisible(false)}
         onStartRoutine={handleStartFromExplore}
         onSaveRoutine={handleSaveFromExplore}

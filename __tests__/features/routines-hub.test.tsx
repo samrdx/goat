@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { Exercise, WorkoutSession } from '@/domain/types';
 import { ExercisePickerScreen } from '@/features/exercises/exercise-picker-screen';
-import { resetSavedRoutinesForTesting } from '@/features/routines/routines-data';
+import {
+  resetSavedRoutinesForTesting,
+  type TrainingProgram,
+} from '@/features/routines/routines-data';
 import { RoutinesHub } from '@/features/routines/routines-hub';
 import { WorkoutScreen } from '@/features/workout/workout-screen';
 import { color } from '@/ui/theme';
@@ -234,6 +237,37 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
         name: 'Día 1: Empuje',
       }),
     );
+  });
+
+  it('shows an injected program that is not in the shipped catalogue', async () => {
+    const customProgram: TrainingProgram = {
+      id: 'custom-program',
+      badgeTop: 'FULL',
+      badgeBottom: 'BODY',
+      title: 'Cuerpo Completo en Casa (Mancuerna)',
+      level: 'beginner',
+      goal: 'general',
+      equipment: 'dumbbell',
+      routines: [
+        {
+          id: 'custom-day-1',
+          name: 'Día 1: Casa',
+          subtitle: 'Todo el cuerpo',
+          exerciseNames: ['Press plano con mancuernas'],
+          level: 'beginner',
+          goal: 'general',
+          equipment: 'dumbbell',
+        },
+      ],
+    };
+
+    await render(<RoutinesHub programs={[customProgram]} onStartRoutine={jest.fn()} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Explorar rutinas' }));
+
+    expect(screen.getByText('Cuerpo Completo en Casa (Mancuerna)')).toBeOnTheScreen();
+    expect(
+      screen.queryByText('Empuje / Tirón / Pierna Principiante (Gimnasio)'),
+    ).not.toBeOnTheScreen();
   });
 
   it('adds all exercises of a selected routine into the active workout from WorkoutScreen and ExercisePickerScreen', async () => {

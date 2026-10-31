@@ -192,9 +192,16 @@ export function WorkoutScreen() {
 
   const startRoutine = async (routine: RoutineTemplate) => {
     if (!repositories) return;
-    await applyRoutineToActiveSession(repositories, routine);
+    const result = await applyRoutineToActiveSession(repositories, routine);
     setShowRoutinesPanel(false);
     await load();
+
+    if (result.skipped.length > 0) {
+      Alert.alert(
+        'Rutina aplicada parcialmente',
+        `No están en tu catálogo: ${result.skipped.join(', ')}`,
+      );
+    }
   };
 
   const remainingSeconds = useMemo(() => {

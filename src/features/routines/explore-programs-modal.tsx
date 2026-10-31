@@ -121,6 +121,7 @@ function nextInCycle<T>(list: readonly T[], current: T): T {
 export interface ExploreProgramsModalProps {
   visible: boolean;
   savedRoutineIds: ReadonlySet<string>;
+  programs?: readonly TrainingProgram[];
   onClose: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
   onSaveRoutine: (routine: RoutineTemplate) => void;
@@ -129,6 +130,7 @@ export interface ExploreProgramsModalProps {
 export function ExploreProgramsModal({
   visible,
   savedRoutineIds,
+  programs = TRAINING_PROGRAMS,
   onClose,
   onStartRoutine,
   onSaveRoutine,
@@ -140,13 +142,13 @@ export function ExploreProgramsModal({
   const [showAllPrograms, setShowAllPrograms] = useState(false);
 
   const filteredPrograms = useMemo(() => {
-    return TRAINING_PROGRAMS.filter((program) => {
+    return programs.filter((program) => {
       if (selectedLevel !== 'all' && program.level !== selectedLevel) return false;
       if (selectedGoal !== 'all' && program.goal !== selectedGoal) return false;
       if (selectedEquipment !== 'all' && program.equipment !== selectedEquipment) return false;
       return true;
     });
-  }, [selectedLevel, selectedGoal, selectedEquipment]);
+  }, [programs, selectedLevel, selectedGoal, selectedEquipment]);
 
   const visiblePrograms = useMemo(() => {
     if (showAllPrograms) return filteredPrograms;

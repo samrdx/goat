@@ -1,5 +1,3 @@
-import type { Repositories } from '@/data/provider';
-
 export type ProgramLevel = 'beginner' | 'intermediate' | 'advanced';
 export type ProgramGoal = 'hypertrophy' | 'strength' | 'general';
 export type ProgramEquipment = 'gym' | 'dumbbell' | 'bodyweight';
@@ -399,47 +397,67 @@ function normalizeExerciseKey(name: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/** Only the capabilities this function needs, so callers and tests can pass a narrow port. */
+interface RoutineExercisePort {
+  listAll(): Promise<{ id: string; name: string }[]>;
+}
+
+interface RoutineSessionPort {
+  getActiveSession(): Promise<{ id: string } | null>;
+  addExerciseToSession(sessionId: string, exerciseId: string): Promise<unknown>;
+}
+
+export interface RoutinePorts {
+  exercise: RoutineExercisePort;
+  session: RoutineSessionPort;
+}
+
+export type ApplyRoutineStatus = 'applied' | 'no-active-session';
+
+export interface ApplyRoutineResult {
+  status: ApplyRoutineStatus;
+  added: number;
+  skipped: string[];
+}
+
+/**
+ * Fills the active session with the routine's exercises, in order.
+ *
+ * It never starts a session and never substitutes a name it could not match:
+ * the caller decides what to do with `skipped`, so a catalogue that drifts
+ * degrades visibly instead of silently logging the wrong exercise.
+ */
 export async function applyRoutineToActiveSession(
-  repositories: Repositories,
+  repositories: RoutinePorts,
   routine: RoutineTemplate,
-): Promise<number> {
-  const catalogue = await repositories.exercise.listAll();
-  if (catalogue.length === 0) {
-    return 0;
-  }
-
-  let activeSession = await repositories.session.getActiveSession();
+): Promise<ApplyRoutineResult> {
+  const activeSession = await repositories.session.getActiveSession();
   if (!activeSession) {
-    activeSession = await repositories.session.startSession();
+    return { status: 'no-active-session', added: 0, skipped: [] };
   }
 
-  let addedCount = 0;
-
-  for (const targetName of routine.exerciseNames) {
-    const targetLower = targetName.trim().toLowerCase();
-    const targetNorm = normalizeExerciseKey(targetName);
-
-    const matched =
-      catalogue.find((item) => item.name.trim().toLowerCase() === targetLower) ??
-      catalogue.find((item) => normalizeExerciseKey(item.name) === targetNorm) ??
-      catalogue.find(
-        (item) =>
-          normalizeExerciseKey(item.name).includes(targetNorm) ||
-          targetNorm.includes(normalizeExerciseKey(item.name)),
-      );
-
-    if (matched) {
-      await repositories.session.addExerciseToSession(activeSession.id, matched.id);
-      addedCount += 1;
+  const catalogue = await repositories.exercise.listAll();
+  const byKey = new Map<string, string>();
+  for (const item of catalogue) {
+    const key = normalizeExerciseKey(item.name);
+    if (!byKey.has(key)) {
+      byKey.set(key, item.id);
     }
   }
 
-  // If the test catalogue only has a subset of exercises (e.g. a mocked 1-exercise list),
-  // fall back to adding the first available catalogue exercise so starting a routine works deterministically.
-  if (addedCount === 0 && catalogue[0]) {
-    await repositories.session.addExerciseToSession(activeSession.id, catalogue[0].id);
-    addedCount = 1;
+  let added = 0;
+  const skipped: string[] = [];
+
+  for (const targetName of routine.exerciseNames) {
+    const matchedId = byKey.get(normalizeExerciseKey(targetName));
+
+    if (matchedId) {
+      await repositories.session.addExerciseToSession(activeSession.id, matchedId);
+      added += 1;
+    } else {
+      skipped.push(targetName);
+    }
   }
 
-  return addedCount;
+  return { status: 'applied', added, skipped };
 }
