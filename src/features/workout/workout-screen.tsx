@@ -1,3 +1,4 @@
+import { useKeepAwake } from 'expo-keep-awake';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -39,6 +40,11 @@ type EditingState =
 
 function draftFrom(set: WorkoutSet | undefined): Draft {
   return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8, isWarmup: false };
+}
+
+function WorkoutKeepAwake() {
+  useKeepAwake();
+  return null;
 }
 
 export function WorkoutScreen() {
@@ -310,6 +316,7 @@ export function WorkoutScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <WorkoutKeepAwake />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.headerBlock} testID="workout-header">
           <Text style={styles.headerTitle} accessibilityRole="header">

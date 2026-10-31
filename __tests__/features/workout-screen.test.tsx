@@ -38,6 +38,11 @@ jest.mock('@/features/workout/gym-feedback', () => ({
   restFinishedFeedback: () => mockRestFinishedFeedback(),
 }));
 
+const mockUseKeepAwake = jest.fn();
+jest.mock('expo-keep-awake', () => ({
+  useKeepAwake: () => mockUseKeepAwake(),
+}));
+
 const mockListAll = jest.fn<Promise<Exercise[]>, []>();
 const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
 const mockGetLastSetsForExercise = jest.fn<Promise<WorkoutSet[]>, [string, number]>();
@@ -472,5 +477,21 @@ describe('WorkoutScreen', () => {
       jest.advanceTimersByTime(10000);
     });
     expect(mockRestFinishedFeedback).toHaveBeenCalledTimes(1);
+  });
+
+  it('activates keep-awake while a workout session is active', async () => {
+    await render(<WorkoutScreen />);
+
+    await screen.findByRole('header', { name: 'Entrenamiento' });
+    expect(mockUseKeepAwake).toHaveBeenCalled();
+  });
+
+  it('keeps keep-awake inactive when there is no active session', async () => {
+    mockGetActiveSession.mockResolvedValue(null);
+
+    await render(<WorkoutScreen />);
+
+    await screen.findByTestId('workout-no-session');
+    expect(mockUseKeepAwake).not.toHaveBeenCalled();
   });
 });
