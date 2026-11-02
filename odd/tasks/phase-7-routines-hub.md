@@ -33,3 +33,7 @@ L1 — Cause: `src/features/routines/routines-data.ts:775` declared `let savedRo
 L2 — The repository landed on `samrdx/agy` through `7b33a7e` (pi's `91a1695` and `80bd71b` merged in), which is what makes this slice possible without touching `src/data/**`.
 
 L3 — `RoutineTemplate` has no `createdAt`; `SavedRoutine` requires one. The hub supplies it at save time and preserves the stored value when re-saving the same id, so ordering never changes because of a re-save.
+
+L4 — Device verification (2026-11-02, Pixel 7 AVD, dev client over Metro): saved "Mi rutina" from the hub, confirmed the row in the device database (`saved_routines`, `custom-routine-1793663004130`, three exercises, `createdAt` ISO), then `am force-stop` of the process, cold start, and the hub rendered "Mis rutinas (1)" with the routine and its "Iniciar rutina" control. Before this slice the same list came from module state and did not survive the process.
+
+L5 — Known limitation from L3: the preservation reads the loaded list, so a re-save that lands before the first `list()` resolves would regenerate `createdAt`. The durable fix belongs in the repository (upsert keeps `created_at`), not in the screen.
