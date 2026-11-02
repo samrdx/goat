@@ -668,7 +668,7 @@ const styles = StyleSheet.create({
   photoFrame: {
     position: 'relative',
     width: '100%',
-    height: 220,
+    aspectRatio: 16 / 9,
     borderRadius: radius.sm,
     overflow: 'hidden',
     backgroundColor: color.bg,
