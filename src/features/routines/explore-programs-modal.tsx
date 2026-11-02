@@ -122,6 +122,7 @@ export interface ExploreProgramsModalProps {
   visible: boolean;
   savedRoutineIds: ReadonlySet<string>;
   programs?: readonly TrainingProgram[];
+  saveDisabled?: boolean;
   onClose: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
   onSaveRoutine: (routine: RoutineTemplate) => void;
@@ -131,6 +132,7 @@ export function ExploreProgramsModal({
   visible,
   savedRoutineIds,
   programs = TRAINING_PROGRAMS,
+  saveDisabled = false,
   onClose,
   onStartRoutine,
   onSaveRoutine,
@@ -345,14 +347,24 @@ export function ExploreProgramsModal({
                                     ? `Rutina ${routine.name} guardada`
                                     : `Guardar rutina ${routine.name}`
                                 }
+                                accessibilityState={{ disabled: saveDisabled }}
                                 testID={`explore-save-routine-${routine.id}`}
+                                disabled={saveDisabled}
                                 onPress={() => onSaveRoutine(routine)}
                                 style={({ pressed }) => [
                                   styles.secondaryRoutineBtn,
-                                  pressed ? styles.secondaryRoutineBtnPressed : null,
+                                  pressed && !saveDisabled
+                                    ? styles.secondaryRoutineBtnPressed
+                                    : null,
+                                  saveDisabled ? styles.secondaryRoutineBtnDisabled : null,
                                 ]}
                               >
-                                <Text style={styles.secondaryRoutineBtnText}>
+                                <Text
+                                  style={[
+                                    styles.secondaryRoutineBtnText,
+                                    saveDisabled ? styles.secondaryRoutineBtnTextDisabled : null,
+                                  ]}
+                                >
                                   {isSaved ? 'Guardada' : 'Guardar rutina'}
                                 </Text>
                               </Pressable>
@@ -671,11 +683,17 @@ const styles = StyleSheet.create({
   secondaryRoutineBtnPressed: {
     backgroundColor: color.bg,
   },
+  secondaryRoutineBtnDisabled: {
+    opacity: 0.5,
+  },
   secondaryRoutineBtnText: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
     color: color.ink,
+  },
+  secondaryRoutineBtnTextDisabled: {
+    color: color.inkMuted,
   },
   primaryRoutineBtn: {
     flex: 1,

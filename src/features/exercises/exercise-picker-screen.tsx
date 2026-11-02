@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -15,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
 import type { Equipment, Exercise, MuscleGroup } from '@/domain/types';
+import { getExerciseThumbnailUrl } from '@/features/exercises/exercise-images-data';
 import {
   applyRoutineToActiveSession,
   type RoutineTemplate,
@@ -347,6 +349,7 @@ export function ExercisePickerScreen() {
             renderItem={({ item }) => {
               const muscleLabel = MUSCLE_LABELS[item.primaryMuscle] ?? item.primaryMuscle;
               const equipmentLabel = EQUIPMENT_LABELS[item.equipment] ?? item.equipment;
+              const thumbnailUrl = getExerciseThumbnailUrl(item.name);
               return (
                 <View style={styles.itemRow}>
                   <Pressable
@@ -357,12 +360,23 @@ export function ExercisePickerScreen() {
                     style={({ pressed }) => [styles.item, pressed ? styles.itemPressed : null]}
                   >
                     <View style={styles.rowAvatar}>
-                      <ExerciseAvatarIcon
-                        muscle={item.primaryMuscle}
-                        equipment={item.equipment}
-                        exerciseName={item.name}
-                        size={size.icon}
-                      />
+                      {thumbnailUrl ? (
+                        <Image
+                          source={{ uri: thumbnailUrl }}
+                          style={styles.rowAvatarImage}
+                          resizeMode="cover"
+                          accessibilityRole="image"
+                          accessibilityLabel={item.name}
+                          testID={`exercise-picker-thumb-${item.id}`}
+                        />
+                      ) : (
+                        <ExerciseAvatarIcon
+                          muscle={item.primaryMuscle}
+                          equipment={item.equipment}
+                          exerciseName={item.name}
+                          size={size.icon}
+                        />
+                      )}
                     </View>
                     <View style={styles.itemTextBlock}>
                       <Text style={styles.itemName} numberOfLines={1}>
@@ -723,6 +737,12 @@ const styles = StyleSheet.create({
     borderColor: color.border,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  rowAvatarImage: {
+    width: ROW_AVATAR_SIZE,
+    height: ROW_AVATAR_SIZE,
+    borderRadius: radius.pill,
   },
   itemTextBlock: {
     flex: 1,

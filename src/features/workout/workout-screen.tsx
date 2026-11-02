@@ -1,5 +1,6 @@
+import { useKeepAwake } from 'expo-keep-awake';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,6 +15,7 @@ import { RoutinesHub } from '@/features/routines/routines-hub';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { confirmSetFeedback, restFinishedFeedback } from './gym-feedback';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
 
 interface Draft {
@@ -38,6 +40,11 @@ type EditingState =
 
 function draftFrom(set: WorkoutSet | undefined): Draft {
   return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8, isWarmup: false };
+}
+
+function WorkoutKeepAwake() {
+  useKeepAwake();
+  return null;
 }
 
 export function WorkoutScreen() {
@@ -126,12 +133,17 @@ export function WorkoutScreen() {
   const confirmSet = async (exercise: SessionExercise) => {
     if (!repositories) return;
     const draft = drafts[exercise.id] ?? draftFrom(undefined);
-    await repositories.session.logSet({
-      sessionExerciseId: exercise.id,
-      weightKg: draft.weightKg,
-      reps: draft.reps,
-      isWarmup: draft.isWarmup,
-    });
+    try {
+      await repositories.session.logSet({
+        sessionExerciseId: exercise.id,
+        weightKg: draft.weightKg,
+        reps: draft.reps,
+        isWarmup: draft.isWarmup,
+      });
+      void confirmSetFeedback();
+    } catch {
+      return;
+    }
     updateDraft(exercise.id, { isWarmup: false });
 
     // The countdown is derived from a wall-clock deadline, so it stays correct
@@ -209,6 +221,25 @@ export function WorkoutScreen() {
     return Math.max(0, Math.ceil((restUntil - now) / 1000));
   }, [restUntil, now]);
 
+  const hadActiveRestRef = useRef(false);
+  const restFeedbackFiredRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!restUntil) {
+      hadActiveRestRef.current = false;
+      return;
+    }
+    if (remainingSeconds > 0) {
+      hadActiveRestRef.current = true;
+      return;
+    }
+    if (hadActiveRestRef.current && restFeedbackFiredRef.current !== restUntil) {
+      restFeedbackFiredRef.current = restUntil;
+      hadActiveRestRef.current = false;
+      void restFinishedFeedback();
+    }
+  }, [remainingSeconds, restUntil]);
+
   const elapsedSeconds = useMemo(() => {
     if (!session) return 0;
     const startedMs = new Date(session.startedAt).getTime();
@@ -285,6 +316,7 @@ export function WorkoutScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <WorkoutKeepAwake />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.headerBlock} testID="workout-header">
           <Text style={styles.headerTitle} accessibilityRole="header">

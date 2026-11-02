@@ -1,10 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { SavedRoutine } from '@/domain/routine';
 import type { Exercise, WorkoutSession } from '@/domain/types';
 import { ExercisePickerScreen } from '@/features/exercises/exercise-picker-screen';
-import {
-  resetSavedRoutinesForTesting,
-  type TrainingProgram,
-} from '@/features/routines/routines-data';
+import type { TrainingProgram } from '@/features/routines/routines-data';
 import { RoutinesHub } from '@/features/routines/routines-hub';
 import { WorkoutScreen } from '@/features/workout/workout-screen';
 import { color } from '@/ui/theme';
@@ -39,6 +37,9 @@ const mockListAll = jest.fn<Promise<Exercise[]>, []>();
 const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockAddExerciseToSession = jest.fn();
+const mockRoutineList = jest.fn<Promise<SavedRoutine[]>, []>();
+const mockRoutineSave = jest.fn<Promise<SavedRoutine>, [SavedRoutine]>();
+const mockRoutineRemove = jest.fn<Promise<void>, [string]>();
 
 const mockRepositories = {
   exercise: {
@@ -70,10 +71,19 @@ const mockRepositories = {
     getDefaultRestSeconds: jest.fn(() => Promise.resolve(90)),
     setDefaultRestSeconds: jest.fn(() => Promise.resolve()),
   },
+  routine: {
+    list: mockRoutineList,
+    save: mockRoutineSave,
+    remove: mockRoutineRemove,
+  },
 };
 
-const mockDbState = {
-  status: 'ready' as const,
+const mockDbState: {
+  status: 'ready' | 'loading' | 'error';
+  error: null;
+  repositories: typeof mockRepositories;
+} = {
+  status: 'ready',
   error: null,
   repositories: mockRepositories,
 };
@@ -118,9 +128,26 @@ const SEEDED_SUBSET: Exercise[] = [
 ];
 
 describe('RoutinesHub and ExploreProgramsModal', () => {
+  let savedStore: SavedRoutine[] = [];
+
   beforeEach(() => {
     jest.clearAllMocks();
-    resetSavedRoutinesForTesting();
+    savedStore = [];
+    mockDbState.status = 'ready';
+    mockDbState.error = null;
+    mockRoutineList.mockImplementation(async () => [...savedStore]);
+    mockRoutineSave.mockImplementation(async (routine) => {
+      const idx = savedStore.findIndex((r) => r.id === routine.id);
+      if (idx >= 0) {
+        savedStore[idx] = routine;
+      } else {
+        savedStore.unshift(routine);
+      }
+      return routine;
+    });
+    mockRoutineRemove.mockImplementation(async (id) => {
+      savedStore = savedStore.filter((r) => r.id !== id);
+    });
     mockListAll.mockResolvedValue(SEEDED_SUBSET);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
@@ -129,6 +156,10 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
       notes: null,
       exercises: [],
     });
+  });
+
+  afterEach(async () => {
+    await cleanup();
   });
 
   it('renders Hevy-inspired Rutinas / Entrenador hub, creates a custom routine, and opens Cómo empezar', async () => {
@@ -159,7 +190,16 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
     await fireEvent.changeText(nameInput, 'Torso Explosivo');
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar nueva rutina' }));
 
-    expect(screen.getByText('Mis rutinas (1)')).toBeOnTheScreen();
+    await waitFor(() => {
+      expect(mockRoutineSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Torso Explosivo',
+          createdAt: expect.any(String),
+        }),
+      );
+    });
+
+    expect(await screen.findByText('Mis rutinas (1)')).toBeOnTheScreen();
     expect(screen.getByText('Torso Explosivo')).toBeOnTheScreen();
 
     await fireEvent.press(
@@ -233,7 +273,16 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
 
     // Save Día 1: Empuje and start it
     await fireEvent.press(screen.getByTestId('explore-save-routine-ppl-beg-push'));
-    expect(screen.getByText('Guardada')).toBeOnTheScreen();
+    await waitFor(() => {
+      expect(mockRoutineSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'ppl-beg-push',
+          name: 'Día 1: Empuje',
+          createdAt: expect.any(String),
+        }),
+      );
+    });
+    expect(await screen.findByText('Guardada')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByTestId('explore-start-routine-ppl-beg-push'));
     expect(onStartRoutine).toHaveBeenCalledWith(
@@ -303,5 +352,104 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
     await fireEvent.press(routinesModeTab);
 
     expect(screen.getByTestId('routines-hub')).toBeOnTheScreen();
+  });
+
+  it('remounts after a save and still finds the routine in list(), proving persistence rather than module state', async () => {
+    const onStartRoutine = jest.fn();
+    const firstRender = await render(<RoutinesHub onStartRoutine={onStartRoutine} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Nueva rutina' }));
+    await fireEvent.changeText(screen.getByLabelText('Nombre de la rutina'), 'Pierna Intensa');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar nueva rutina' }));
+
+    await waitFor(() => {
+      expect(mockRoutineSave).toHaveBeenCalled();
+    });
+    expect(await screen.findByText('Pierna Intensa')).toBeOnTheScreen();
+
+    // Remount the component from scratch
+    await firstRender.unmount();
+    mockRoutineList.mockClear();
+
+    const secondRender = await render(<RoutinesHub onStartRoutine={onStartRoutine} />);
+
+    await waitFor(() => {
+      expect(mockRoutineList).toHaveBeenCalled();
+    });
+    expect(await screen.findByText('Mis rutinas (1)')).toBeOnTheScreen();
+    expect(screen.getByText('Pierna Intensa')).toBeOnTheScreen();
+    await secondRender.unmount();
+  });
+
+  it('leaves the draft on screen and the list unchanged when save() rejects', async () => {
+    mockRoutineSave.mockRejectedValueOnce(new Error('Storage failure'));
+
+    await render(<RoutinesHub onStartRoutine={jest.fn()} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Nueva rutina' }));
+    await fireEvent.changeText(screen.getByLabelText('Nombre de la rutina'), 'Rutina Fallida');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar nueva rutina' }));
+
+    await waitFor(() => {
+      expect(mockRoutineSave).toHaveBeenCalled();
+    });
+
+    // The draft modal remains open with the input intact
+    expect(screen.getByTestId('new-routine-modal')).toBeOnTheScreen();
+    expect(screen.getByDisplayValue('Rutina Fallida')).toBeOnTheScreen();
+    // The routine is not listed
+    expect(screen.queryByText('Mis rutinas (1)')).not.toBeOnTheScreen();
+  });
+
+  it('disables save controls when database status is not ready', async () => {
+    mockDbState.status = 'loading';
+
+    await render(<RoutinesHub onStartRoutine={jest.fn()} />);
+
+    // Open Nueva rutina
+    await fireEvent.press(screen.getByRole('button', { name: 'Nueva rutina' }));
+    const saveNewBtn = screen.getByRole('button', { name: 'Guardar nueva rutina' });
+    expect(saveNewBtn).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cerrar creación de rutina' }));
+
+    // Open Explorar rutinas
+    await fireEvent.press(screen.getByRole('button', { name: 'Explorar rutinas' }));
+    await fireEvent.press(screen.getByTestId('explore-program-card-ppl-beginner-gym'));
+    const exploreSaveBtn = screen.getByTestId('explore-save-routine-ppl-beg-push');
+    expect(exploreSaveBtn).toBeDisabled();
+  });
+
+  it('preserves original createdAt when re-saving a previously stored routine', async () => {
+    const originalCreatedAt = '2026-01-01T00:00:00.000Z';
+    savedStore = [
+      {
+        id: 'ppl-beg-push',
+        name: 'Día 1: Empuje',
+        subtitle: 'Empuje Principiante',
+        exerciseNames: ['Press banca'],
+        level: 'beginner',
+        goal: 'hypertrophy',
+        equipment: 'gym',
+        createdAt: originalCreatedAt,
+      },
+    ];
+
+    await render(<RoutinesHub onStartRoutine={jest.fn()} />);
+    expect(await screen.findByText('Mis rutinas (1)')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Explorar rutinas' }));
+    await fireEvent.press(screen.getByTestId('explore-program-card-ppl-beginner-gym'));
+
+    // Re-save the routine
+    await fireEvent.press(screen.getByTestId('explore-save-routine-ppl-beg-push'));
+
+    await waitFor(() => {
+      expect(mockRoutineSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'ppl-beg-push',
+          createdAt: originalCreatedAt,
+        }),
+      );
+    });
   });
 });
