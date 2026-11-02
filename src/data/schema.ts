@@ -88,3 +88,19 @@ export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/**
+ * Routines the lifter saved. `exerciseNames` is a JSON array in one text column:
+ * the list is ordered, owned by the routine and never queried by exercise, so a
+ * join table would add writes without answering any question.
+ */
+export const savedRoutines = sqliteTable('saved_routines', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  subtitle: text('subtitle').notNull(),
+  level: text('level').notNull(),
+  goal: text('goal').notNull(),
+  equipment: text('equipment').notNull(),
+  exerciseNames: text('exercise_names').notNull(),
+  createdAt: text('created_at').notNull(),
+});
