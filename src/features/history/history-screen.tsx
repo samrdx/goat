@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
+import { sessionDurationMinutes } from '@/domain/session';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
 import { sessionVolume } from '@/domain/volume';
 import { Card } from '@/ui/components';
@@ -19,12 +20,7 @@ function formatDate(iso: string): string {
 
 function formatDuration(session: WorkoutSession): string {
   if (!session.finishedAt) return 'en curso';
-  const minutes = Math.max(
-    0,
-    Math.round(
-      (new Date(session.finishedAt).getTime() - new Date(session.startedAt).getTime()) / 60000,
-    ),
-  );
+  const minutes = sessionDurationMinutes(session);
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
@@ -53,7 +49,11 @@ export function HistoryScreen() {
       ])
         .then(([loadedSessions, loadedRecords, catalogue]) => {
           if (cancelled) return;
-          setSessions(loadedSessions.filter((session) => session.finishedAt !== null));
+          setSessions(
+            loadedSessions.filter(
+              (session) => session.finishedAt !== null && sessionSets(session).length > 0,
+            ),
+          );
           setRecords(loadedRecords);
           setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
         })
