@@ -23,6 +23,8 @@ Nada del stack está pusheado ni tiene PR abierto. Los tres slices se apilan en 
 Verificado **en el emulador Android** (Pixel 7, dev client + Metro), no solo en tests:
 
 - Sesión activa: agregar ejercicios, steppers, confirmar serie, corregir, descanso con deadline de reloj.
+- Sesiones abandonadas se cierran solas: al abrir la app, una sesión sin series hace más de 12 h se descarta, y una con series se cierra en su última serie. En el emulador, la sesión fantasma de 96 h desapareció y Hoy volvió a ofrecer "Empezar entrenamiento".
+- Historial con volumen y duración real: la duración termina en la última serie registrada, no en el momento de tocar "Terminar". Las sesiones sin series no se muestran.
 - Rutinas guardadas **sobreviven al cierre del proceso**: se creó una rutina, se mató la app con `am force-stop`, se reabrió y el hub mostró "Mis rutinas (1)".
 - Historial con volumen y duración; PRs recalculados al cerrar sesión.
 - Export/import JSON con `savedRoutines` y compatibilidad con archivos viejos.
@@ -51,20 +53,18 @@ Verificado solo **en tests** (el device no lo puede discriminar):
 npm run verify     # tsc + biome + UI gate + jest
 ```
 
-Baseline actual en `feat/phase-7-contracts`: **30 suites / 154 tests**, UI gate limpio.
+Baseline actual en `feat/phase-7-contracts`: **32 suites / 173 tests**, UI gate limpio.
 El UI gate (`scripts/lint-ui.mjs`) es duro a propósito: sin hex literals, sin geometría
 numérica cruda, sin SQLite en la capa UI, y todo `Pressable` con rol, label en español y testID.
 
 ## En vuelo / próximo
 
-1. **Cerrar sesiones abandonadas** — evidencia: una sesión activa de 96 h y entradas de 23 h, 22 h y 74 h en el historial. Política pendiente de decisión del dueño.
-2. **Maestro E2E** — flujo completo automatizado en emulador, criterio de terminado de Fase 5.
-3. **PRs encadenados** del stack phase-5 → 6 → 7. Requieren aprobación explícita del dueño y van por la skill `goat-pr`, con título y descripción en español.
-4. **Follow-ups chicos** (de `pi`): el upsert de rutinas debería conservar `created_at` en la base, no en la pantalla.
+1. **Maestro E2E** — flujo completo automatizado en emulador, criterio de terminado de Fase 5.
+2. **PRs encadenados** del stack phase-5 → 6 → 7. Requieren aprobación explícita del dueño y van por la skill `goat-pr`, con título y descripción en español.
+3. **Follow-ups chicos** (de `pi`): el upsert de rutinas debería conservar `created_at` en la base, no en la pantalla.
 
 ## Decisiones abiertas
 
-- Umbral y comportamiento del cierre automático de sesiones.
 - Toggle de calentamiento en el `ValueSheet` (columna y filtro ya existen; falta el control).
 - Aviso inline cuando falla el guardado de una serie (hoy el fallo se traga en silencio).
 
