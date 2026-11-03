@@ -210,6 +210,43 @@ describe('HistoryScreen', () => {
     expect(screen.queryByText('96 h 0 min')).not.toBeOnTheScreen();
   });
 
+  it('reads a session shorter than a minute as <1 min instead of 0 min', async () => {
+    mockListRecentSessions.mockResolvedValue([
+      {
+        id: 'session-short',
+        startedAt: '2026-03-10T10:00:00.000Z',
+        finishedAt: '2026-03-10T10:00:20.000Z',
+        notes: null,
+        exercises: [
+          {
+            id: 'se-1',
+            sessionId: 'session-short',
+            exerciseId: 'ex-bench',
+            position: 0,
+            notes: null,
+            sets: [
+              {
+                id: 'set-1',
+                sessionExerciseId: 'se-1',
+                setNumber: 1,
+                weightKg: 100,
+                reps: 1,
+                rir: null,
+                isWarmup: false,
+                completedAt: '2026-03-10T10:00:20.000Z',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    await render(<HistoryScreen />);
+
+    expect(await screen.findByText('<1 min')).toBeOnTheScreen();
+    expect(screen.queryByText('0 min')).not.toBeOnTheScreen();
+  });
+
   it('leaves a finished session with no logged set out of the history', async () => {
     mockListRecentSessions.mockResolvedValue([
       {

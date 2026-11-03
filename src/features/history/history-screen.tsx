@@ -21,6 +21,7 @@ function formatDate(iso: string): string {
 function formatDuration(session: WorkoutSession): string {
   if (!session.finishedAt) return 'en curso';
   const minutes = sessionDurationMinutes(session);
+  if (minutes < 1) return '<1 min';
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
