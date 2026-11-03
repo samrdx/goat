@@ -11,6 +11,7 @@ import type { SessionRepository } from '@/data/repositories/session.repository';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
 import type { SettingsRepository } from '@/data/repositories/settings.repository';
 import { createSettingsRepository } from '@/data/repositories/settings.repository.impl';
+import { ABANDONED_SESSION_IDLE_HOURS } from '@/domain/session';
 
 export interface Repositories {
   exercise: ExerciseRepository;
@@ -43,12 +44,16 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     initializeDatabase()
-      .then(() => {
+      .then(async () => {
         if (cancelled) return;
         const { db } = getDatabase();
+        const session = createSessionRepository(db);
+        // Ghost sessions are closed before the UI can offer to resume one.
+        await session.closeAbandonedSessions(ABANDONED_SESSION_IDLE_HOURS);
+        if (cancelled) return;
         setRepositories({
           exercise: createExerciseRepository(db),
-          session: createSessionRepository(db),
+          session,
           pr: createPrRepository(db),
           settings: createSettingsRepository(db),
           routine: createRoutineRepository(db),
