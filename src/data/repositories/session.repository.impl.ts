@@ -2,8 +2,9 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
+import { isIdleBeyond } from '@/domain/session';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
-import type { LogSetInput, SessionRepository } from './session.repository';
+import type { AbandonedSessionsReport, LogSetInput, SessionRepository } from './session.repository';
 
 function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -108,6 +109,58 @@ export function createSessionRepository(db: Database): SessionRepository {
         .orderBy(desc(sessions.startedAt))
         .limit(1);
       return row ? hydrateSession(db, row) : null;
+    },
+
+    /**
+     * Closes ghost sessions instead of trusting the lifter to tap "Terminar".
+     *
+     * A session abandoned four days ago is not in progress: it blocks the resume
+     * banner and, if it is ever closed, reports a four-day duration. The end of a
+     * session is the last set logged, so that is what `finished_at` becomes.
+     * Sessions with nothing logged are removed rather than kept as empty history.
+     */
+    async closeAbandonedSessions(idleHours) {
+      const report: AbandonedSessionsReport = { closed: [], discarded: [] };
+      const openRows = await db.select().from(sessions).where(isNull(sessions.finishedAt));
+      if (openRows.length === 0) {
+        return report;
+      }
+
+      const activity = await db
+        .select({
+          sessionId: sessionExercises.sessionId,
+          lastSetAt: sql<string | null>`max(${sets.completedAt})`,
+          setCount: sql<number>`count(${sets.id})`,
+        })
+        .from(sessionExercises)
+        .leftJoin(sets, eq(sets.sessionExerciseId, sessionExercises.id))
+        .where(
+          inArray(
+            sessionExercises.sessionId,
+            openRows.map((row) => row.id),
+          ),
+        )
+        .groupBy(sessionExercises.sessionId);
+
+      const bySession = new Map(activity.map((row) => [row.sessionId, row]));
+      const now = Date.now();
+
+      for (const row of openRows) {
+        const stats = bySession.get(row.id);
+        const lastActivity = stats?.lastSetAt ?? row.startedAt;
+        if (!isIdleBeyond(lastActivity, now, idleHours)) {
+          continue;
+        }
+        if (Number(stats?.setCount ?? 0) === 0) {
+          await db.delete(sessions).where(eq(sessions.id, row.id));
+          report.discarded.push(row.id);
+          continue;
+        }
+        await db.update(sessions).set({ finishedAt: lastActivity }).where(eq(sessions.id, row.id));
+        report.closed.push(row.id);
+      }
+
+      return report;
     },
 
     /**

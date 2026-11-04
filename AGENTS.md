@@ -29,6 +29,7 @@ Expo shares ~98% of its codebase across platforms. Assigning one agent to iOS an
 1. **Freeze Contracts on `main`**: `opencode` defines or updates shared contracts (`design/tokens/tokens.ts`, `src/ui/theme.ts`, and `src/data/repositories/*.ts` interfaces) on `main` and fast-forwards `samrdx/pi` and `samrdx/agy` so all three worktrees start from the exact same commit SHA.
 2. **Parallel Worktree Execution**: `pi` (domain + Drizzle SQLite + data tests) and `antigravity` (design system primitives + feature UI + component tests) execute concurrently within their strict Allowed Edit Surfaces.
 3. **Integration & Device Verification**: `opencode` merges `samrdx/pi` and `samrdx/agy` into the integration branch / `main`, wires Expo Router routes in `app/**`, and runs Jest, Android (`adb`/emulator), and iPhone (Expo Go) verification.
+4. **Commit Authorship Labels**: every commit is labelled with the agent that worked it — `OC` (opencode), `pi` (pi), `agy` (antigravity). The label follows the slice owner declared in that task's `Route:` line in `odd/tasks/*.md`, never the person who ran `git push`: an inline slice is `OC` even when it touches `src/data/**`. The commit-by-commit map lives in `odd/STATUS.md` and appears as a prefix on the hash in a PR's `## Commits` section. It is never added to commit messages or PR titles, because `goat-pr` forbids attribution there.
 
 ## 4. Project Skill Registry (`.agents/skills/`)
 
