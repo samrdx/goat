@@ -121,6 +121,8 @@ function nextInCycle<T>(list: readonly T[], current: T): T {
 export interface ExploreProgramsModalProps {
   visible: boolean;
   savedRoutineIds: ReadonlySet<string>;
+  programs?: readonly TrainingProgram[];
+  saveDisabled?: boolean;
   onClose: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
   onSaveRoutine: (routine: RoutineTemplate) => void;
@@ -129,6 +131,8 @@ export interface ExploreProgramsModalProps {
 export function ExploreProgramsModal({
   visible,
   savedRoutineIds,
+  programs = TRAINING_PROGRAMS,
+  saveDisabled = false,
   onClose,
   onStartRoutine,
   onSaveRoutine,
@@ -140,13 +144,13 @@ export function ExploreProgramsModal({
   const [showAllPrograms, setShowAllPrograms] = useState(false);
 
   const filteredPrograms = useMemo(() => {
-    return TRAINING_PROGRAMS.filter((program) => {
+    return programs.filter((program) => {
       if (selectedLevel !== 'all' && program.level !== selectedLevel) return false;
       if (selectedGoal !== 'all' && program.goal !== selectedGoal) return false;
       if (selectedEquipment !== 'all' && program.equipment !== selectedEquipment) return false;
       return true;
     });
-  }, [selectedLevel, selectedGoal, selectedEquipment]);
+  }, [programs, selectedLevel, selectedGoal, selectedEquipment]);
 
   const visiblePrograms = useMemo(() => {
     if (showAllPrograms) return filteredPrograms;
@@ -303,6 +307,13 @@ export function ExploreProgramsModal({
                       >
                         {program.routines.length} rutinas
                       </Text>
+                      <Text
+                        style={styles.programSource}
+                        numberOfLines={2}
+                        testID={`explore-program-source-${program.id}`}
+                      >
+                        {program.source.label}
+                      </Text>
                     </View>
                   </Pressable>
 
@@ -336,14 +347,24 @@ export function ExploreProgramsModal({
                                     ? `Rutina ${routine.name} guardada`
                                     : `Guardar rutina ${routine.name}`
                                 }
+                                accessibilityState={{ disabled: saveDisabled }}
                                 testID={`explore-save-routine-${routine.id}`}
+                                disabled={saveDisabled}
                                 onPress={() => onSaveRoutine(routine)}
                                 style={({ pressed }) => [
                                   styles.secondaryRoutineBtn,
-                                  pressed ? styles.secondaryRoutineBtnPressed : null,
+                                  pressed && !saveDisabled
+                                    ? styles.secondaryRoutineBtnPressed
+                                    : null,
+                                  saveDisabled ? styles.secondaryRoutineBtnDisabled : null,
                                 ]}
                               >
-                                <Text style={styles.secondaryRoutineBtnText}>
+                                <Text
+                                  style={[
+                                    styles.secondaryRoutineBtnText,
+                                    saveDisabled ? styles.secondaryRoutineBtnTextDisabled : null,
+                                  ]}
+                                >
                                   {isSaved ? 'Guardada' : 'Guardar rutina'}
                                 </Text>
                               </Pressable>
@@ -605,6 +626,12 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
+  programSource: {
+    fontFamily: font.body,
+    fontSize: fontSize.micro,
+    lineHeight: lineHeight.micro,
+    color: color.inkMuted,
+  },
   routinesDrawer: {
     gap: space.sm,
     paddingTop: space.xxs,
@@ -656,11 +683,17 @@ const styles = StyleSheet.create({
   secondaryRoutineBtnPressed: {
     backgroundColor: color.bg,
   },
+  secondaryRoutineBtnDisabled: {
+    opacity: 0.5,
+  },
   secondaryRoutineBtnText: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
     color: color.ink,
+  },
+  secondaryRoutineBtnTextDisabled: {
+    color: color.inkMuted,
   },
   primaryRoutineBtn: {
     flex: 1,

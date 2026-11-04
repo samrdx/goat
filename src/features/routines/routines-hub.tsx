@@ -1,16 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 
+import { useDatabase } from '@/data/provider';
+import type { SavedRoutine } from '@/domain/routine';
 import { ExploreProgramsModal } from '@/features/routines/explore-programs-modal';
-import type { RoutineTemplate } from '@/features/routines/routines-data';
-import {
-  createCustomRoutine,
-  getSavedRoutines,
-  saveRoutineTemplate,
-  TRAINING_PROGRAMS,
-} from '@/features/routines/routines-data';
+import type { RoutineTemplate, TrainingProgram } from '@/features/routines/routines-data';
+import { TRAINING_PROGRAMS } from '@/features/routines/routines-data';
 import { SearchIcon } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
@@ -116,12 +113,14 @@ function ArrowRightSvg() {
 
 export interface RoutinesHubProps {
   availableExerciseNames?: readonly string[];
+  programs?: readonly TrainingProgram[];
   onStartEmptyWorkout?: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
 }
 
 export function RoutinesHub({
   availableExerciseNames,
+  programs = TRAINING_PROGRAMS,
   onStartEmptyWorkout,
   onStartRoutine,
 }: RoutinesHubProps) {
@@ -130,13 +129,41 @@ export function RoutinesHub({
   const [newRoutineVisible, setNewRoutineVisible] = useState(false);
   const [guideVisible, setGuideVisible] = useState(false);
 
-  const [savedRoutines, setSavedRoutines] = useState<RoutineTemplate[]>(() => getSavedRoutines());
+  const { status, repositories } = useDatabase();
+  const [savedRoutines, setSavedRoutines] = useState<SavedRoutine[]>([]);
   const [draftRoutineName, setDraftRoutineName] = useState('');
   const [selectedExercises, setSelectedExercises] = useState<string[]>([
     'Press banca',
     'Sentadilla trasera',
     'Remo con barra',
   ]);
+
+  const isSaveDisabled = status !== 'ready' || !repositories;
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const loadSavedRoutines = useCallback(async () => {
+    if (status !== 'ready' || !repositories) {
+      if (isMountedRef.current) setSavedRoutines([]);
+      return;
+    }
+    try {
+      const list = await repositories.routine.list();
+      if (isMountedRef.current) setSavedRoutines(list);
+    } catch {
+      if (isMountedRef.current) setSavedRoutines([]);
+    }
+  }, [status, repositories]);
+
+  useEffect(() => {
+    void loadSavedRoutines();
+  }, [loadSavedRoutines]);
 
   const savedIds = useMemo(
     () => new Set(savedRoutines.map((routine) => routine.id)),
@@ -154,21 +181,46 @@ export function RoutinesHub({
     );
   };
 
-  const handleSaveNewRoutine = () => {
+  const handleSaveNewRoutine = async () => {
+    if (isSaveDisabled) return;
     const chosen =
       selectedExercises.length > 0 ? selectedExercises : ['Press banca', 'Sentadilla trasera'];
-    createCustomRoutine({
-      name: draftRoutineName.trim() || 'Mi rutina',
+    const trimmedName = draftRoutineName.trim() || 'Mi rutina';
+    const newRoutine: SavedRoutine = {
+      id: `custom-routine-${Date.now()}`,
+      name: trimmedName,
+      subtitle: `${chosen.length} ejercicios`,
       exerciseNames: chosen,
-    });
-    setSavedRoutines(getSavedRoutines());
-    setDraftRoutineName('');
-    setNewRoutineVisible(false);
+      level: 'intermediate',
+      goal: 'hypertrophy',
+      equipment: 'gym',
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      await repositories.routine.save(newRoutine);
+      await loadSavedRoutines();
+      if (isMountedRef.current) {
+        setDraftRoutineName('');
+        setNewRoutineVisible(false);
+      }
+    } catch {
+      // S5: A failed save leaves the draft on screen and reports nothing to the console.
+    }
   };
 
-  const handleSaveFromExplore = (routine: RoutineTemplate) => {
-    saveRoutineTemplate(routine);
-    setSavedRoutines(getSavedRoutines());
+  const handleSaveFromExplore = async (routine: RoutineTemplate) => {
+    if (isSaveDisabled) return;
+    const existing = savedRoutines.find((item) => item.id === routine.id);
+    const toSave: SavedRoutine = {
+      ...routine,
+      createdAt: existing?.createdAt ?? new Date().toISOString(),
+    };
+    try {
+      await repositories.routine.save(toSave);
+      await loadSavedRoutines();
+    } catch {
+      // S5: A failed save leaves the list unchanged and reports nothing to the console.
+    }
   };
 
   const handleStartFromExplore = (routine: RoutineTemplate) => {
@@ -176,7 +228,7 @@ export function RoutinesHub({
     onStartRoutine(routine);
   };
 
-  const trainerProgram = TRAINING_PROGRAMS[0];
+  const trainerProgram = programs[0];
 
   return (
     <View style={styles.root} testID="routines-hub">
@@ -362,9 +414,11 @@ export function RoutinesHub({
       <ExploreProgramsModal
         visible={exploreVisible}
         savedRoutineIds={savedIds}
+        programs={programs}
+        saveDisabled={isSaveDisabled}
         onClose={() => setExploreVisible(false)}
         onStartRoutine={handleStartFromExplore}
-        onSaveRoutine={handleSaveFromExplore}
+        onSaveRoutine={(routine) => void handleSaveFromExplore(routine)}
       />
 
       {/* Nueva rutina modal */}
@@ -432,11 +486,24 @@ export function RoutinesHub({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Guardar nueva rutina"
+              accessibilityState={{ disabled: isSaveDisabled }}
               testID="new-routine-save"
-              onPress={handleSaveNewRoutine}
-              style={styles.saveRoutineBtn}
+              disabled={isSaveDisabled}
+              onPress={() => void handleSaveNewRoutine()}
+              style={({ pressed }) => [
+                styles.saveRoutineBtn,
+                pressed && !isSaveDisabled ? styles.saveRoutineBtnPressed : null,
+                isSaveDisabled ? styles.saveRoutineBtnDisabled : null,
+              ]}
             >
-              <Text style={styles.saveRoutineBtnText}>Guardar rutina</Text>
+              <Text
+                style={[
+                  styles.saveRoutineBtnText,
+                  isSaveDisabled ? styles.saveRoutineBtnTextDisabled : null,
+                ]}
+              >
+                Guardar rutina
+              </Text>
             </Pressable>
           </SafeAreaView>
         </View>
@@ -804,11 +871,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  saveRoutineBtnPressed: {
+    backgroundColor: color.accentPressed,
+  },
+  saveRoutineBtnDisabled: {
+    backgroundColor: color.surfaceRaised,
+    opacity: 0.5,
+  },
   saveRoutineBtnText: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.body,
     lineHeight: lineHeight.body,
     color: color.bg,
+  },
+  saveRoutineBtnTextDisabled: {
+    color: color.inkMuted,
   },
   guideSheet: {
     margin: space.lg,

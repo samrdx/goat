@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
 import { HistoryTabIcon, HomeTabIcon, SettingsTabIcon } from '@/ui/components/tab-icons';
-import { color, font, fontSize, size } from '@/ui/theme';
+import { color, font, fontSize, size, space } from '@/ui/theme';
 
 type IconComponent = (props: { color: string; size: number }) => React.JSX.Element;
 
@@ -22,9 +22,9 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: color.surface,
           borderTopColor: color.border,
-          borderTopWidth: 1,
+          borderTopWidth: size.hairline,
           height: size.tabBar,
-          paddingTop: 8,
+          paddingTop: space.xs,
         },
         tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: fontSize.micro },
         sceneStyle: { backgroundColor: color.bg },

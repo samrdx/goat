@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { color } from '@/ui/theme';
 
 /**
  * Rest-timer notifications.
@@ -32,7 +33,7 @@ async function ensureChannel(): Promise<void> {
     name: 'Descanso',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#C6FF00',
+    lightColor: color.accent,
   });
   channelReady = true;
 }

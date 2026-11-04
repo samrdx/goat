@@ -2,8 +2,9 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
+import { isIdleBeyond } from '@/domain/session';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
-import type { LogSetInput, SessionRepository } from './session.repository';
+import type { AbandonedSessionsReport, LogSetInput, SessionRepository } from './session.repository';
 
 function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -25,47 +26,77 @@ function toSet(row: SetRow): WorkoutSet {
   };
 }
 
-async function hydrateSets(db: Database, ids: string[]): Promise<WorkoutSet[]> {
-  if (ids.length === 0) {
-    return [];
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const list = groups.get(key(item));
+    if (list) {
+      list.push(item);
+    } else {
+      groups.set(key(item), [item]);
+    }
   }
-  const rows = await db.select().from(sets).where(inArray(sets.sessionExerciseId, ids));
-  return rows.map(toSet);
+  return groups;
 }
 
-async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSession> {
+/**
+ * Hydrates any number of sessions in at most two queries: one for their
+ * exercises, one for those exercises' sets.
+ *
+ * Both reads filter by the ids already in hand, so the sets read goes through
+ * `sets_session_exercise_idx` instead of scanning the table. The returned list
+ * keeps the order of `rows`.
+ */
+async function hydrateSessions(
+  db: Database,
+  rows: readonly SessionRow[],
+): Promise<WorkoutSession[]> {
+  if (rows.length === 0) {
+    return [];
+  }
+
   const exerciseRows = await db
     .select()
     .from(sessionExercises)
-    .where(eq(sessionExercises.sessionId, row.id))
+    .where(
+      inArray(
+        sessionExercises.sessionId,
+        rows.map((row) => row.id),
+      ),
+    )
     .orderBy(asc(sessionExercises.position));
 
-  const allSets = await hydrateSets(
-    db,
-    exerciseRows.map((exercise) => exercise.id),
-  );
+  const exerciseIds = exerciseRows.map((exercise) => exercise.id);
+  const setRows =
+    exerciseIds.length === 0
+      ? []
+      : await db.select().from(sets).where(inArray(sets.sessionExerciseId, exerciseIds));
 
-  const byExercise = new Map<string, WorkoutSet[]>();
-  for (const set of allSets) {
-    const list = byExercise.get(set.sessionExerciseId) ?? [];
-    list.push(set);
-    byExercise.set(set.sessionExerciseId, list);
-  }
+  const exercisesBySession = groupBy(exerciseRows, (exercise) => exercise.sessionId);
+  const setsByExercise = groupBy(setRows.map(toSet), (set) => set.sessionExerciseId);
 
-  return {
+  return rows.map((row) => ({
     id: row.id,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     notes: row.notes,
-    exercises: exerciseRows.map<SessionExercise>((exercise) => ({
+    exercises: (exercisesBySession.get(row.id) ?? []).map<SessionExercise>((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
       exerciseId: exercise.exerciseId,
       position: exercise.position,
       notes: exercise.notes,
-      sets: (byExercise.get(exercise.id) ?? []).sort((a, b) => a.setNumber - b.setNumber),
+      sets: (setsByExercise.get(exercise.id) ?? []).sort((a, b) => a.setNumber - b.setNumber),
     })),
-  };
+  }));
+}
+
+async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSession> {
+  const [session] = await hydrateSessions(db, [row]);
+  if (!session) {
+    throw new Error(`Session could not be hydrated: ${row.id}`);
+  }
+  return session;
 }
 
 export function createSessionRepository(db: Database): SessionRepository {
@@ -78,6 +109,58 @@ export function createSessionRepository(db: Database): SessionRepository {
         .orderBy(desc(sessions.startedAt))
         .limit(1);
       return row ? hydrateSession(db, row) : null;
+    },
+
+    /**
+     * Closes ghost sessions instead of trusting the lifter to tap "Terminar".
+     *
+     * A session abandoned four days ago is not in progress: it blocks the resume
+     * banner and, if it is ever closed, reports a four-day duration. The end of a
+     * session is the last set logged, so that is what `finished_at` becomes.
+     * Sessions with nothing logged are removed rather than kept as empty history.
+     */
+    async closeAbandonedSessions(idleHours) {
+      const report: AbandonedSessionsReport = { closed: [], discarded: [] };
+      const openRows = await db.select().from(sessions).where(isNull(sessions.finishedAt));
+      if (openRows.length === 0) {
+        return report;
+      }
+
+      const activity = await db
+        .select({
+          sessionId: sessionExercises.sessionId,
+          lastSetAt: sql<string | null>`max(${sets.completedAt})`,
+          setCount: sql<number>`count(${sets.id})`,
+        })
+        .from(sessionExercises)
+        .leftJoin(sets, eq(sets.sessionExerciseId, sessionExercises.id))
+        .where(
+          inArray(
+            sessionExercises.sessionId,
+            openRows.map((row) => row.id),
+          ),
+        )
+        .groupBy(sessionExercises.sessionId);
+
+      const bySession = new Map(activity.map((row) => [row.sessionId, row]));
+      const now = Date.now();
+
+      for (const row of openRows) {
+        const stats = bySession.get(row.id);
+        const lastActivity = stats?.lastSetAt ?? row.startedAt;
+        if (!isIdleBeyond(lastActivity, now, idleHours)) {
+          continue;
+        }
+        if (Number(stats?.setCount ?? 0) === 0) {
+          await db.delete(sessions).where(eq(sessions.id, row.id));
+          report.discarded.push(row.id);
+          continue;
+        }
+        await db.update(sessions).set({ finishedAt: lastActivity }).where(eq(sessions.id, row.id));
+        report.closed.push(row.id);
+      }
+
+      return report;
     },
 
     /**
@@ -165,7 +248,7 @@ export function createSessionRepository(db: Database): SessionRepository {
 
     async listRecentSessions(limit) {
       const rows = await db.select().from(sessions).orderBy(desc(sessions.startedAt)).limit(limit);
-      return Promise.all(rows.map((row) => hydrateSession(db, row)));
+      return hydrateSessions(db, rows);
     },
 
     async getLastSetsForExercise(exerciseId, limit) {

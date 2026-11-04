@@ -99,6 +99,7 @@ describe('ExercisePickerScreen', () => {
     await render(<ExercisePickerScreen />);
 
     expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+    expect(screen.getByTestId('exercise-picker-thumb-ex-bench')).toBeOnTheScreen();
 
     const searchInput = screen.getByLabelText('Buscar ejercicio');
     await fireEvent.changeText(searchInput, 'Ejercicio inexistente');
