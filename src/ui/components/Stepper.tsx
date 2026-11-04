@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { REST_STEP_SECONDS } from '@/domain/rest';
 import { color, font, fontSize, lineHeight, radius, size, space } from '../theme';
 
 const BORDER_WIDTH = size.hairline;
@@ -7,7 +8,7 @@ const DEFAULT_REPS_STEP = 1;
 const DEFAULT_MIN = 0;
 const ROUNDING_FACTOR = 100;
 
-export type StepperUnit = 'kg' | 'reps';
+export type StepperUnit = 'kg' | 'reps' | 's';
 
 export interface StepperProps {
   value: number;
@@ -45,11 +46,23 @@ export function Stepper({
   disabled = false,
   testID = 'stepper',
 }: StepperProps) {
-  const resolvedStep = step ?? (unit === 'kg' ? DEFAULT_WEIGHT_STEP : DEFAULT_REPS_STEP);
+  const resolvedStep =
+    step ??
+    (unit === 'kg' ? DEFAULT_WEIGHT_STEP : unit === 'reps' ? DEFAULT_REPS_STEP : REST_STEP_SECONDS);
   const resolvedDecrementLabel =
-    decrementLabel ?? (unit === 'kg' ? 'Disminuir peso' : 'Disminuir repeticiones');
+    decrementLabel ??
+    (unit === 'kg'
+      ? 'Disminuir peso'
+      : unit === 'reps'
+        ? 'Disminuir repeticiones'
+        : 'Reducir descanso');
   const resolvedIncrementLabel =
-    incrementLabel ?? (unit === 'kg' ? 'Aumentar peso' : 'Aumentar repeticiones');
+    incrementLabel ??
+    (unit === 'kg'
+      ? 'Aumentar peso'
+      : unit === 'reps'
+        ? 'Aumentar repeticiones'
+        : 'Aumentar descanso');
   const isDisabled = Boolean(disabled);
 
   const handleDecrement = () => {

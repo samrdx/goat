@@ -8,7 +8,7 @@ jest.mock('expo-router', () => {
   const React = require('react');
   return {
     router: { push: (...args: unknown[]) => mockPush(...args) },
-    useFocusEffect: (cb: () => void | (() => void)) => {
+    useFocusEffect: (cb: () => (() => void) | undefined) => {
       React.useEffect(() => cb(), [cb]);
     },
   };
@@ -111,7 +111,9 @@ describe('TodayScreen', () => {
     mockListRecentSessions.mockResolvedValue([finishedSession]);
     await render(<TodayScreen />);
 
-    expect(await screen.findByRole('button', { name: 'Continuar entrenamiento' })).toBeOnTheScreen();
+    expect(
+      await screen.findByRole('button', { name: 'Continuar entrenamiento' }),
+    ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Empezar entrenamiento' })).toBeNull();
   });

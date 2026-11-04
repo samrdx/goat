@@ -7,11 +7,14 @@ import type { PrRepository } from '@/data/repositories/pr.repository';
 import { createPrRepository } from '@/data/repositories/pr.repository.impl';
 import type { SessionRepository } from '@/data/repositories/session.repository';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
+import type { SettingsRepository } from '@/data/repositories/settings.repository';
+import { createSettingsRepository } from '@/data/repositories/settings.repository.impl';
 
 export interface Repositories {
   exercise: ExerciseRepository;
   session: SessionRepository;
   pr: PrRepository;
+  settings: SettingsRepository;
 }
 
 export type DatabaseStatus = 'loading' | 'ready' | 'error';
@@ -44,6 +47,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
           exercise: createExerciseRepository(db),
           session: createSessionRepository(db),
           pr: createPrRepository(db),
+          settings: createSettingsRepository(db),
         });
         setStatus('ready');
       })
