@@ -51,12 +51,14 @@ All project skills are installed as self-contained files in `.agents/skills/<ski
 | `limrun-maestro-testing` | `.agents/skills/limrun-maestro-testing/SKILL.md` | `opencode` | Authoring, debugging, or executing Maestro YAML E2E flows |
 | `agent-browser` | `.agents/skills/agent-browser/SKILL.md` | `opencode`, `antigravity` | Automating browser checks, inspecting web previews/docs, or extracting reference UI data |
 | `find-skills` | `.agents/skills/find-skills/SKILL.md` | `opencode` | Discovering and installing additional skills into `.agents/skills/` via `npx skills` |
+| `goat-pr` | `.agents/skills/goat-pr/SKILL.md` | `antigravity`, `pi`, `opencode` | Mandatory: Preparing, verifying, and publishing Pull Requests in Spanish after explicit human authorization |
 
 ## 5. Pre-Flight Checklist for Every Agent
 
 - [ ] Verify current worktree (`pwd` and `git branch --show-current`) matches your assigned agent identity (`opencode`, `pi`, or `antigravity`).
 - [ ] Confirm every file you plan to touch falls inside your **Allowed Edit Surface** in Section 2.
 - [ ] Read the matching `SKILL.md` files from `.agents/skills/` (and `.atl/skill-registry.md` when delegating to subagents) before writing code.
+- [ ] Never create or publish a Pull Request without explicit human approval. When authorized, invoke `goat-pr` and ensure all titles, descriptions, and Orca metadata are strictly in Spanish.
 - [ ] Never import `expo-sqlite` or Drizzle inside `src/ui/**`, `src/features/**`, or `app/**` — consume repository interfaces from `src/data/repositories/` only.
 
 ## 6. Testing Contract
@@ -67,6 +69,8 @@ The full strategy lives in `docs/testing-strategy.md`. Non-negotiables for every
 - RNTL queries prefer `getByRole` / `getByLabelText`; `getByTestId` is the last resort.
 - The agent that writes production code writes its tests in the same commit. `opencode` rejects a branch whose owner skipped tests instead of backfilling them.
 - Numeric text always asserts `fontVariant: ['tabular-nums']`.
+- `npm run verify` includes the deterministic UI gate (`npm run lint:ui`): no hex literals, no SQLite in the UI layer, no raw numeric geometry, and every `Pressable` with role, Spanish label and testID. Rule by rule in `docs/design-review.md`.
+- A UI change is not done because `npm run verify` passes. Capture the touched screens at three widths (`npm run design:capture -- <screen>`), judge them against the twelve checks in `docs/design-review.md`, and fix the three worst failures before merging. A screen nobody looked at is a defect, not a default.
 
 ## 7. Navigation & Flow Contract
 
