@@ -1,76 +1,78 @@
-# Propuesta — Hoy con historial, y sesiones revisables
+# Propuesta — Hoy con sesiones abiertas, borrado y detalle
 
-Fecha: 2026-11-04. Estado: **propuesta**, no aprobada. Todavía no hay código.
-Si se aprueba, se convierte en `odd/tasks/phase-9-hoy-sessions.md`, en inglés, con `S#`.
+Fecha: 2026-11-04. Estado: **propuesta revisada**, opción (b) elegida por el dueño.
+Si se aprueba, se convierte en `odd/tasks/phase-9-*.md`, en inglés, con `S#`.
 
 ## Lo que pediste
 
-1. Que un entrenamiento quede guardado desde que arranca, sin haberlo finalizado.
-2. Que los entrenamientos aparezcan en una fila en la vista Hoy, en orden.
-3. Que un entrenamiento terminado se pueda volver a abrir para revisarlo.
+1. Varias sesiones abiertas a la vez, no una sola.
+2. Poder borrar una sesión completa desde Inicio, no solo terminarla.
+3. Máximo cinco sesiones abiertas visibles en Inicio.
+4. Que un entrenamiento terminado se pueda volver a abrir para revisarlo.
+5. Ver en Inicio la sesión que quedó a medias, con la opción de retomarla o borrarla.
 
-## Lo que encontré en el código
+## Lo que ya está resuelto
 
-**El punto 1 ya está resuelto en la base.** `startSession()` inserta la fila de sesión al tocar "Empezar", y cada serie se persiste al confirmarla (`logSet`). No hay nada que agregar en datos.
+- **La sesión se guarda desde el primer toque.** `startSession()` inserta la fila al arrancar y cada serie se persiste al confirmarla. No falta nada en datos.
+- **`listRecentSessions` ya hidrata ejercicios y series** (`session.repository.impl.ts:50`), así que el detalle de una sesión no necesita consultas nuevas.
+- **`closeAbandonedSessions`** cierra lo que quedó más de 12 h sin actividad, con `finished_at` en la última serie. Con varias sesiones abiertas sigue funcionando: cada una se juzga por su propia actividad.
 
-**El punto 2 y 3 son solo UI.** `app/(tabs)/index.tsx:30` pide `listRecentSessions(5)` y después **descarta todo menos el primer id** (`index.tsx:33-34`): las sesiones terminadas nunca se dibujan. No hay lista, no hay tarjeta, no hay navegación.
+## Tres bloqueantes que hay que resolver antes de la UI
 
-**No hay ruta de detalle de sesión.** `app/session/[id].tsx` no existe. Las únicas rutas son `(tabs)`, `workout/[id]`, `exercise/[id]`, `exercise-picker` y `gallery`.
+### 1. La ruta de sesión ignora el id
 
-**Y no hace falta un método nuevo de repositorio.** `listRecentSessions` llama a `hydrateSessions` (`session.repository.impl.ts:50`), que ya trae los ejercicios y todas las series de cada sesión. El objeto `WorkoutSession` que ya está en memoria tiene todo lo necesario para dibujar el detalle. El `getDetail` que la pantalla de historial busca con duck-typing (`history-screen.tsx:82`) **no existe en ningún lado** — es código muerto, y hoy cae al fallback sin romperse.
+`app/workout/[id].tsx` renderiza `<WorkoutScreen />` sin pasarle nada, y `WorkoutScreen()` no recibe props: llama a `getActiveSession()`. Con una sola sesión abierta alcanza; con varias, **tocar la sesión B abre la A**. Es el primer bloqueante y hay que arreglarlo antes que cualquier lista.
 
-**Hay un bug de honestidad.** La tarjeta `Todavía no hay series` (`index.tsx:124-130`) se dibuja siempre que no hay sesión activa, **aunque tengas 40 entrenamientos**. Es la check #12 del design review: *nothing lies*. Es probablemente lo que viste como "no aparece para revisar".
+### 2. No existe `getById` ni `listOpenSessions`
 
-## Propuesta
+`SessionRepository` tiene `getActiveSession()` y `deleteSet()`. Para (b) hacen falta tres métodos: cargar por id, listar las abiertas, y borrar una sesión.
 
-### H1 — Ruta de detalle de sesión (lectura)
+### 3. Borrar una sesión borra PRs
 
-`app/session/[id].tsx` + `SessionDetailScreen`.
+`personal_records.set_id` apunta a `sets(id)` con `ON DELETE CASCADE` (`src/data/schema.ts:75-78`). Borrar una sesión encadena sesión → ejercicios → series → **récords**. Si borrás una sesión de relleno, podés perder el PR de press banca que salió de ahí, aunque tengas otra serie mejor en otra sesión.
 
-- Muestra: fecha y hora de inicio, duración real (`sessionDurationMinutes`), series totales, volumen (`sessionVolume`), y por ejercicio su lista de `weightKg × reps` con la marca de PR si corresponde.
-- Solo lectura. Sin editar ni borrar series de una sesión cerrada: eso abre otra conversación sobre integridad de PRs.
-- Back siempre visible: es una ruta apilada, no un dead end.
-- Los números van con `tabular-nums` en `ink`, nunca en acento.
-- Cero datos nuevos: consume `listRecentSessions` o el `WorkoutSession` ya hidratado.
+La única forma honesta es **recalcular los PRs de los ejercicios afectados después de borrar**, dentro de la misma transacción. Si no queda ninguna serie que los sostenga, el PR desaparece; si queda una mejor, se recalcula. Eso no se puede improvisar en la UI: es una slice de `pi`.
 
-### H2 — Hoy con dos listas
+## Slices propuestos
 
-Tres bloques, en este orden:
+### P1 — `pi`: contrato y datos (bloqueante)
 
-1. **CTA primario**: `Empezar entrenamiento` o `Continuar entrenamiento`. No cambia.
-2. **En curso**: si hay sesión abierta, una tarjeta con hora de inicio y series registradas. Tocar = continuar. Si no hay, el bloque no existe (nada de "sin sesión activa" en gris).
-3. **Recientes**: las últimas 5 sesiones terminadas, una por fila. Cada fila: fecha corta, duración, series y volumen. Tocar = detalle (H1). Un botón secundario por fila o dentro del detalle para `Repetir`.
+- `getById(sessionId): Promise<WorkoutSession | null>`
+- `listOpenSessions(limit): Promise<WorkoutSession[]>` — solo `finished_at IS NULL`, más nuevas primero.
+- `deleteSession(sessionId): Promise<{ deleted: boolean }>` — borra la fila y, en la misma transacción, recalcula `personal_records` de los `exerciseId` que participaban. Sin huérfanos, sin PRs fantasma.
+- Tests: tres abiertas se listan en orden; `getById` devuelve la correcta y `null` para un id inexistente; borrar elimina sesión, ejercicios y series; el PR baja al siguiente mejor set; el PR desaparece si no queda ninguno; borrar una sesión inexistente no rompe.
+- Riesgo: **item 1** (borra datos persistidos y recalcula récords).
 
-**Estado vacío real:** la tarjeta `Todavía no hay series` solo aparece si no hay **ninguna** sesión, abierta ni cerrada. Si hay historial, se muestran las filas.
+### P2 — `agy` + ruta de `OC`: sesión por id
 
-**Una decisión abierta para vos:** hoy el modelo permite más de una sesión abierta en la base, pero `getActiveSession()` devuelve una y la UI ofrece continuar una sola. Con una lista, hay dos caminos:
+- `WorkoutScreen({ sessionId })` carga con `getById`, cae a `getActiveSession()` solo si no hay id.
+- `app/workout/[id].tsx` pasa `useLocalSearchParams().id`.
+- Test: dos sesiones abiertas, abrir la segunda muestra la segunda.
+- Riesgo: **none**.
 
-- **(a) Una sola sesión abierta** — al tocar "Empezar" con una abierta, se continúa esa. Es lo que pasa hoy y es lo más simple. La lista "En curso" tiene 0 o 1 elementos.
-- **(b) Varias sesiones abiertas** — podés dejar una sesión de la mañana abierta y arrancar otra a la tarde. Requiere reglas de cierre distintas y complica el banner y el rest timer.
+### P3 — `agy`: Inicio con dos listas y borrado
 
-Recomiendo **(a)** para esta slice. Si querés (b), es una slice aparte en `pi` porque toca el ciclo de sesión que acabamos de cerrar en la fase 8.
+- **CTA primario:** siempre `Empezar entrenamiento`. Continuar deja de ser un botón global: se elige una fila. Si no hay ninguna abierta, el bloque "En curso" no existe.
+- **En curso:** hasta **5** sesiones abiertas. Cada fila: hora de inicio, cantidad de ejercicios, cantidad de series. Tocar navega a `/workout/[id]`. Un control `⋯` de 56dp abre un sheet con `Eliminar entrenamiento`, que pide confirmación con números reales: "Se borran 5 ejercicios y 12 series. No se puede deshacer."
+- **Recientes:** las últimas 5 terminadas, con fecha, duración, series y volumen. Tocar abre el detalle (P4).
+- **Estado vacío real:** la tarjeta `Todavía no hay series` solo si no hay ninguna sesión. Hoy miente: aparece aunque tengas historial (`index.tsx:124`).
+- Riesgo: **none** (UI), salvo por el uso de P1.
 
-### H3 — Detalle alcanzable desde Historial
+### P4 — `agy` + ruta de `OC`: detalle de sesión
 
-El historial ya tiene el detalle expandible inline. Con H1, conviene que la tarjeta navegue a la misma pantalla en vez de duplicar el render. Es un cambio de una línea por tarjeta y elimina el `getDetail` muerto.
+- Ruta `app/session/[id]` y pantalla de solo lectura: fecha, duración real, series, volumen, y por ejercicio `peso × reps` con la marca de PR.
+- Back siempre visible. Nada editable: cambiar series de una sesión cerrada reabre el problema de los PRs.
+- Riesgo: **none**.
 
-## Alcance y riesgos
+## Decisiones que quedan abiertas
 
-- **Datos:** ninguno. No hay migración, no hay método nuevo de repositorio, no se toca `settings`.
-- **Riesgo:** `none`. Todo es lectura y navegación. Los dos toques para loggear una serie no se tocan.
-- **Tamaño estimado:** H1 medio, H2 medio, H3 chico.
-- **Quién:** H1 y H2 en `agy` (`src/features/**`); la ruta `app/session/[id].tsx` la cablea `OC`; H3 en `agy`.
+1. **Más de 5 sesiones abiertas.** El tope de 5 es de la vista, no del modelo. Si hay 7, las dos más viejas no tendrían dónde verse, y eso es un dead end. Opciones: (a) mostrar `Ver todas (N)` que lleve a Historial con las abiertas arriba, o (b) aceptar el tope y dejar que el cierre por 12 h las limpie. Recomiendo (a): es una fila más, no una ruta nueva.
+2. **Dónde vive `Repetir`.** Recomiendo en el detalle de la sesión, no en la fila de Inicio: la fila ya carga tres datos y un menú.
+3. **Orden de merge.** P1 → P2 → P3/P4. P2 solo no se nota, pero sin P2 la lista de P3 abre la sesión equivocada.
 
-## Fuera de alcance, a propósito
+## Fuera de alcance
 
 - Editar o borrar series de una sesión terminada.
-- Borrar sesiones.
-- Comparar sesiones entre sí o gráficos de progreso.
-- Múltiples sesiones abiertas (si elegís (a)).
-- Notas por sesión: la columna `notes` existe, pero pedir texto en el gym va contra la regla de no escribir.
-
-## Lo que falta decidir
-
-1. **(a) una sola sesión abierta** o **(b) varias**.
-2. Si `Repetir` vive en la fila de Hoy, dentro del detalle, o en los dos lados.
-3. Si H1 y H2 van en una sola slice o en dos PRs separados. Mi recomendación: dos, porque H1 se puede usar desde Historial el mismo día y no depende del rediseño de Hoy.
+- Gráficos de progreso y comparación entre sesiones.
+- Límite del modelo (solo el de la vista).
+- Notas por sesión: `notes` existe, pero pedir texto en el gym va contra la regla de no escribir.
