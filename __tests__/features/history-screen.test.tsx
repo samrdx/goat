@@ -171,4 +171,96 @@ describe('HistoryScreen', () => {
     await fireEvent.press(sessionCardButton);
     expect(screen.queryByTestId('history-session-detail-session-1')).not.toBeOnTheScreen();
   });
+
+  it('measures duration to the last logged set, not to the moment the session was closed', async () => {
+    mockListRecentSessions.mockResolvedValue([
+      {
+        id: 'session-ghost',
+        startedAt: '2026-03-10T10:00:00.000Z',
+        // Closed four days later: the old rule reported 96 hours of training.
+        finishedAt: '2026-03-14T10:00:00.000Z',
+        notes: null,
+        exercises: [
+          {
+            id: 'se-1',
+            sessionId: 'session-ghost',
+            exerciseId: 'ex-bench',
+            position: 0,
+            notes: null,
+            sets: [
+              {
+                id: 'set-1',
+                sessionExerciseId: 'se-1',
+                setNumber: 1,
+                weightKg: 100,
+                reps: 5,
+                rir: null,
+                isWarmup: false,
+                completedAt: '2026-03-10T10:15:00.000Z',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    await render(<HistoryScreen />);
+
+    expect(await screen.findByText('15 min')).toBeOnTheScreen();
+    expect(screen.queryByText('96 h 0 min')).not.toBeOnTheScreen();
+  });
+
+  it('reads a session shorter than a minute as <1 min instead of 0 min', async () => {
+    mockListRecentSessions.mockResolvedValue([
+      {
+        id: 'session-short',
+        startedAt: '2026-03-10T10:00:00.000Z',
+        finishedAt: '2026-03-10T10:00:20.000Z',
+        notes: null,
+        exercises: [
+          {
+            id: 'se-1',
+            sessionId: 'session-short',
+            exerciseId: 'ex-bench',
+            position: 0,
+            notes: null,
+            sets: [
+              {
+                id: 'set-1',
+                sessionExerciseId: 'se-1',
+                setNumber: 1,
+                weightKg: 100,
+                reps: 1,
+                rir: null,
+                isWarmup: false,
+                completedAt: '2026-03-10T10:00:20.000Z',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    await render(<HistoryScreen />);
+
+    expect(await screen.findByText('<1 min')).toBeOnTheScreen();
+    expect(screen.queryByText('0 min')).not.toBeOnTheScreen();
+  });
+
+  it('leaves a finished session with no logged set out of the history', async () => {
+    mockListRecentSessions.mockResolvedValue([
+      {
+        id: 'session-empty',
+        startedAt: '2026-03-10T10:00:00.000Z',
+        finishedAt: '2026-03-10T10:01:00.000Z',
+        notes: null,
+        exercises: [],
+      },
+    ]);
+
+    await render(<HistoryScreen />);
+
+    expect(await screen.findByTestId('history-empty-state')).toBeOnTheScreen();
+    expect(screen.queryByTestId('history-session-card-session-empty')).not.toBeOnTheScreen();
+  });
 });
