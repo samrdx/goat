@@ -25,47 +25,77 @@ function toSet(row: SetRow): WorkoutSet {
   };
 }
 
-async function hydrateSets(db: Database, ids: string[]): Promise<WorkoutSet[]> {
-  if (ids.length === 0) {
-    return [];
+function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const list = groups.get(key(item));
+    if (list) {
+      list.push(item);
+    } else {
+      groups.set(key(item), [item]);
+    }
   }
-  const rows = await db.select().from(sets).where(inArray(sets.sessionExerciseId, ids));
-  return rows.map(toSet);
+  return groups;
 }
 
-async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSession> {
+/**
+ * Hydrates any number of sessions in at most two queries: one for their
+ * exercises, one for those exercises' sets.
+ *
+ * Both reads filter by the ids already in hand, so the sets read goes through
+ * `sets_session_exercise_idx` instead of scanning the table. The returned list
+ * keeps the order of `rows`.
+ */
+async function hydrateSessions(
+  db: Database,
+  rows: readonly SessionRow[],
+): Promise<WorkoutSession[]> {
+  if (rows.length === 0) {
+    return [];
+  }
+
   const exerciseRows = await db
     .select()
     .from(sessionExercises)
-    .where(eq(sessionExercises.sessionId, row.id))
+    .where(
+      inArray(
+        sessionExercises.sessionId,
+        rows.map((row) => row.id),
+      ),
+    )
     .orderBy(asc(sessionExercises.position));
 
-  const allSets = await hydrateSets(
-    db,
-    exerciseRows.map((exercise) => exercise.id),
-  );
+  const exerciseIds = exerciseRows.map((exercise) => exercise.id);
+  const setRows =
+    exerciseIds.length === 0
+      ? []
+      : await db.select().from(sets).where(inArray(sets.sessionExerciseId, exerciseIds));
 
-  const byExercise = new Map<string, WorkoutSet[]>();
-  for (const set of allSets) {
-    const list = byExercise.get(set.sessionExerciseId) ?? [];
-    list.push(set);
-    byExercise.set(set.sessionExerciseId, list);
-  }
+  const exercisesBySession = groupBy(exerciseRows, (exercise) => exercise.sessionId);
+  const setsByExercise = groupBy(setRows.map(toSet), (set) => set.sessionExerciseId);
 
-  return {
+  return rows.map((row) => ({
     id: row.id,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     notes: row.notes,
-    exercises: exerciseRows.map<SessionExercise>((exercise) => ({
+    exercises: (exercisesBySession.get(row.id) ?? []).map<SessionExercise>((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
       exerciseId: exercise.exerciseId,
       position: exercise.position,
       notes: exercise.notes,
-      sets: (byExercise.get(exercise.id) ?? []).sort((a, b) => a.setNumber - b.setNumber),
+      sets: (setsByExercise.get(exercise.id) ?? []).sort((a, b) => a.setNumber - b.setNumber),
     })),
-  };
+  }));
+}
+
+async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSession> {
+  const [session] = await hydrateSessions(db, [row]);
+  if (!session) {
+    throw new Error(`Session could not be hydrated: ${row.id}`);
+  }
+  return session;
 }
 
 export function createSessionRepository(db: Database): SessionRepository {
@@ -165,7 +195,7 @@ export function createSessionRepository(db: Database): SessionRepository {
 
     async listRecentSessions(limit) {
       const rows = await db.select().from(sessions).orderBy(desc(sessions.startedAt)).limit(limit);
-      return Promise.all(rows.map((row) => hydrateSession(db, row)));
+      return hydrateSessions(db, rows);
     },
 
     async getLastSetsForExercise(exerciseId, limit) {

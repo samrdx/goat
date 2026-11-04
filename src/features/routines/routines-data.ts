@@ -1,6 +1,8 @@
-export type ProgramLevel = 'beginner' | 'intermediate' | 'advanced';
-export type ProgramGoal = 'hypertrophy' | 'strength' | 'general';
-export type ProgramEquipment = 'gym' | 'dumbbell' | 'bodyweight';
+import type { RoutineEquipment, RoutineGoal, RoutineLevel } from '@/domain/routine';
+
+export type ProgramLevel = RoutineLevel;
+export type ProgramGoal = RoutineGoal;
+export type ProgramEquipment = RoutineEquipment;
 
 export interface RoutineTemplate {
   id: string;
@@ -769,42 +771,6 @@ export const TRAINING_PROGRAMS: readonly TrainingProgram[] = [
     ],
   },
 ];
-
-let savedRoutinesStore: RoutineTemplate[] = [];
-
-export function getSavedRoutines(): RoutineTemplate[] {
-  return [...savedRoutinesStore];
-}
-
-export function saveRoutineTemplate(routine: RoutineTemplate): RoutineTemplate[] {
-  const exists = savedRoutinesStore.some((item) => item.id === routine.id);
-  if (!exists) {
-    savedRoutinesStore = [...savedRoutinesStore, routine];
-  }
-  return getSavedRoutines();
-}
-
-export function createCustomRoutine(input: {
-  name: string;
-  exerciseNames: string[];
-}): RoutineTemplate {
-  const trimmedName = input.name.trim() || 'Rutina personalizada';
-  const routine: RoutineTemplate = {
-    id: `custom-routine-${Date.now()}`,
-    name: trimmedName,
-    subtitle: `${input.exerciseNames.length} ejercicios`,
-    exerciseNames: input.exerciseNames,
-    level: 'intermediate',
-    goal: 'hypertrophy',
-    equipment: 'gym',
-  };
-  savedRoutinesStore = [routine, ...savedRoutinesStore];
-  return routine;
-}
-
-export function resetSavedRoutinesForTesting(): void {
-  savedRoutinesStore = [];
-}
 
 function normalizeExerciseKey(name: string): string {
   return name

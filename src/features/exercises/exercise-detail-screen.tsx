@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
@@ -12,6 +12,7 @@ import type {
   PersonalRecordKind,
   WorkoutSet,
 } from '@/domain/types';
+import { getExerciseImageUrls } from '@/features/exercises/exercise-images-data';
 import { getExerciseMetadata } from '@/features/exercises/musclewiki-metadata';
 import { Card, ExerciseAvatarIcon, ExerciseBodymapSvg } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
@@ -83,6 +84,7 @@ export function ExerciseDetailScreen() {
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [records, setRecords] = useState<PersonalRecord[]>([]);
   const [recentSets, setRecentSets] = useState<WorkoutSet[]>([]);
+  const [activePhotoPhase, setActivePhotoPhase] = useState<'start' | 'end'>('start');
 
   useEffect(() => {
     let cancelled = false;
@@ -152,6 +154,7 @@ export function ExerciseDetailScreen() {
   const muscleLabel = MUSCLE_LABELS[exercise.primaryMuscle] ?? exercise.primaryMuscle;
   const equipmentLabel = EQUIPMENT_LABELS[exercise.equipment] ?? exercise.equipment;
   const metadata = getExerciseMetadata(exercise);
+  const photoUrls = getExerciseImageUrls(exercise.name);
   const secondaryMusclesLabel =
     metadata.secondaryMuscles.length > 0
       ? metadata.secondaryMuscles.map((muscle) => MUSCLE_LABELS[muscle] ?? muscle).join(', ')
@@ -168,6 +171,91 @@ export function ExerciseDetailScreen() {
             {muscleLabel} · {equipmentLabel}
           </Text>
         </View>
+
+        {photoUrls ? (
+          <View style={styles.photoCard} testID="exercise-detail-photos">
+            <View style={styles.photoHeader}>
+              <View style={styles.photoHeaderTextCol}>
+                <Text style={styles.photoTitle}>Técnica en estudio</Text>
+                <Text style={styles.photoSubtitle}>
+                  {activePhotoPhase === 'start'
+                    ? 'Fase 1: Posición inicial'
+                    : 'Fase 2: Ejecución y bloqueo'}
+                </Text>
+              </View>
+
+              <View style={styles.photoPhaseTabsRow} accessibilityRole="tablist">
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityLabel="Fase 1: Posición inicial"
+                  accessibilityState={{ selected: activePhotoPhase === 'start' }}
+                  testID="exercise-photo-tab-start"
+                  onPress={() => setActivePhotoPhase('start')}
+                  style={[
+                    styles.photoPhaseTab,
+                    activePhotoPhase === 'start' ? styles.photoPhaseTabActive : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.photoPhaseTabText,
+                      activePhotoPhase === 'start' ? styles.photoPhaseTabTextActive : null,
+                    ]}
+                  >
+                    Inicio
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="tab"
+                  accessibilityLabel="Fase 2: Ejecución y bloqueo"
+                  accessibilityState={{ selected: activePhotoPhase === 'end' }}
+                  testID="exercise-photo-tab-end"
+                  onPress={() => setActivePhotoPhase('end')}
+                  style={[
+                    styles.photoPhaseTab,
+                    activePhotoPhase === 'end' ? styles.photoPhaseTabActive : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.photoPhaseTabText,
+                      activePhotoPhase === 'end' ? styles.photoPhaseTabTextActive : null,
+                    ]}
+                  >
+                    Bloqueo
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Alternar fase de la foto"
+              testID="exercise-photo-frame"
+              onPress={() =>
+                setActivePhotoPhase((current) => (current === 'start' ? 'end' : 'start'))
+              }
+              style={styles.photoFrame}
+            >
+              <Image
+                source={{ uri: activePhotoPhase === 'start' ? photoUrls.start : photoUrls.end }}
+                style={styles.photoImage}
+                resizeMode="cover"
+                accessibilityRole="image"
+                accessibilityLabel={`${exercise.name} - ${
+                  activePhotoPhase === 'start' ? 'Posición inicial' : 'Posición final'
+                }`}
+                testID="exercise-photo-image"
+              />
+              <View style={styles.photoBadgeOverlay}>
+                <Text style={styles.photoBadgeText}>
+                  {activePhotoPhase === 'start' ? '1 / 2' : '2 / 2'} · Toca para alternar
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={styles.bodymapCard} testID="exercise-detail-bodymap">
           <View style={styles.demoBanner}>
@@ -516,6 +604,95 @@ const styles = StyleSheet.create({
     fontFamily: font.body,
     fontSize: fontSize.caption,
     lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  photoCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.sm,
+  },
+  photoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  photoHeaderTextCol: {
+    flex: 1,
+    gap: space.xxs,
+  },
+  photoTitle: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.body,
+    lineHeight: lineHeight.body,
+    color: color.ink,
+  },
+  photoSubtitle: {
+    fontFamily: font.body,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
+  },
+  photoPhaseTabsRow: {
+    flexDirection: 'row',
+    backgroundColor: color.surfaceRaised,
+    borderRadius: radius.sm,
+    padding: space.xxs,
+    gap: space.xxs,
+  },
+  photoPhaseTab: {
+    minHeight: space.xl,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoPhaseTabActive: {
+    backgroundColor: color.surface,
+    borderWidth: size.hairline,
+    borderColor: color.accent,
+  },
+  photoPhaseTabText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.caption,
+    color: color.inkSecondary,
+  },
+  photoPhaseTabTextActive: {
+    fontFamily: font.bodySemibold,
+    color: color.ink,
+  },
+  photoFrame: {
+    position: 'relative',
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+    backgroundColor: color.bg,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  photoImage: {
+    width: '100%',
+    height: '100%',
+  },
+  photoBadgeOverlay: {
+    position: 'absolute',
+    bottom: space.sm,
+    right: space.sm,
+    backgroundColor: 'rgba(10, 11, 13, 0.75)',
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xxs,
+    borderRadius: radius.pill,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  photoBadgeText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.caption,
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
