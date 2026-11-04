@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -123,8 +124,14 @@ export function ExercisePickerScreen() {
     try {
       const active = await repositories.session.getActiveSession();
       if (!active) return;
-      await applyRoutineToActiveSession(repositories, routine);
+      const result = await applyRoutineToActiveSession(repositories, routine);
       router.back();
+      if (result.skipped.length > 0) {
+        Alert.alert(
+          'Rutina aplicada parcialmente',
+          `No están en tu catálogo: ${result.skipped.join(', ')}`,
+        );
+      }
     } finally {
       setBusy(false);
     }

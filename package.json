@@ -11,8 +11,10 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "test": "jest",
-    "verify": "npm run typecheck && npm run lint && npm test",
-    "test:watch": "jest --watch"
+    "verify": "npm run typecheck && npm run lint && npm run lint:ui && npm test",
+    "test:watch": "jest --watch",
+    "lint:ui": "node scripts/lint-ui.mjs",
+    "design:capture": "bash scripts/design-capture.sh"
   },
   "dependencies": {
     "@expo-google-fonts/barlow-condensed": "^0.4.1",

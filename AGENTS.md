@@ -67,6 +67,8 @@ The full strategy lives in `docs/testing-strategy.md`. Non-negotiables for every
 - RNTL queries prefer `getByRole` / `getByLabelText`; `getByTestId` is the last resort.
 - The agent that writes production code writes its tests in the same commit. `opencode` rejects a branch whose owner skipped tests instead of backfilling them.
 - Numeric text always asserts `fontVariant: ['tabular-nums']`.
+- `npm run verify` includes the deterministic UI gate (`npm run lint:ui`): no hex literals, no SQLite in the UI layer, no raw numeric geometry, and every `Pressable` with role, Spanish label and testID. Rule by rule in `docs/design-review.md`.
+- A UI change is not done because `npm run verify` passes. Capture the touched screens at three widths (`npm run design:capture -- <screen>`), judge them against the twelve checks in `docs/design-review.md`, and fix the three worst failures before merging. A screen nobody looked at is a defect, not a default.
 
 ## 7. Navigation & Flow Contract
 

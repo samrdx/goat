@@ -11,7 +11,7 @@ import { useDatabase } from '@/data/provider';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
 import { exportBackupFile } from '@/features/settings/export-backup';
 import { RestDurationRow } from '@/features/settings/rest-duration-row';
-import { color, font, fontSize, lineHeight, radius, space } from '@/ui/theme';
+import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 interface RowProps {
   label: string;
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
     paddingHorizontal: space.md,
   },
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
-  divider: { height: 1, backgroundColor: color.border },
+  divider: { height: size.hairline, backgroundColor: color.border },
   note: {
     fontFamily: font.body,
     fontSize: fontSize.caption,
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     minHeight: space.xxxl + space.lg,
     backgroundColor: color.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: size.hairline,
     borderColor: color.border,
     paddingHorizontal: space.md,
     justifyContent: 'center',
