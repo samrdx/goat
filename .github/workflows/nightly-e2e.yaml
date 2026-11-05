@@ -57,13 +57,26 @@ jobs:
       - name: Verify before touching a device
         run: npm run verify
 
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
       - name: Prebuild the Android project
         run: npx expo prebuild --platform android --clean --no-install
         env:
           EXPO_NO_TELEMETRY: "1"
 
       - name: Build the debug APK
-        run: ./gradlew assembleDebug --no-daemon
+        # The emulator is x86_64. Building all four ABIs both blows the runner's
+        # disk (No space left on device) and quadruples the compile time.
+        run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
 
       - name: Install Maestro
@@ -100,7 +113,7 @@ jobs:
         with:
           report_paths: artifacts/e2e/junit.xml
           check_name: E2E core loop
-          fail_on_empty: false
+          require_tests: false
 
       - name: Upload the Maestro report
         if: always()
