@@ -73,7 +73,7 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: "1"
 
-      - name: Build the debug APK
+      - name: Build a standalone APK
         # The emulator is x86_64. Building all four ABIs both blows the runner's
         # disk (No space left on device) and quadruples the compile time.
         run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
@@ -95,14 +95,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             set -e
-            adb reverse tcp:8081 tcp:8081
-            # A debug build connects to Metro by itself once the port is reversed.
-            CI=1 npx expo start --port 8081 &
-            for _ in $(seq 1 60); do
-              if curl -sf http://localhost:8081/status >/dev/null 2>&1; then break; fi
-              sleep 2
-            done
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
             maestro test .maestro/core-loop.yaml --test-output-dir artifacts/e2e/trace
 
       - name: Build the HTML report
