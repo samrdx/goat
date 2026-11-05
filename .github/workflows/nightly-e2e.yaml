@@ -68,34 +68,16 @@ jobs:
       - name: Verify before touching a device
         run: npm run verify
 
-      - name: Prebuild the Android project
-        run: npx expo prebuild --platform android --clean --no-install
-        env:
-          EXPO_NO_TELEMETRY: "1"
-
-      - name: Build a standalone APK
-        # The emulator is x86_64. Building all four ABIs both blows the runner's
-        # disk (No space left on device) and quadruples the compile time.
-        run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
-        working-directory: android
-
-      - name: Start the adb server
-        # The emulator action boots its own daemon; if one is already half-up the
-        # boot fails with "Unable to connect to adb daemon on port: 5037".
-        run: |
-          "$ANDROID_HOME/platform-tools/adb" kill-server || true
-          "$ANDROID_HOME/platform-tools/adb" start-server
-          "$ANDROID_HOME/platform-tools/adb" version
-
-      - name: Install Maestro
-        run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-
       - name: Install the Android system image
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "system-images;android-36;google_apis;x86_64" > /dev/null
+          # sdkmanager is not on PATH on the runner; the SDK lives under ANDROID_HOME.
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)"
+          fi
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "system-images;android-36;google_apis;x86_64" > /dev/null
           echo "system image ready"
 
       - name: Start the emulator with Maestro
@@ -122,6 +104,22 @@ jobs:
           done
           adb devices
           tail -20 /tmp/start-device.log
+
+      - name: Prebuild the Android project
+        run: npx expo prebuild --platform android --clean --no-install
+        env:
+          EXPO_NO_TELEMETRY: "1"
+
+      - name: Build a standalone APK
+        # The emulator is x86_64. Building all four ABIs both blows the runner's
+        # disk (No space left on device) and quadruples the compile time.
+        run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: android
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Run the core loop
         run: |
