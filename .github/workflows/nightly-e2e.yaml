@@ -53,6 +53,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Put the Android platform tools on PATH
+        # The emulator action used to do this implicitly; without it `adb` is not
+        # on PATH and the device step dies with exit 127.
+        run: echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
@@ -100,15 +105,16 @@ jobs:
             --device-model pixel_7 \
             --device-os "system-images;android-36;google_apis;x86_64" \
             --force-create > /tmp/start-device.log 2>&1 &
-          adb wait-for-device
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          "$ADB" wait-for-device
           for _ in $(seq 1 180); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+            if [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
               echo "emulator booted"
               break
             fi
             sleep 2
           done
-          adb devices
+          "$ADB" devices
           tail -20 /tmp/start-device.log
 
       - name: Prebuild the Android project
@@ -125,7 +131,7 @@ jobs:
       - name: Run the core loop
         run: |
           set -e
-          adb install -r android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/platform-tools/adb" install -r android/app/build/outputs/apk/release/app-release.apk
           maestro test .maestro/core-loop.yaml --test-output-dir artifacts/e2e/trace
 
       - name: Build the HTML report
