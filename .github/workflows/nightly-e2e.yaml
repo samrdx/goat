@@ -12,6 +12,10 @@ on:
     # 06:00 UTC = 03:00 ART, when nobody is pushing.
     - cron: "0 6 * * *"
   workflow_dispatch:
+  # TEMPORARY: lets this branch validate the workflow before it reaches main.
+  # Remove once the run is green.
+  push:
+    branches: [ci/nightly-e2e]
 
 concurrency:
   group: nightly-e2e
