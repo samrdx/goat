@@ -10,6 +10,7 @@
       "!.atl",
       "!assets",
       "!expo-env.d.ts",
+      "!.dsh-bundles",
       "!android",
       "!ios"
     ]

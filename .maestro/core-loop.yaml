@@ -1,0 +1,78 @@
+appId: com.samrdx.goat
+name: core loop — log a set, finish the workout, see it in history
+---
+# The app is a dev client: it lands on its launcher, so the bundle URL is opened
+# directly. State is cleared so every run starts from an empty database.
+- launchApp:
+    clearState: true
+- openLink: "goat://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible:
+      text: "Empezar entrenamiento"
+    timeout: 120000
+- takeScreenshot: 01-hoy
+
+- tapOn:
+    id: "home-start-session"
+- extendedWaitUntil:
+    visible:
+      text: "Entrenamiento"
+    timeout: 30000
+- assertVisible: "Sin ejercicios todavía."
+
+- tapOn:
+    text: "Agregar ejercicio"
+- extendedWaitUntil:
+    visible:
+      text: "Buscar ejercicio"
+    timeout: 30000
+- takeScreenshot: 02-picker
+
+- tapOn:
+    text: "Buscar ejercicio"
+- inputText: "press banca"
+- extendedWaitUntil:
+    visible:
+      text: "^Agregar Press banca$"
+    timeout: 20000
+- takeScreenshot: 02b-picker-filtered
+- tapOn:
+    text: "^Agregar Press banca$"
+- extendedWaitUntil:
+    visible:
+      text: "Completar serie 1"
+    timeout: 30000
+- takeScreenshot: 03-workout
+
+# One tap confirms the prefilled set; the rest timer starts on its own.
+- tapOn:
+    text: "Completar serie 1"
+- extendedWaitUntil:
+    visible:
+      id: "rest-timer-countdown"
+    timeout: 20000
+- takeScreenshot: 04-rest-timer
+
+- tapOn:
+    text: "Terminar entrenamiento"
+- extendedWaitUntil:
+    visible:
+      text: "Repetir último"
+    timeout: 30000
+- takeScreenshot: 05-hoy-after
+
+- tapOn:
+    text: "Historial"
+- extendedWaitUntil:
+    visible:
+      text: ".*ejercicios.*series.*"
+    timeout: 30000
+- takeScreenshot: 06-history
+
+- tapOn:
+    text: ".*ejercicios.*series.*"
+- extendedWaitUntil:
+    visible:
+      text: "Press banca"
+    timeout: 20000
+- takeScreenshot: 07-history-detail
