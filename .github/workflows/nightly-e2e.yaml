@@ -68,6 +68,11 @@ jobs:
       - name: Verify before touching a device
         run: npm run verify
 
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
       - name: Install the Android system image
         run: |
           # sdkmanager is not on PATH on the runner; the SDK lives under ANDROID_HOME.
@@ -86,6 +91,7 @@ jobs:
         # link that kept failing with "Unable to connect to adb daemon on port: 5037".
         run: |
           set -euo pipefail
+          # The free-disk step removes xvfb, so this is not a redundant guard.
           if ! command -v xvfb-run >/dev/null 2>&1; then
             sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
           fi
@@ -115,11 +121,6 @@ jobs:
         # disk (No space left on device) and quadruples the compile time.
         run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
-
-      - name: Install Maestro
-        run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Run the core loop
         run: |
