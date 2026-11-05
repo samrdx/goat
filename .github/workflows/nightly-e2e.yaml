@@ -92,21 +92,42 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
+      - name: Install the Android system image
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "system-images;android-36;google_apis;x86_64" > /dev/null
+          echo "system image ready"
+
+      - name: Start the emulator with Maestro
+        # Maestro ships its own device starter. Using it instead of a third-party
+        # action means one tool owns the emulator and the adb daemon, which is the
+        # link that kept failing with "Unable to connect to adb daemon on port: 5037".
+        run: |
+          set -euo pipefail
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq xvfb
+          fi
+          nohup xvfb-run -a maestro start-device \
+            --platform android \
+            --device-model pixel_7 \
+            --device-os "system-images;android-36;google_apis;x86_64" \
+            --force-create > /tmp/start-device.log 2>&1 &
+          adb wait-for-device
+          for _ in $(seq 1 180); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              echo "emulator booted"
+              break
+            fi
+            sleep 2
+          done
+          adb devices
+          tail -20 /tmp/start-device.log
+
       - name: Run the core loop
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          force-avd-creation: true
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -e
-            adb install -r android/app/build/outputs/apk/release/app-release.apk
-            maestro test .maestro/core-loop.yaml --test-output-dir artifacts/e2e/trace
+        run: |
+          set -e
+          adb install -r android/app/build/outputs/apk/release/app-release.apk
+          maestro test .maestro/core-loop.yaml --test-output-dir artifacts/e2e/trace
 
       - name: Build the HTML report
         if: always()
