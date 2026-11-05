@@ -106,7 +106,13 @@ jobs:
             --device-os "system-images;android-36;google_apis;x86_64" \
             --force-create > /tmp/start-device.log 2>&1 &
           ADB="$ANDROID_HOME/platform-tools/adb"
-          "$ADB" wait-for-device
+          # adb wait-for-device blocks forever if no device ever appears; without
+          # this timeout a dead emulator burns the whole 60 minute job budget.
+          if ! timeout 600 "$ADB" wait-for-device; then
+            echo "::error::no device appeared within 10 minutes"
+            cat /tmp/start-device.log || true
+            exit 1
+          fi
           for _ in $(seq 1 180); do
             if [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
               echo "emulator booted"
@@ -115,7 +121,7 @@ jobs:
             sleep 2
           done
           "$ADB" devices
-          tail -20 /tmp/start-device.log
+          cat /tmp/start-device.log || true
 
       - name: Prebuild the Android project
         run: npx expo prebuild --platform android --clean --no-install
