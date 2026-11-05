@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      checks: write
 
     steps:
       # Must run before setup-java: the default tool-cache option wipes
@@ -104,17 +103,11 @@ jobs:
               sleep 2
             done
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test .maestro/core-loop.yaml \
-              --format JUNIT --output artifacts/e2e/junit.xml \
-              --test-output-dir artifacts/e2e
+            maestro test .maestro/core-loop.yaml --test-output-dir artifacts/e2e/trace
 
-      - name: Publish the E2E report
+      - name: Build the HTML report
         if: always()
-        uses: mikepenz/action-junit-report@v4
-        with:
-          report_paths: artifacts/e2e/junit.xml
-          check_name: E2E core loop
-          require_tests: false
+        run: node scripts/e2e-report.mjs artifacts/e2e/trace artifacts/e2e/index.html
 
       - name: Upload the Maestro report
         if: always()

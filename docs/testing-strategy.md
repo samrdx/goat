@@ -144,6 +144,26 @@ What this flow does **not** prove: design (that is `docs/design-review.md`), iOS
 anything about a screen it does not touch. Add a flow when a screen earns it, not
 because the folder is empty.
 
+### The report
+
+`scripts/e2e-report.mjs` turns a Maestro trace into one self-contained HTML: every
+command with its status, duration and, where the flow took one, the screenshot inline
+as base64. No CDN, no network, no JavaScript.
+
+```bash
+node scripts/e2e-report.mjs artifacts/e2e/trace artifacts/e2e/index.html
+```
+
+Maestro's own `--format HTML` is **not** this. It writes a 2 KB summary with a
+Bootstrap CDN link and none of the steps; the useful data is in the trace
+(`commands.json` plus the PNGs), which is why the generator exists. The nightly
+uploads the result as the `maestro-report` artifact.
+
+GitHub Pages is deliberately not wired: the repo is private, Pages on a private repo
+needs a paid plan, and a published Pages site is publicly reachable — this report
+embeds screenshots of real workouts. If that changes, the publish step is
+`actions/upload-pages-artifact` plus `actions/deploy-pages` over `artifacts/e2e`.
+
 ### Where it runs
 
 `.github/workflows/nightly-e2e.yaml` runs the flow at **06:00 UTC (03:00 ART)** on an

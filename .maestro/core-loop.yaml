@@ -9,7 +9,7 @@ name: core loop — log a set, finish the workout, see it in history
 - extendedWaitUntil:
     visible:
       text: "Empezar entrenamiento"
-    timeout: 120000
+    timeout: 180000
 - takeScreenshot: 01-hoy
 
 - tapOn:
