@@ -164,6 +164,29 @@ needs a paid plan, and a published Pages site is publicly reachable — this rep
 embeds screenshots of real workouts. If that changes, the publish step is
 `actions/upload-pages-artifact` plus `actions/deploy-pages` over `artifacts/e2e`.
 
+### The daily run on this machine
+
+```bash
+npm run e2e:daily        # emulador + Metro + flujo + reporte + historial
+npm run e2e:history      # abre artifacts/e2e/index.html
+```
+
+`scripts/e2e-daily.sh` starts the emulator headless and Metro if they are not up,
+runs the flow, builds the report, appends to `artifacts/e2e/history.json`, renders
+`artifacts/e2e/index.html` (one row per run plus a 30-run strip) and sends a desktop
+notification. Anything it started, it stops. Measured locally: **2m49s**, of which
+2m22s is the flow.
+
+`scripts/install-e2e-timer.sh` installs a user systemd timer:
+
+```
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+```
+
+`Persistent=true` is the point: if the machine was off at 03:00, systemd runs the job
+at the next boot instead. The run does not depend on leaving a computer on overnight.
+
 ### Where it runs
 
 `.github/workflows/nightly-e2e.yaml` runs the flow at **06:00 UTC (03:00 ART)** on an

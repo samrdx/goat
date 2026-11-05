@@ -11,6 +11,7 @@
       "!assets",
       "!expo-env.d.ts",
       "!.dsh-bundles",
+      "!artifacts",
       "!android",
       "!ios"
     ]
