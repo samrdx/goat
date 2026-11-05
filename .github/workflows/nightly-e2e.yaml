@@ -21,6 +21,9 @@ jobs:
   core-loop:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      checks: write
 
     steps:
       - uses: actions/checkout@v4
@@ -83,7 +86,17 @@ jobs:
               sleep 2
             done
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test .maestro/core-loop.yaml --test-output-dir artifacts/e2e
+            maestro test .maestro/core-loop.yaml \
+              --format JUNIT --output artifacts/e2e/junit.xml \
+              --test-output-dir artifacts/e2e
+
+      - name: Publish the E2E report
+        if: always()
+        uses: mikepenz/action-junit-report@v4
+        with:
+          report_paths: artifacts/e2e/junit.xml
+          check_name: E2E core loop
+          fail_on_empty: false
 
       - name: Upload the Maestro report
         if: always()
