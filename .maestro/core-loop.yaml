@@ -1,11 +1,11 @@
 appId: com.samrdx.goat
 name: core loop — log a set, finish the workout, see it in history
 ---
-# The app is a dev client: it lands on its launcher, so the bundle URL is opened
-# directly. State is cleared so every run starts from an empty database.
+# A debug build connects to Metro by itself through `adb reverse`, so the flow
+# only has to clear the database and launch. State is cleared so every run starts
+# from an empty SQLite file.
 - launchApp:
     clearState: true
-- openLink: "goat://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
 - extendedWaitUntil:
     visible:
       text: "Empezar entrenamiento"

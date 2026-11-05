@@ -109,10 +109,11 @@ One flow, `.maestro/core-loop.yaml`, against the Android emulator:
 npm run e2e
 ```
 
-It clears the app state, opens the dev-client bundle URL, starts a workout, adds
-`Press banca` through the search field, confirms the prefilled set, waits for the
-rest timer, finishes the workout, and then expands the session in Historial to
-assert the exercise and the recomputed records.
+It clears the app state, launches the debug build — which connects to Metro by itself
+once `adb reverse` is set, so there is no dev-client URL involved — starts a workout,
+adds `Press banca` through the search field, confirms the prefilled set, waits for the
+rest timer, finishes the workout, and then expands the session in Historial to assert
+the exercise and the recomputed records.
 
 That single run proves what no Jest test can: a real SQLite write on the device, the
 rest timer starting on its own, the session leaving Hoy, and `personal_records` being
@@ -142,6 +143,21 @@ driven through `^Agregar Press banca$` and not by scrolling an alphabetical list
 What this flow does **not** prove: design (that is `docs/design-review.md`), iOS, and
 anything about a screen it does not touch. Add a flow when a screen earns it, not
 because the folder is empty.
+
+### Where it runs
+
+`.github/workflows/nightly-e2e.yaml` runs the flow at **06:00 UTC (03:00 ART)** on an
+Android emulator, and can be dispatched by hand from the Actions tab.
+
+It is nightly on purpose: the emulator plus the Gradle build costs about twenty
+minutes, and a red light nobody watches teaches people to ignore red. Promote it to a
+PR label once it has held green for a couple of weeks; not before.
+
+The workflow runs `npm run verify` **before** touching a device, so a type error fails
+in twenty seconds instead of twenty minutes. That is also why `package-lock.json` is
+now tracked: without it `npm ci` does not exist, and every nightly would install
+whatever the `^` ranges happened to resolve to that day. A nightly is only worth
+something if the same commit always produces the same run.
 
 ## 4. Who runs what
 
