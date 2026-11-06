@@ -101,6 +101,107 @@ Ranked by value for this app. Adopt in this order.
 9. **Maestro flows** — start session → log 3 sets → close → see the PR. One flow,
    not ten; E2E is expensive and flaky by nature.
 
+## 3.1 E2E: what actually runs
+
+One flow, `.maestro/core-loop.yaml`, against the Android emulator:
+
+```bash
+npm run e2e
+```
+
+It clears the app state, launches the debug build — which connects to Metro by itself
+once `adb reverse` is set, so there is no dev-client URL involved — starts a workout,
+adds `Press banca` through the search field, confirms the prefilled set, waits for the
+rest timer, finishes the workout, and then expands the session in Historial to assert
+the exercise and the recomputed records.
+
+That single run proves what no Jest test can: a real SQLite write on the device, the
+rest timer starting on its own, the session leaving Hoy, and `personal_records` being
+recomputed on close (the flow asserts the record list after finishing).
+
+Prerequisites, and each one has bitten this project at least once:
+
+| Requirement | Why | Check |
+|---|---|---|
+| `adb` and a booted emulator | Maestro drives a real device | `~/Android/Sdk/platform-tools/adb devices` |
+| `adb reverse tcp:8081` | the dev client reaches Metro through `localhost` | `scripts/e2e.sh` does it |
+| Metro running on 8081 | the flow opens the dev-client URL | `npx expo start --dev-client` |
+| Maestro on PATH | `curl -fsSL https://get.maestro.mobile.dev \| bash` | `maestro --version` |
+| Java 17 to 21 | Maestro is a JVM app; Java 27 breaks it | `JAVA_HOME=/opt/android-studio/jbr` |
+| **About 400 MB free on the emulator** | Maestro installs its driver APK on first run | `adb shell df -h /data` |
+
+The last one is not theoretical: with 267 MB free the driver install failed with
+`Requested internal only, but not enough space`. `adb shell pm trim-caches 4096M`
+plus `adb shell cmd package compile --reset -a` freed enough. When the emulator drops
+under 5% free, the driver install fails before the flow starts, so `scripts/e2e.sh`
+checks it and says so instead of failing halfway.
+
+Selectors: `testID` reaches Android as a resource id, so `id: home-start-session`
+works. Text selectors match the accessibility label, which is why the picker is
+driven through `^Agregar Press banca$` and not by scrolling an alphabetical list.
+
+What this flow does **not** prove: design (that is `docs/design-review.md`), iOS, and
+anything about a screen it does not touch. Add a flow when a screen earns it, not
+because the folder is empty.
+
+### The report
+
+`scripts/e2e-report.mjs` turns a Maestro trace into one self-contained HTML: every
+command with its status, duration and, where the flow took one, the screenshot inline
+as base64. No CDN, no network, no JavaScript.
+
+```bash
+node scripts/e2e-report.mjs artifacts/e2e/trace artifacts/e2e/index.html
+```
+
+Maestro's own `--format HTML` is **not** this. It writes a 2 KB summary with a
+Bootstrap CDN link and none of the steps; the useful data is in the trace
+(`commands.json` plus the PNGs), which is why the generator exists.
+
+The report stays local on purpose. It embeds screenshots of real workouts, so a
+public URL is not an option, and the alternatives cost money: GitHub Pages needs a
+paid plan on a private repo, Maestro Cloud is $250 per device per month, and the EAS
+`maestro` job is not even available on Expo's free tier (the nightly schedule and the
+Maestro insights need paid plans too). `artifacts/e2e/` is gitignored.
+
+### The daily run on this machine
+
+```bash
+npm run e2e:daily        # emulador + Metro + flujo + reporte + historial
+npm run e2e:history      # abre artifacts/e2e/index.html
+```
+
+`scripts/e2e-daily.sh` starts the emulator headless and Metro if they are not up,
+runs the flow, builds the report, appends to `artifacts/e2e/history.json`, renders
+`artifacts/e2e/index.html` (one row per run plus a 30-run strip) and sends a desktop
+notification. Anything it started, it stops. Measured locally: **2m49s**, of which
+2m22s is the flow.
+
+`scripts/install-e2e-timer.sh` installs a user systemd timer:
+
+```
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+```
+
+`Persistent=true` is the point: if the machine was off at 03:00, systemd runs the job
+at the next boot instead. The run does not depend on leaving a computer on overnight.
+
+### Where it runs, and why not in CI
+
+There is no E2E workflow on GitHub. Nine attempts died on hosted runners: the
+emulator action and adb fought over the daemon, then `sdkmanager`, `maestro` and
+`adb` each turned out to be off the PATH, and finally `maestro start-device` never
+registered a device at all — 45 minutes of silence.
+
+So the daily run lives on the developer's machine, where the emulator is known to
+work. What that costs: no email when it fails and no button in GitHub; the
+notification and the local history page replace them. What it saves: a paid plan and
+about twenty minutes per attempt.
+
+`package-lock.json` is tracked anyway: without it `npm ci` does not exist, so a
+checkout on any machine would install whatever the `^` ranges resolved to that day.
+
 ## 4. Who runs what
 
 | Gate | `opencode` | `pi` | `antigravity` |
