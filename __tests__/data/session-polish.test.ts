@@ -1,0 +1,125 @@
+import { createExerciseRepository } from '@/data/repositories/exercise.repository.impl';
+import { createSessionRepository } from '@/data/repositories/session.repository.impl';
+import { seedExercises } from '@/data/seed/exercises';
+import { createTestDatabase } from './test-db';
+
+const T0 = Date.parse('2026-11-06T08:00:00.000Z');
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+async function withRepos() {
+  const { db, sqlite } = await createTestDatabase();
+  await seedExercises(db);
+  const exercise = createExerciseRepository(db);
+  const [press] = await exercise.searchByQuery('Press banca');
+  if (!press) throw new Error('seed missing Press banca');
+  return { sqlite, session: createSessionRepository(db), press };
+}
+
+type Repos = Awaited<ReturnType<typeof withRepos>>;
+
+/** Starts a session at `minute` past T0 and logs one set. */
+async function sessionWith(repos: Repos, minute: number, weightKg: number, reps = 5) {
+  jest.setSystemTime(T0 + minute * MINUTE);
+  const created = await repos.session.startSession();
+  const sessionExercise = await repos.session.addExerciseToSession(created.id, repos.press.id);
+  const set = await repos.session.logSet({ sessionExerciseId: sessionExercise.id, weightKg, reps });
+  return { id: created.id, set };
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: T0 });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('listFinishedSessions (S1)', () => {
+  it('returns only finished sessions, newest first, hydrated', async () => {
+    const repos = await withRepos();
+    const a = await sessionWith(repos, 0, 100);
+    await repos.session.completeSession(a.id);
+    const b = await sessionWith(repos, 10, 110);
+    await repos.session.completeSession(b.id);
+    await sessionWith(repos, 20, 120);
+
+    const finished = await repos.session.listFinishedSessions(5);
+
+    expect(finished.map((row) => row.finishedAt !== null)).toEqual([true, true]);
+    expect(finished.map((row) => row.id)).toEqual([b.id, a.id]);
+    expect(finished[0]?.exercises[0]?.sets[0]?.weightKg).toBe(110);
+  });
+
+  it('honours the limit and returns an empty list when nothing has finished', async () => {
+    const repos = await withRepos();
+    for (let minute = 0; minute < 3; minute += 1) {
+      const created = await sessionWith(repos, minute, 100 + minute);
+      await repos.session.completeSession(created.id);
+    }
+    await sessionWith(repos, 10, 200);
+
+    expect(await repos.session.listFinishedSessions(2)).toHaveLength(2);
+    expect(await repos.session.listFinishedSessions(0)).toEqual([]);
+  });
+});
+
+describe('rollback never masks the original error (S4)', () => {
+  it('reports the cause when SQLite already rolled back by itself', async () => {
+    const repos = await withRepos();
+    const aborted = await sessionWith(repos, 0, 100);
+    // RAISE(ROLLBACK) ends the transaction immediately, so our own ROLLBACK fails.
+    repos.sqlite.exec(
+      `CREATE TRIGGER abort_rollback BEFORE DELETE ON sets BEGIN SELECT RAISE(ROLLBACK, 'original cause'); END;`,
+    );
+
+    await expect(repos.session.deleteSession(aborted.id)).rejects.toThrow(/original cause/);
+    expect(repos.sqlite.inTransaction).toBe(false);
+  });
+
+  it('still rolls back and reports the cause when only the statement fails', async () => {
+    const repos = await withRepos();
+    const aborted = await sessionWith(repos, 0, 100);
+    repos.sqlite.exec(
+      `CREATE TRIGGER abort_statement BEFORE DELETE ON sets BEGIN SELECT RAISE(ABORT, 'statement cause'); END;`,
+    );
+
+    await expect(repos.session.deleteSession(aborted.id)).rejects.toThrow(/statement cause/);
+    expect(repos.sqlite.inTransaction).toBe(false);
+    expect(await repos.session.getById(aborted.id)).not.toBeNull();
+  });
+});
+
+describe('closeAbandonedSessions opens no transaction when nothing is idle (S3)', () => {
+  it('returns an empty report and starts no transaction', async () => {
+    const seen: string[] = [];
+    const { db, sqlite } = await createTestDatabase({ onStatement: (sql) => seen.push(sql) });
+    await seedExercises(db);
+    const [press] = await createExerciseRepository(db).searchByQuery('Press banca');
+    if (!press) throw new Error('seed missing Press banca');
+    const session = createSessionRepository(db);
+    const created = await session.startSession();
+    const sessionExercise = await session.addExerciseToSession(created.id, press.id);
+    await session.logSet({ sessionExerciseId: sessionExercise.id, weightKg: 100, reps: 5 });
+    jest.setSystemTime(T0 + 2 * HOUR);
+    seen.length = 0;
+
+    expect(await session.closeAbandonedSessions(12)).toEqual({ closed: [], discarded: [] });
+
+    expect(seen.filter((sql) => /begin|commit|rollback/i.test(sql))).toEqual([]);
+    expect(sqlite.inTransaction).toBe(false);
+    sqlite.close();
+  });
+
+  it('still closes a session idle past the threshold and rebuilds its record', async () => {
+    const repos = await withRepos();
+    const abandoned = await sessionWith(repos, 0, 130, 2);
+    jest.setSystemTime(T0 + 72 * HOUR);
+
+    const report = await repos.session.closeAbandonedSessions(12);
+
+    expect(report).toEqual({ closed: [abandoned.id], discarded: [] });
+    const [closed] = await repos.session.listFinishedSessions(1);
+    expect(closed?.finishedAt).toBe(abandoned.set.completedAt);
+  });
+});
