@@ -57,3 +57,4 @@ L10 — Independent verify of `origin/main..82d53a3`: S2-S6, S8, S9 met; L7 defe
 
 L11 — Owner decisions (2026-11-05): "abre los PR y dime cuando podemos ver con expo ya la app actualizada con estos cambios" / "repetir ultimo solo se repetira cuando exista una sesión previa ya cerrada" / "van en una tanda aparte" (the L10 advisories become a separate batch).
 
+L12 — Published (owner approval L11): PR #10 `feat/phase-9-sessions-data` (T1+T2, base `main`) and PR #11 `feat/phase-9-open-sessions` (T3, T4, S7 panel fix, Repetir último; base PR #10). Device check at three widths still pending.
