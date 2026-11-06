@@ -32,3 +32,5 @@ S8. Every change ships with tests that observe RED first. `npm run verify` stays
 L1 — Owner request (2026-11-05): "si continuemos con esa tanda de problemas menores", answering the list: alert on failed delete and Repetir; no double session on a double tap of `Empezar entrenamiento` or `Repetir`; read failure vs unknown id in the detail; open-session copy naming Historial; open-session count without the 100 cap; record rebuild when an abandoned session is closed.
 
 L2 — Copy uses voseo to match phase 9 (`Retomalo`, `acá`).
+
+L3 — Independent verify of `1db0eff`: S1-S8 met, no blockers. Its S7 probes (rollback leaves every table identical, untouched records, open sets ignored, zero limit) are now regression tests. Unused `starting` state removed from Hoy. Open advisories for a later batch: Hoy's recent list still reads every open session through `listRecentSessions(openCount + 5)` (needs a finished-only query); `Repetir último` on Hoy has the state-only guard and no failure alert; a ROLLBACK after SQLite already rolled back hides the original error (same pattern as `deleteSession`, pre-existing).

@@ -36,7 +36,6 @@ interface TodayData {
 export function TodayScreen() {
   const { status, repositories } = useDatabase();
   const [data, setData] = useState<TodayData | null>(null);
-  const [, setStarting] = useState(false);
   // State alone only blocks the next render; the ref blocks a second press in the same frame.
   const startingRef = useRef(false);
   const [repeating, setRepeating] = useState(false);
@@ -87,13 +86,11 @@ export function TodayScreen() {
   const start = async () => {
     if (!repositories || startingRef.current) return;
     startingRef.current = true;
-    setStarting(true);
     try {
       const session = await repositories.session.startSession();
       router.push(`/workout/${session.id}`);
     } finally {
       startingRef.current = false;
-      setStarting(false);
     }
   };
 

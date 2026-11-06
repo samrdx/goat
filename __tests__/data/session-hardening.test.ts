@@ -181,3 +181,83 @@ describe('closeAbandonedSessions rebuilds records (S7)', () => {
     repos.sqlite.close();
   });
 });
+
+describe('closeAbandonedSessions record rebuild, independent verify probes (S7)', () => {
+  const DUMP_QUERIES = [
+    'SELECT * FROM sessions ORDER BY id',
+    'SELECT * FROM session_exercises ORDER BY id',
+    'SELECT * FROM sets ORDER BY id',
+    'SELECT * FROM personal_records ORDER BY id',
+  ] as const;
+
+  function dump(repos: Repos) {
+    return DUMP_QUERIES.map((query) => repos.sqlite.prepare(query).all());
+  }
+
+  it('rolls everything back when the rebuild fails, and succeeds once the cause is gone', async () => {
+    const repos = await withRepos();
+    const finished = await sessionWith(repos, 0, repos.press.id, [{ weightKg: 100, reps: 5 }]);
+    await repos.session.completeSession(finished.id);
+    await repos.pr.recomputeForSession(finished.id);
+    await sessionWith(repos, 60, repos.press.id, [{ weightKg: 130, reps: 2 }]);
+    jest.setSystemTime(T0 + 120 * MINUTE);
+    await repos.session.startSession();
+    repos.sqlite.exec(
+      `CREATE TRIGGER boom BEFORE UPDATE ON personal_records BEGIN SELECT RAISE(ABORT, 'boom'); END;`,
+    );
+    jest.setSystemTime(T0 + 72 * HOUR);
+    const before = dump(repos);
+
+    await expect(repos.session.closeAbandonedSessions(12)).rejects.toThrow(/boom/);
+
+    expect(repos.sqlite.inTransaction).toBe(false);
+    expect(dump(repos)).toEqual(before);
+
+    repos.sqlite.exec('DROP TRIGGER boom;');
+    const report = await repos.session.closeAbandonedSessions(12);
+    expect(report.closed).toHaveLength(1);
+    expect(report.discarded).toHaveLength(1);
+    repos.sqlite.close();
+  });
+
+  it('leaves untouched the records the closed session does not beat and those of other exercises', async () => {
+    const repos = await withRepos();
+    const squat = await sessionWith(repos, 0, repos.squat.id, [{ weightKg: 140, reps: 5 }]);
+    await repos.session.completeSession(squat.id);
+    await repos.pr.recomputeForSession(squat.id);
+    const press = await sessionWith(repos, 30, repos.press.id, [{ weightKg: 100, reps: 5 }]);
+    await repos.session.completeSession(press.id);
+    await repos.pr.recomputeForSession(press.id);
+    await sessionWith(repos, 60, repos.press.id, [{ weightKg: 90, reps: 5 }]);
+    const squatBefore = await repos.pr.listByExercise(repos.squat.id);
+    const pressBefore = await repos.pr.listByExercise(repos.press.id);
+    jest.setSystemTime(T0 + 72 * HOUR);
+
+    await repos.session.closeAbandonedSessions(12);
+
+    expect(await repos.pr.listByExercise(repos.squat.id)).toEqual(squatBefore);
+    expect(await repos.pr.listByExercise(repos.press.id)).toEqual(pressBefore);
+    repos.sqlite.close();
+  });
+
+  it('ignores a heavier set of a recent open session of the same exercise', async () => {
+    const repos = await withRepos();
+    await sessionWith(repos, 0, repos.press.id, [{ weightKg: 110, reps: 5 }]);
+    jest.setSystemTime(T0 + 72 * HOUR);
+    const recent = await repos.session.startSession();
+    const recentExercise = await repos.session.addExerciseToSession(recent.id, repos.press.id);
+    await repos.session.logSet({ sessionExerciseId: recentExercise.id, weightKg: 200, reps: 1 });
+
+    await repos.session.closeAbandonedSessions(12);
+
+    expect(byKind(await repos.pr.listByExercise(repos.press.id)).max_weight?.value).toBe(110);
+    repos.sqlite.close();
+  });
+
+  it('lists nothing for a zero limit', async () => {
+    const repos = await withRepos();
+
+    expect(await repos.session.listOpenSessions(0)).toEqual([]);
+    repos.sqlite.close();
+  });
+});
