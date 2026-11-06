@@ -47,7 +47,12 @@ function WorkoutKeepAwake() {
   return null;
 }
 
-export function WorkoutScreen() {
+interface WorkoutScreenProps {
+  /** The session to work on; the newest open one when absent. */
+  sessionId?: string;
+}
+
+export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
   const router = useRouter();
   const { status, repositories } = useDatabase();
 
@@ -93,7 +98,12 @@ export function WorkoutScreen() {
     const catalogue = await repositories.exercise.listAll();
     setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
 
-    const active = await repositories.session.getActiveSession();
+    // Several sessions may be open, so the id decides which one; a finished
+    // session is reviewed elsewhere, never worked on here.
+    const loaded = sessionId
+      ? await repositories.session.getById(sessionId)
+      : await repositories.session.getActiveSession();
+    const active = loaded && loaded.finishedAt === null ? loaded : null;
     setSession(active);
     if (!active) return;
 
@@ -113,7 +123,7 @@ export function WorkoutScreen() {
       nextDrafts[exercise.id] = draftFrom(persisted ?? previous);
     }
     setDrafts((current) => ({ ...nextDrafts, ...current }));
-  }, [repositories]);
+  }, [repositories, sessionId]);
 
   // The exercise picker opens as a modal over this screen, so returning does not
   // remount it. Reload on focus or the new exercise never appears.
@@ -455,7 +465,7 @@ export function WorkoutScreen() {
 
         <Button
           label="Agregar ejercicio"
-          onPress={() => router.push('/exercise-picker')}
+          onPress={() => router.push(`/exercise-picker?sessionId=${session.id}`)}
           variant="secondary"
           testID="workout-add-exercise"
         />

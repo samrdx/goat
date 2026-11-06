@@ -16,6 +16,7 @@ jest.mock('expo-router', () => ({
 const mockListAll = jest.fn<Promise<Exercise[]>, []>();
 const mockCreateCustom = jest.fn();
 const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
+const mockGetById = jest.fn<Promise<WorkoutSession | null>, [string]>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockAddExerciseToSession = jest.fn();
 
@@ -29,6 +30,7 @@ const mockRepositories = {
   },
   session: {
     getActiveSession: mockGetActiveSession,
+    getById: mockGetById,
     startSession: mockStartSession,
     addExerciseToSession: mockAddExerciseToSession,
     removeExerciseFromSession: jest.fn(),
@@ -410,5 +412,44 @@ describe('ExercisePickerScreen', () => {
     expect(screen.getByText('Press de banca')).toBeOnTheScreen();
     expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
     expect(screen.getByText('Sentadilla trasera')).toBeOnTheScreen();
+  });
+
+  it('adds to the session of its id, not the newest open one (S7)', async () => {
+    mockGetById.mockResolvedValue({
+      id: 'session-2',
+      startedAt: '2026-01-01T09:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [],
+    });
+
+    await render(<ExercisePickerScreen sessionId="session-2" />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Agregar Press de banca' }));
+
+    await waitFor(() => {
+      expect(mockAddExerciseToSession).toHaveBeenCalledWith('session-2', 'ex-bench');
+    });
+    expect(mockGetById).toHaveBeenCalledWith('session-2');
+    expect(mockGetActiveSession).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing when its session is finished (S7)', async () => {
+    mockGetById.mockResolvedValue({
+      id: 'session-2',
+      startedAt: '2026-01-01T09:00:00.000Z',
+      finishedAt: '2026-01-01T10:00:00.000Z',
+      notes: null,
+      exercises: [],
+    });
+
+    await render(<ExercisePickerScreen sessionId="session-2" />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Agregar Press de banca' }));
+
+    await waitFor(() => {
+      expect(mockGetById).toHaveBeenCalledWith('session-2');
+    });
+    expect(mockAddExerciseToSession).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
   });
 });

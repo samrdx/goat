@@ -16,15 +16,33 @@ export interface AbandonedSessionsReport {
   discarded: string[];
 }
 
-/** One active session at a time; the app resumes it after a kill. */
+/** What `deleteSession` did; `false` means the id matched no session. */
+export interface DeleteSessionResult {
+  deleted: boolean;
+}
+
+/**
+ * Several sessions may be open at once; each one is resumed by id after a kill.
+ */
 export interface SessionRepository {
+  /** The newest open session, or `null` when none is open. */
   getActiveSession(): Promise<WorkoutSession | null>;
+  /** Any session, open or finished, hydrated; `null` for an unknown id. */
+  getById(sessionId: string): Promise<WorkoutSession | null>;
+  /** Open sessions only, newest first, at most `limit`. */
+  listOpenSessions(limit: number): Promise<WorkoutSession[]>;
+  /**
+   * Removes a session with its exercises and sets, and rebuilds the personal
+   * records of the exercises it touched in the same transaction.
+   */
+  deleteSession(sessionId: string): Promise<DeleteSessionResult>;
   /**
    * Closes sessions left open for `idleHours` or more, at the moment of their
    * last logged set. A session with no set at all is removed: there is nothing
    * to keep and an empty row would only show up as a zero-set entry.
    */
   closeAbandonedSessions(idleHours: number): Promise<AbandonedSessionsReport>;
+  /** Always opens a new session, even while others are open. */
   startSession(): Promise<WorkoutSession>;
   addExerciseToSession(sessionId: string, exerciseId: string): Promise<SessionExercise>;
   removeExerciseFromSession(sessionExerciseId: string): Promise<void>;
@@ -34,9 +52,9 @@ export interface SessionRepository {
   listRecentSessions(limit: number): Promise<WorkoutSession[]>;
   /** Pre-fills the next set with what the lifter did last time. */
   getLastSetsForExercise(exerciseId: string, limit: number): Promise<WorkoutSet[]>;
-  /** Starts a new session cloned from a finished one; exercises only, no sets. */
+  /** Opens a new session cloned from a finished one; exercises only, no sets. */
   repeatSession(sourceSessionId: string): Promise<WorkoutSession>;
-  /** Corrects a set of the active session without touching its number or timestamp. */
+  /** Corrects a set of any open session without touching its number or timestamp. */
   updateSet(
     setId: string,
     patch: { weightKg?: number; reps?: number; isWarmup?: boolean },

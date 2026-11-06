@@ -804,7 +804,8 @@ export interface ApplyRoutineResult {
 }
 
 /**
- * Fills the active session with the routine's exercises, in order.
+ * Fills a session with the routine's exercises, in order: `sessionId` when the
+ * caller already resolved it, otherwise the newest open session.
  *
  * It never starts a session and never substitutes a name it could not match:
  * the caller decides what to do with `skipped`, so a catalogue that drifts
@@ -813,8 +814,11 @@ export interface ApplyRoutineResult {
 export async function applyRoutineToActiveSession(
   repositories: RoutinePorts,
   routine: RoutineTemplate,
+  sessionId?: string,
 ): Promise<ApplyRoutineResult> {
-  const activeSession = await repositories.session.getActiveSession();
+  const activeSession = sessionId
+    ? { id: sessionId }
+    : await repositories.session.getActiveSession();
   if (!activeSession) {
     return { status: 'no-active-session', added: 0, skipped: [] };
   }

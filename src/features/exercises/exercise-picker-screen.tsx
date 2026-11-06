@@ -57,9 +57,23 @@ const EQUIPMENT_OPTIONS: { value: Equipment; label: string }[] = [
   { value: 'other', label: 'Otro' },
 ];
 
-export function ExercisePickerScreen() {
+interface ExercisePickerScreenProps {
+  /** The session that receives the exercises; the newest open one when absent. */
+  sessionId?: string;
+}
+
+export function ExercisePickerScreen({ sessionId }: ExercisePickerScreenProps = {}) {
   const router = useRouter();
   const { repositories } = useDatabase();
+
+  // Several sessions may be open, so the picker writes into the one it was
+  // opened from. A finished session takes nothing.
+  const resolveTargetSession = async () => {
+    if (!repositories) return null;
+    if (!sessionId) return repositories.session.getActiveSession();
+    const target = await repositories.session.getById(sessionId);
+    return target && target.finishedAt === null ? target : null;
+  };
 
   const [query, setQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<'exercises' | 'routines'>('exercises');
@@ -111,7 +125,7 @@ export function ExercisePickerScreen() {
     if (!repositories || busy) return;
     setBusy(true);
     try {
-      const active = await repositories.session.getActiveSession();
+      const active = await resolveTargetSession();
       if (!active) return;
       await repositories.session.addExerciseToSession(active.id, exercise.id);
       router.back();
@@ -124,9 +138,9 @@ export function ExercisePickerScreen() {
     if (!repositories || busy) return;
     setBusy(true);
     try {
-      const active = await repositories.session.getActiveSession();
+      const active = await resolveTargetSession();
       if (!active) return;
-      const result = await applyRoutineToActiveSession(repositories, routine);
+      const result = await applyRoutineToActiveSession(repositories, routine, active.id);
       router.back();
       if (result.skipped.length > 0) {
         Alert.alert(
@@ -151,7 +165,7 @@ export function ExercisePickerScreen() {
     if (!repositories || busy || trimmed.length === 0) return;
     setBusy(true);
     try {
-      const active = await repositories.session.getActiveSession();
+      const active = await resolveTargetSession();
       if (!active) return;
       const created = await repositories.exercise.createCustom({
         name: trimmed,
