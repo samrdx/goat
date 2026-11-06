@@ -127,6 +127,14 @@ export function createSessionRepository(db: Database): SessionRepository {
       return hydrateSessions(db, rows);
     },
 
+    async countOpenSessions() {
+      const [row] = await db
+        .select({ total: sql<number>`count(*)` })
+        .from(sessions)
+        .where(isNull(sessions.finishedAt));
+      return Number(row?.total ?? 0);
+    },
+
     /**
      * Deletes a whole session without leaving records behind it.
      *
@@ -173,6 +181,13 @@ export function createSessionRepository(db: Database): SessionRepository {
      * banner and, if it is ever closed, reports a four-day duration. The end of a
      * session is the last set logged, so that is what `finished_at` becomes.
      * Sessions with nothing logged are removed rather than kept as empty history.
+     *
+     * Closing a session is what makes its sets eligible for records, so the
+     * records of the exercises of every closed session are rebuilt here. Closing
+     * and rebuilding share one transaction: a closed session is no longer open,
+     * so a later pass would never revisit it, and a crash between the two steps
+     * would leave its best sets without a record for good. Discarded sessions
+     * have no sets and need no rebuild.
      */
     async closeAbandonedSessions(idleHours) {
       const report: AbandonedSessionsReport = { closed: [], discarded: [] };
@@ -200,19 +215,40 @@ export function createSessionRepository(db: Database): SessionRepository {
       const bySession = new Map(activity.map((row) => [row.sessionId, row]));
       const now = Date.now();
 
-      for (const row of openRows) {
-        const stats = bySession.get(row.id);
-        const lastActivity = stats?.lastSetAt ?? row.startedAt;
-        if (!isIdleBeyond(lastActivity, now, idleHours)) {
-          continue;
+      // Same driver constraint as `deleteSession`: plain statements, not db.transaction.
+      await db.run(sql.raw('BEGIN'));
+      try {
+        for (const row of openRows) {
+          const stats = bySession.get(row.id);
+          const lastActivity = stats?.lastSetAt ?? row.startedAt;
+          if (!isIdleBeyond(lastActivity, now, idleHours)) {
+            continue;
+          }
+          if (Number(stats?.setCount ?? 0) === 0) {
+            await db.delete(sessions).where(eq(sessions.id, row.id));
+            report.discarded.push(row.id);
+            continue;
+          }
+          await db
+            .update(sessions)
+            .set({ finishedAt: lastActivity })
+            .where(eq(sessions.id, row.id));
+          report.closed.push(row.id);
         }
-        if (Number(stats?.setCount ?? 0) === 0) {
-          await db.delete(sessions).where(eq(sessions.id, row.id));
-          report.discarded.push(row.id);
-          continue;
+
+        if (report.closed.length > 0) {
+          const touched = await db
+            .select({ exerciseId: sessionExercises.exerciseId })
+            .from(sessionExercises)
+            .where(inArray(sessionExercises.sessionId, report.closed));
+          await rebuildPersonalRecords(db, [
+            ...new Set(touched.map((exercise) => exercise.exerciseId)),
+          ]);
         }
-        await db.update(sessions).set({ finishedAt: lastActivity }).where(eq(sessions.id, row.id));
-        report.closed.push(row.id);
+        await db.run(sql.raw('COMMIT'));
+      } catch (error) {
+        await db.run(sql.raw('ROLLBACK'));
+        throw error;
       }
 
       return report;

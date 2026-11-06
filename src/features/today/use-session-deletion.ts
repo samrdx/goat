@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
 
 import type { SessionRepository } from '@/data/repositories/session.repository';
 import type { WorkoutSession } from '@/domain/types';
@@ -23,6 +24,7 @@ export function useSessionDeletion(
       await sessionRepository.deleteSession(target.id);
     } catch {
       // The reload below shows what actually survived.
+      Alert.alert('No se pudo eliminar el entrenamiento', 'Volvé a intentarlo.');
     }
     onDeleted();
   }, [pending, sessionRepository, onDeleted]);

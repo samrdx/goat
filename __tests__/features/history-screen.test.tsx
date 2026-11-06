@@ -17,6 +17,7 @@ jest.mock('expo-router', () => {
 
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
+const mockCountOpenSessions = jest.fn<Promise<number>, []>();
 const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
 const mockListRecentPrs = jest.fn<Promise<PersonalRecord[]>, [number]>();
 const mockListAllExercises = jest.fn<Promise<Exercise[]>, []>();
@@ -33,6 +34,7 @@ const mockRepositories = {
     getActiveSession: jest.fn(),
     getById: jest.fn(),
     listOpenSessions: mockListOpenSessions,
+    countOpenSessions: mockCountOpenSessions,
     deleteSession: mockDeleteSession,
     closeAbandonedSessions: jest.fn(),
     startSession: jest.fn(),
@@ -79,6 +81,12 @@ describe('HistoryScreen', () => {
     mockListRecentPrs.mockResolvedValue([]);
     mockListOpenSessions.mockResolvedValue([]);
     mockDeleteSession.mockResolvedValue({ deleted: true });
+    // Default count: whatever the test made listOpenSessions return, read
+    // without registering a call, so call-count assertions stay exact.
+    mockCountOpenSessions.mockImplementation(async () => {
+      const list = mockListOpenSessions.getMockImplementation();
+      return list ? (await list(Number.MAX_SAFE_INTEGER)).length : 0;
+    });
   });
 
   it('renders empty state when there are no finished sessions', async () => {
@@ -448,5 +456,16 @@ describe('HistoryScreen', () => {
       });
       expect(screen.queryByTestId('history-open-sessions')).toBeNull();
     });
+  });
+
+  it('lists every open session, asking for exactly the count (S6)', async () => {
+    mockCountOpenSessions.mockResolvedValue(130);
+    mockListRecentSessions.mockResolvedValue([]);
+    await render(<HistoryScreen />);
+
+    await waitFor(() => {
+      expect(mockListOpenSessions).toHaveBeenCalledWith(130);
+    });
+    expect(mockListOpenSessions).not.toHaveBeenCalledWith(100);
   });
 });

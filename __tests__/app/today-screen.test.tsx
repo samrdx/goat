@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type { WorkoutSession } from '@/domain/types';
 import { size } from '@/ui/theme';
 import TodayScreen from '../../app/(tabs)/index';
@@ -20,6 +21,7 @@ jest.mock('expo-router', () => {
 });
 
 const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
+const mockCountOpenSessions = jest.fn<Promise<number>, []>();
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
@@ -37,6 +39,7 @@ const mockRepositories = {
     getActiveSession: jest.fn(),
     getById: jest.fn(),
     listOpenSessions: mockListOpenSessions,
+    countOpenSessions: mockCountOpenSessions,
     deleteSession: mockDeleteSession,
     startSession: mockStartSession,
     addExerciseToSession: jest.fn(),
@@ -119,9 +122,20 @@ describe('TodayScreen', () => {
     jest.clearAllMocks();
     mockListOpenSessions.mockResolvedValue([]);
     mockListRecentSessions.mockResolvedValue([]);
+    // Default count: whatever the test made listOpenSessions return, read
+    // without registering a call, so call-count assertions stay exact.
+    mockCountOpenSessions.mockImplementation(async () => {
+      const list = mockListOpenSessions.getMockImplementation();
+      return list ? (await list(Number.MAX_SAFE_INTEGER)).length : 0;
+    });
     mockStartSession.mockResolvedValue(session('ses-new'));
     mockRepeatSession.mockResolvedValue(session('ses-repeat'));
     mockDeleteSession.mockResolvedValue({ deleted: true });
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   describe('primary action', () => {
@@ -208,6 +222,16 @@ describe('TodayScreen', () => {
       await screen.findByTestId('today-open-sessions');
       expect(screen.getAllByTestId(/^today-open-session-open-\d$/)).toHaveLength(5);
       expect(screen.queryByTestId('today-open-sessions-all')).toBeNull();
+    });
+
+    it('counts every open session for Ver todas and reads only the five it shows (S6)', async () => {
+      mockCountOpenSessions.mockResolvedValue(130);
+      mockListOpenSessions.mockResolvedValue(openSessions(5));
+      await render(<TodayScreen />);
+
+      expect(await screen.findByRole('button', { name: 'Ver todas (130)' })).toBeOnTheScreen();
+      expect(mockListOpenSessions).toHaveBeenCalledWith(5);
+      expect(mockListOpenSessions).not.toHaveBeenCalledWith(100);
     });
 
     it('caps the block at five rows and leads to Historial with the real total', async () => {
@@ -312,6 +336,71 @@ describe('TodayScreen', () => {
 
       expect(mockDeleteSession).toHaveBeenCalledWith('open-3');
       expect(mockDeleteSession).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('failures and double presses', () => {
+    async function confirmDeleteOf(id: string) {
+      const user = userEvent.setup();
+      await user.press(await screen.findByTestId(`today-open-session-menu-${id}`));
+      await user.press(screen.getByRole('button', { name: 'Eliminar entrenamiento' }));
+      await user.press(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+    }
+
+    it('tells the lifter when deleting fails and still reloads the lists', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      mockDeleteSession.mockRejectedValue(new Error('db'));
+      await render(<TodayScreen />);
+
+      await confirmDeleteOf('open-1');
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenCalledWith(
+          'No se pudo eliminar el entrenamiento',
+          'Volvé a intentarlo.',
+        );
+      });
+      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(mockListOpenSessions).toHaveBeenCalledTimes(2);
+      });
+      expect(screen.getByTestId('today-open-session-open-1')).toBeOnTheScreen();
+    });
+
+    it('shows no alert when deleting succeeds', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      await render(<TodayScreen />);
+
+      await confirmDeleteOf('open-1');
+
+      await waitFor(() => {
+        expect(mockListOpenSessions).toHaveBeenCalledTimes(2);
+      });
+      expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    it('starts a single session when Empezar is pressed twice in the same frame', async () => {
+      let resolveStart: (value: WorkoutSession) => void = () => undefined;
+      mockStartSession.mockReturnValue(
+        new Promise<WorkoutSession>((resolve) => {
+          resolveStart = resolve;
+        }),
+      );
+      await render(<TodayScreen />);
+      const start = await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+
+      // Both presses land before React re-renders: only a ref can tell them apart.
+      await act(async () => {
+        start.props.onClick({});
+        start.props.onClick({});
+      });
+      resolveStart(session('ses-new'));
+
+      await waitFor(() => {
+        expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
+      });
+      expect(mockStartSession).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledTimes(1);
     });
   });
 

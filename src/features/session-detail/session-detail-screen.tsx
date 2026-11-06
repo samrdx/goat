@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useDatabase } from '@/data/provider';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
@@ -21,6 +21,7 @@ export interface SessionDetailScreenProps {
 type Loaded =
   | { kind: 'loading' }
   | { kind: 'missing' }
+  | { kind: 'unreadable' }
   | { kind: 'open' }
   | {
       kind: 'ready';
@@ -29,6 +30,18 @@ type Loaded =
       /** Ids of the sets that hold at least one personal record. */
       recordSetIds: ReadonlySet<string>;
     };
+
+const EMPTY_COPY = {
+  missing: { title: 'No encontramos este entrenamiento', body: 'Puede que se haya borrado.' },
+  unreadable: {
+    title: 'No pudimos abrir este entrenamiento',
+    body: 'Volvé a intentarlo más tarde.',
+  },
+  open: {
+    title: 'Este entrenamiento sigue en curso',
+    body: 'Retomalo desde Inicio o Historial; acá se revisan los terminados.',
+  },
+} as const;
 
 /**
  * Read-only review of a finished session.
@@ -42,6 +55,8 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
   const { repositories } = useDatabase();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [repeating, setRepeating] = useState(false);
+  // State alone only blocks the next render; the ref blocks a second press in the same frame.
+  const repeatingRef = useRef(false);
 
   useEffect(() => {
     if (!repositories) return;
@@ -64,7 +79,7 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
           recordSetIds: new Set(records.map((record) => record.setId)),
         };
       } catch {
-        return { kind: 'missing' };
+        return { kind: 'unreadable' };
       }
     };
     void load().then((result) => {
@@ -76,14 +91,17 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
   }, [repositories, sessionId]);
 
   const repeat = async () => {
-    if (!repositories || !sessionId || repeating) return;
+    if (!repositories || !sessionId || repeatingRef.current) return;
+    repeatingRef.current = true;
     setRepeating(true);
     try {
       const next = await repositories.session.repeatSession(sessionId);
       router.push(`/workout/${next.id}`);
     } catch {
       // Stay on the detail; the button is free to try again.
+      Alert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
     } finally {
+      repeatingRef.current = false;
       setRepeating(false);
     }
   };
@@ -93,19 +111,14 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
     return <View style={styles.screen} />;
   }
 
-  if (loaded.kind === 'missing' || loaded.kind === 'open') {
+  if (loaded.kind !== 'ready') {
+    const copy = EMPTY_COPY[loaded.kind];
     return (
       <View style={styles.empty} testID="session-detail-empty">
         <Text style={styles.emptyTitle} accessibilityRole="header">
-          {loaded.kind === 'open'
-            ? 'Este entrenamiento sigue en curso'
-            : 'No encontramos este entrenamiento'}
+          {copy.title}
         </Text>
-        <Text style={styles.emptyBody}>
-          {loaded.kind === 'open'
-            ? 'Retomalo desde Inicio; acá se revisan los terminados.'
-            : 'Puede que se haya borrado.'}
-        </Text>
+        <Text style={styles.emptyBody}>{copy.body}</Text>
         <Button label="Volver" variant="secondary" onPress={goBack} testID="session-detail-back" />
       </View>
     );

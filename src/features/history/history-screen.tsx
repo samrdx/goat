@@ -15,8 +15,6 @@ import { formatSessionDate, formatSessionDuration, sessionSets } from './session
 
 const SESSION_LIMIT = 20;
 const RECORD_LIMIT = 5;
-/** Upper bound of the open sessions listed above the finished ones. */
-const OPEN_LIMIT = 100;
 
 export function HistoryScreen() {
   const { status, repositories } = useDatabase();
@@ -31,7 +29,9 @@ export function HistoryScreen() {
     async (isCancelled: () => boolean) => {
       if (!repositories) return;
       try {
-        const open = await repositories.session.listOpenSessions(OPEN_LIMIT);
+        // Historial is where every open session can be reached, so it reads them all.
+        const openCount = await repositories.session.countOpenSessions();
+        const open = await repositories.session.listOpenSessions(openCount);
         // The recent list includes the open sessions; widen it so they cannot
         // push finished ones out of the window.
         const [loadedSessions, loadedRecords, catalogue] = await Promise.all([
