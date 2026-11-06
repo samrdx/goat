@@ -122,4 +122,18 @@ describe('applyRoutineToActiveSession', () => {
 
     expect(result).toEqual({ status: 'applied', added: 1, skipped: [] });
   });
+
+  it('adds to the given session without asking for the newest open one (S7)', async () => {
+    const ports = createPorts([exercise('ex-bench', 'Press banca')], 'session-1');
+
+    const result = await applyRoutineToActiveSession(ports, ROUTINE, 'session-2');
+
+    expect(result).toEqual({
+      status: 'applied',
+      added: 1,
+      skipped: ['Press inclinado con mancuernas'],
+    });
+    expect(ports.session.addExerciseToSession).toHaveBeenCalledWith('session-2', 'ex-bench');
+    expect(ports.session.getActiveSession).not.toHaveBeenCalled();
+  });
 });

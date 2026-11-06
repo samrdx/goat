@@ -17,7 +17,7 @@ S5. A recomputed record that points to a different set takes that set's `complet
 
 S6. Several sessions may be open at once: `startSession()` always opens a new session; `repeatSession()` no longer refuses while another session is open (the source must still be finished); `updateSet()` accepts a set of any open session and still rejects a set of a finished session. `getActiveSession()` keeps returning the newest open session.
 
-S7. `WorkoutScreen({ sessionId })` loads with `getById` and falls back to `getActiveSession()` only when there is no id; `app/workout/[id].tsx` passes `useLocalSearchParams().id`. Test: two open sessions, opening the second shows the second.
+S7. `WorkoutScreen({ sessionId })` loads with `getById` and falls back to `getActiveSession()` only when there is no id; `app/workout/[id].tsx` passes `useLocalSearchParams().id`. A finished session is not workable there: it shows the same empty state as no session. The exercise picker is opened for that session (`/exercise-picker?sessionId=<id>`) and adds exercises, custom exercises and routines to it, not to the newest open session. Test: two open sessions, opening the second shows the second, and the picker opened from it adds to it.
 
 S8. Hoy: the primary CTA is always `Empezar entrenamiento`. "En curso" lists up to 5 open sessions (start time, exercise count, set count); tapping navigates to `/workout/[id]`; a 56dp `⋯` control opens a sheet with `Eliminar entrenamiento`, confirmed with real numbers: "Se borran 5 ejercicios y 12 series. No se puede deshacer." "Recientes" lists the last 5 finished (date, duration, sets, volume); tapping opens the detail. `Todavía no hay series` shows only when there is no session at all. With no open session the "En curso" block does not exist.
 
@@ -27,8 +27,8 @@ S10. Out of scope: editing or deleting sets of a finished session, progress char
 
 ## Tasks
 
-- T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: pending.
-- T2 — [S7] Session route by id. Route: inline. Commit: pending.
+- T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: `2f9f25f` (584 lines, about half tests; one unit because the rebuild and the delete share one transaction). Independent verify: running.
+- T2 — [S7] Session route and exercise picker by id. Route: inline. Risk: none (no layout change; screens look the same with one session). Commit: see `git log --grep "T2 (S7)"`.
 - T3 — [S8] Hoy with two lists and deletion. Blocked on decisions D1 and D2 (L3). Commit: pending.
 - T4 — [S9] Session detail route and screen. Commit: pending.
 
@@ -41,3 +41,5 @@ L2 — Owner decision (2026-11-05): "listo el merged #9 me gustaria que todo lo 
 L3 — Open decisions from the proposal: D1 more than 5 open sessions (recommended: a `Ver todas (N)` row into Historial with open sessions first); D2 where `Repetir` lives (recommended: the session detail, not the Hoy row). Merge order P1 → P2 → P3/P4.
 
 L4 — Gap found while reading the code: the proposal's P1 omitted that `startSession()` returns the open session instead of creating one, `repeatSession()` throws while one is open, and `updateSet()` only accepts the newest open session. Without changing them S1's first request cannot hold, so they join T1 as S6. Hoy today only calls `startSession()` and `repeatSession()` when no session is open, so the change is invisible until T3.
+
+L5 — Same gap in the exercise picker: `pick`, `handleCreateCustom` and `applyRoutineToActiveSession` add to `getActiveSession()`, so from session B they would write into the newest session A. S7 now covers the picker.

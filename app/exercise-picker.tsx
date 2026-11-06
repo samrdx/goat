@@ -1,5 +1,8 @@
+import { useLocalSearchParams } from 'expo-router';
+
 import { ExercisePickerScreen } from '@/features/exercises/exercise-picker-screen';
 
 export default function ExercisePickerRoute() {
-  return <ExercisePickerScreen />;
+  const { sessionId } = useLocalSearchParams<{ sessionId?: string }>();
+  return <ExercisePickerScreen sessionId={sessionId} />;
 }

@@ -45,6 +45,7 @@ jest.mock('expo-keep-awake', () => ({
 
 const mockListAll = jest.fn<Promise<Exercise[]>, []>();
 const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
+const mockGetById = jest.fn<Promise<WorkoutSession | null>, [string]>();
 const mockGetLastSetsForExercise = jest.fn<Promise<WorkoutSet[]>, [string, number]>();
 const mockLogSet = jest.fn();
 const mockDeleteSet = jest.fn();
@@ -61,6 +62,7 @@ const mockRepositories = {
   },
   session: {
     getActiveSession: mockGetActiveSession,
+    getById: mockGetById,
     startSession: jest.fn(),
     addExerciseToSession: jest.fn(),
     removeExerciseFromSession: jest.fn(),
@@ -506,5 +508,101 @@ describe('WorkoutScreen', () => {
 
     await screen.findByTestId('workout-no-session');
     expect(mockUseKeepAwake).not.toHaveBeenCalled();
+  });
+});
+
+describe('WorkoutScreen with a session id (S7)', () => {
+  const secondSession: WorkoutSession = {
+    id: 'session-2',
+    startedAt: '2026-01-01T09:00:00.000Z',
+    finishedAt: null,
+    notes: null,
+    exercises: [
+      {
+        id: 'se-2',
+        sessionId: 'session-2',
+        exerciseId: 'ex-squat',
+        position: 1,
+        notes: null,
+        sets: [],
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockListAll.mockResolvedValue([
+      {
+        id: 'ex-bench',
+        name: 'Press de banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'ex-squat',
+        name: 'Sentadilla',
+        primaryMuscle: 'quads',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 1,
+          notes: null,
+          sets: [],
+        },
+      ],
+    });
+    mockGetDefaultRestSeconds.mockResolvedValue(90);
+    mockGetLastSetsForExercise.mockResolvedValue([]);
+  });
+
+  it('opens the session of its id, not the newest open one', async () => {
+    mockGetById.mockResolvedValue(secondSession);
+
+    await render(<WorkoutScreen sessionId="session-2" />);
+
+    expect(await screen.findByRole('button', { name: 'Ver Sentadilla' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Ver Press de banca' })).toBeNull();
+    expect(mockGetById).toHaveBeenCalledWith('session-2');
+    expect(mockGetActiveSession).not.toHaveBeenCalled();
+  });
+
+  it('opens the exercise picker for that same session', async () => {
+    mockGetById.mockResolvedValue(secondSession);
+
+    await render(<WorkoutScreen sessionId="session-2" />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Agregar ejercicio' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/exercise-picker?sessionId=session-2');
+  });
+
+  it('shows the empty state for a finished session', async () => {
+    mockGetById.mockResolvedValue({ ...secondSession, finishedAt: '2026-01-01T10:00:00.000Z' });
+
+    await render(<WorkoutScreen sessionId="session-2" />);
+
+    expect(await screen.findByTestId('workout-no-session')).toBeOnTheScreen();
+    expect(mockGetActiveSession).not.toHaveBeenCalled();
+  });
+
+  it('shows the empty state for an unknown id', async () => {
+    mockGetById.mockResolvedValue(null);
+
+    await render(<WorkoutScreen sessionId="session-missing" />);
+
+    expect(await screen.findByTestId('workout-no-session')).toBeOnTheScreen();
   });
 });
