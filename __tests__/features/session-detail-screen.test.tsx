@@ -1,0 +1,233 @@
+import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import type { PersonalRecord, WorkoutSession } from '@/domain/types';
+import { formatSessionDate } from '@/features/history/session-format';
+import { SessionDetailScreen } from '@/features/session-detail/session-detail-screen';
+import { size } from '@/ui/theme';
+
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+const mockCanGoBack = jest.fn<boolean, []>();
+
+jest.mock('expo-router', () => ({
+  router: {
+    push: (...args: unknown[]) => mockPush(...args),
+    back: () => mockBack(),
+    replace: (...args: unknown[]) => mockReplace(...args),
+    canGoBack: () => mockCanGoBack(),
+  },
+}));
+
+const mockGetById = jest.fn<Promise<WorkoutSession | null>, [string]>();
+const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
+const mockListByExercise = jest.fn<Promise<PersonalRecord[]>, [string]>();
+const mockListAllExercises = jest.fn();
+
+const mockRepositories = {
+  exercise: { listAll: mockListAllExercises },
+  session: { getById: mockGetById, repeatSession: mockRepeatSession },
+  pr: { listByExercise: mockListByExercise },
+};
+
+jest.mock('@/data/provider', () => ({
+  useDatabase: () => ({ status: 'ready', error: null, repositories: mockRepositories }),
+}));
+
+function set(
+  id: string,
+  sessionExerciseId: string,
+  setNumber: number,
+  weightKg: number,
+  reps: number,
+  completedAt: string,
+  isWarmup = false,
+) {
+  return { id, sessionExerciseId, setNumber, weightKg, reps, rir: null, isWarmup, completedAt };
+}
+
+const finished: WorkoutSession = {
+  id: 'session-1',
+  startedAt: '2026-03-10T10:00:00.000Z',
+  finishedAt: '2026-03-10T11:30:00.000Z',
+  notes: null,
+  exercises: [
+    {
+      id: 'se-bench',
+      sessionId: 'session-1',
+      exerciseId: 'ex-bench',
+      position: 0,
+      notes: null,
+      sets: [
+        set('set-warmup', 'se-bench', 1, 60, 5, '2026-03-10T10:05:00.000Z', true),
+        set('set-b1', 'se-bench', 2, 100, 5, '2026-03-10T10:10:00.000Z'),
+        set('set-b2', 'se-bench', 3, 102.5, 4, '2026-03-10T10:20:00.000Z'),
+      ],
+    },
+    {
+      id: 'se-row',
+      sessionId: 'session-1',
+      exerciseId: 'ex-row',
+      position: 1,
+      notes: null,
+      sets: [set('set-r1', 'se-row', 1, 80, 8, '2026-03-10T10:45:00.000Z')],
+    },
+  ],
+};
+
+function record(id: string, exerciseId: string, setId: string, kind: PersonalRecord['kind']) {
+  return { id, exerciseId, kind, value: 1, setId, achievedAt: '2026-03-10T10:20:00.000Z' };
+}
+
+describe('SessionDetailScreen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCanGoBack.mockReturnValue(true);
+    mockGetById.mockResolvedValue(finished);
+    mockListAllExercises.mockResolvedValue([
+      { id: 'ex-bench', name: 'Press de banca' },
+      { id: 'ex-row', name: 'Remo con barra' },
+    ]);
+    mockListByExercise.mockImplementation(async (exerciseId) =>
+      exerciseId === 'ex-bench'
+        ? [
+            record('pr-1', 'ex-bench', 'set-b2', 'max_weight'),
+            record('pr-2', 'ex-bench', 'set-b2', 'best_1rm_estimate'),
+          ]
+        : [],
+    );
+    mockRepeatSession.mockResolvedValue({ ...finished, id: 'session-new', finishedAt: null });
+  });
+
+  it('loads the session by id and shows date, real duration, sets and volume', async () => {
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    expect(await screen.findByTestId('session-detail-date')).toHaveTextContent(
+      formatSessionDate(finished.startedAt),
+    );
+    expect(mockGetById).toHaveBeenCalledWith('session-1');
+    // Last logged set at 10:45, not the 11:30 the session was closed.
+    expect(screen.getByTestId('session-detail-duration')).toHaveTextContent('45 min');
+    expect(screen.getByTestId('session-detail-sets')).toHaveTextContent('4 series');
+    // 100*5 + 102.5*4 + 80*8 = 1550; the warmup is not volume.
+    expect(screen.getByTestId('session-detail-volume')).toHaveTextContent('1550 kg');
+    expect(screen.getByTestId('session-detail-volume')).toHaveStyle({
+      fontVariant: ['tabular-nums'],
+    });
+  });
+
+  it('renders every set of every exercise as peso × reps', async () => {
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    expect(await screen.findByText('Press de banca')).toBeOnTheScreen();
+    expect(screen.getByText('Remo con barra')).toBeOnTheScreen();
+    const expected: Array<[string, string]> = [
+      ['set-warmup', '60 kg × 5'],
+      ['set-b1', '100 kg × 5'],
+      ['set-b2', '102.5 kg × 4'],
+      ['set-r1', '80 kg × 8'],
+    ];
+    for (const [id, text] of expected) {
+      const row = screen.getByTestId(`session-detail-set-${id}`);
+      expect(row).toHaveTextContent(text);
+    }
+    expect(screen.getByText('60 kg × 5')).toHaveStyle({ fontVariant: ['tabular-nums'] });
+  });
+
+  it('marks only the sets that hold a personal record, once per set', async () => {
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    await screen.findByText('Press de banca');
+    expect(screen.getByTestId('session-detail-pr-set-b2')).toBeOnTheScreen();
+    expect(screen.getAllByTestId(/^session-detail-pr-/)).toHaveLength(1);
+    expect(mockListByExercise).toHaveBeenCalledWith('ex-bench');
+    expect(mockListByExercise).toHaveBeenCalledWith('ex-row');
+  });
+
+  it('has no editing control: the only button is Repetir', async () => {
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    await screen.findByText('Press de banca');
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((button) => button.props.accessibilityLabel)).toEqual([
+      'Repetir entrenamiento',
+    ]);
+    expect(screen.queryAllByRole('adjustable')).toHaveLength(0);
+    expect(screen.queryByTestId(/stepper|value-sheet|delete|edit/)).toBeNull();
+    // A set row is plain text, not something to press.
+    expect(screen.getByTestId('session-detail-set-set-b1').props.onPress).toBeUndefined();
+  });
+
+  it('repeats the session and opens the new one in the workout screen', async () => {
+    const user = userEvent.setup();
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    const repeat = await screen.findByRole('button', { name: 'Repetir entrenamiento' });
+    expect(repeat).toHaveProp('testID', 'session-detail-repeat');
+    expect(repeat).toHaveStyle({ minHeight: size.touchMin });
+    await user.press(repeat);
+
+    expect(mockRepeatSession).toHaveBeenCalledWith('session-1');
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/workout/session-new');
+    });
+  });
+
+  it('does not navigate when repeating fails', async () => {
+    mockRepeatSession.mockRejectedValue(new Error('boom'));
+    const user = userEvent.setup();
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Repetir entrenamiento' }));
+
+    await waitFor(() => {
+      expect(mockRepeatSession).toHaveBeenCalledTimes(1);
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Repetir entrenamiento' })).toBeOnTheScreen();
+  });
+
+  it('shows an empty state with a way back for an unknown id', async () => {
+    mockGetById.mockResolvedValue(null);
+    const user = userEvent.setup();
+    await render(<SessionDetailScreen sessionId="nope" />);
+
+    expect(await screen.findByTestId('session-detail-empty')).toBeOnTheScreen();
+    expect(screen.getByText('No encontramos este entrenamiento')).toBeOnTheScreen();
+    expect(screen.queryByTestId('session-detail-repeat')).toBeNull();
+
+    const back = screen.getByRole('button', { name: 'Volver' });
+    expect(back).toHaveProp('testID', 'session-detail-back');
+    expect(back).toHaveStyle({ minHeight: size.touchMin });
+    await user.press(back);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes to Hoy from the empty state when there is nothing to go back to', async () => {
+    mockGetById.mockResolvedValue(null);
+    mockCanGoBack.mockReturnValue(false);
+    const user = userEvent.setup();
+    await render(<SessionDetailScreen sessionId="nope" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Volver' }));
+
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it('shows the empty state instead of a detail for an open session', async () => {
+    mockGetById.mockResolvedValue({ ...finished, finishedAt: null });
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    expect(await screen.findByTestId('session-detail-empty')).toBeOnTheScreen();
+    expect(screen.getByText('Este entrenamiento sigue en curso')).toBeOnTheScreen();
+    expect(screen.queryByTestId('session-detail-repeat')).toBeNull();
+    expect(screen.queryByTestId('session-detail-volume')).toBeNull();
+  });
+
+  it('shows the empty state when the session cannot be read', async () => {
+    mockGetById.mockRejectedValue(new Error('db'));
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    expect(await screen.findByTestId('session-detail-empty')).toBeOnTheScreen();
+  });
+});

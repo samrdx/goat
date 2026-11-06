@@ -214,7 +214,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
 
   const startRoutine = async (routine: RoutineTemplate) => {
     if (!repositories) return;
-    const result = await applyRoutineToActiveSession(repositories, routine);
+    const result = await applyRoutineToActiveSession(repositories, routine, session?.id);
     setShowRoutinesPanel(false);
     await load();
 

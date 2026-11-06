@@ -1,0 +1,306 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useDatabase } from '@/data/provider';
+import type { WorkoutSession } from '@/domain/types';
+import { sessionVolume } from '@/domain/volume';
+import {
+  exerciseCountLabel,
+  formatSessionDate,
+  formatSessionDuration,
+  sessionSets,
+  setCountLabel,
+} from '@/features/history/session-format';
+import { Button, Card } from '@/ui/components';
+import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { DeleteSessionSheet } from './delete-session-sheet';
+import { OpenSessionRow } from './open-session-row';
+import { useSessionDeletion } from './use-session-deletion';
+
+/** Open sessions shown in "En curso"; the rest are one tap away in Historial. */
+const OPEN_VISIBLE = 5;
+/** Upper bound of the open sessions counted for `Ver todas (N)`. */
+const OPEN_FETCH_LIMIT = 100;
+const RECENT_VISIBLE = 5;
+
+interface TodayData {
+  open: WorkoutSession[];
+  recent: WorkoutSession[];
+  /** Newest finished session, even an empty one: it is what `Repetir último` clones. */
+  lastFinishedId: string | null;
+}
+
+export function TodayScreen() {
+  const { status, repositories } = useDatabase();
+  const [data, setData] = useState<TodayData | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [repeating, setRepeating] = useState(false);
+
+  const load = useCallback(
+    async (isCancelled: () => boolean) => {
+      if (!repositories) return;
+      try {
+        const open = await repositories.session.listOpenSessions(OPEN_FETCH_LIMIT);
+        // Open sessions are part of this list; ask for enough rows that they
+        // can never push the finished ones out of the window.
+        const loaded = await repositories.session.listRecentSessions(open.length + RECENT_VISIBLE);
+        if (isCancelled()) return;
+        const finished = loaded.filter((session) => session.finishedAt !== null);
+        setData({
+          open,
+          recent: finished
+            .filter((session) => sessionSets(session).length > 0)
+            .slice(0, RECENT_VISIBLE),
+          lastFinishedId: finished[0]?.id ?? null,
+        });
+      } catch {
+        if (!isCancelled()) setData({ open: [], recent: [], lastFinishedId: null });
+      }
+    },
+    [repositories],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void load(() => cancelled);
+      return () => {
+        cancelled = true;
+      };
+    }, [load]),
+  );
+
+  const reload = useCallback(() => {
+    void load(() => false);
+  }, [load]);
+  const deletion = useSessionDeletion(repositories?.session, reload);
+
+  const start = async () => {
+    if (!repositories || starting) return;
+    setStarting(true);
+    try {
+      const session = await repositories.session.startSession();
+      router.push(`/workout/${session.id}`);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const repeatLast = async () => {
+    if (!repositories || !data?.lastFinishedId || repeating) return;
+    setRepeating(true);
+    try {
+      const session = await repositories.session.repeatSession(data.lastFinishedId);
+      router.push(`/workout/${session.id}`);
+    } finally {
+      setRepeating(false);
+    }
+  };
+
+  const databaseLabel =
+    status === 'ready'
+      ? 'Base local lista'
+      : status === 'error'
+        ? 'Error de base'
+        : 'Abriendo base';
+
+  const open = data?.open ?? [];
+  const recent = data?.recent ?? [];
+  const hasAnySession = open.length > 0 || recent.length > 0;
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.brand} accessibilityRole="header" testID="home-brand">
+          GOAT
+        </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Empezar entrenamiento"
+          testID="home-start-session"
+          onPress={() => void start()}
+          style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]}
+        >
+          <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
+        </Pressable>
+
+        {data?.lastFinishedId ? (
+          <Button
+            label="Repetir último"
+            onPress={() => void repeatLast()}
+            variant="secondary"
+            disabled={repeating}
+            testID="home-repeat-session"
+          />
+        ) : null}
+
+        {open.length > 0 ? (
+          <View style={styles.section} testID="today-open-sessions">
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              En curso
+            </Text>
+            {open.slice(0, OPEN_VISIBLE).map((session) => (
+              <OpenSessionRow
+                key={session.id}
+                session={session}
+                testIDPrefix="today"
+                onOpen={() => router.push(`/workout/${session.id}`)}
+                onOpenMenu={deletion.request}
+              />
+            ))}
+            {open.length > OPEN_VISIBLE ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Ver todas (${open.length})`}
+                testID="today-open-sessions-all"
+                onPress={() => router.navigate('/history')}
+                style={({ pressed }) => [styles.seeAll, pressed ? styles.seeAllPressed : null]}
+              >
+                <Text style={styles.seeAllLabel}>Ver todas ({open.length})</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {recent.length > 0 ? (
+          <View style={styles.section} testID="today-recent-sessions">
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              Recientes
+            </Text>
+            {recent.map((session) => {
+              const date = formatSessionDate(session.startedAt);
+              const sets = setCountLabel(session);
+              const volume = Math.round(sessionVolume(sessionSets(session)));
+              return (
+                <Pressable
+                  key={session.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sesión del ${date}, ${exerciseCountLabel(session)}, ${sets}, ${volume} kg`}
+                  testID={`today-recent-session-${session.id}`}
+                  onPress={() => router.push(`/session/${session.id}`)}
+                  style={({ pressed }) => [styles.recent, pressed ? styles.recentPressed : null]}
+                >
+                  <View style={styles.recentHeader}>
+                    <Text
+                      style={styles.recentDate}
+                      testID={`today-recent-session-date-${session.id}`}
+                    >
+                      {date}
+                    </Text>
+                    <Text style={styles.recentDuration}>{formatSessionDuration(session)}</Text>
+                  </View>
+                  <Text style={styles.recentMeta}>
+                    {sets} · {volume} kg
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {data && !hasAnySession ? (
+          <Card
+            title="Todavía no hay series."
+            subtitle="Arrancá un entrenamiento y las series quedan guardadas en el teléfono."
+            testID="home-empty-state"
+          />
+        ) : null}
+
+        <Text style={styles.status} testID="home-database-status">
+          {databaseLabel}
+        </Text>
+      </ScrollView>
+
+      <DeleteSessionSheet
+        session={deletion.pending}
+        onConfirm={() => void deletion.confirm()}
+        onClose={deletion.cancel}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: color.bg },
+  content: { padding: space.lg, gap: space.lg },
+  brand: {
+    fontFamily: font.display,
+    fontSize: fontSize.displayXl,
+    lineHeight: lineHeight.displayXl,
+    color: color.accent,
+    letterSpacing: 1,
+  },
+  primary: {
+    minHeight: size.touchMin,
+    borderRadius: radius.md,
+    backgroundColor: color.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryPressed: { backgroundColor: color.accentPressed },
+  primaryLabel: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.body,
+    color: color.bg,
+  },
+  section: { gap: space.xs },
+  sectionTitle: {
+    fontFamily: font.display,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
+    color: color.ink,
+    textTransform: 'uppercase',
+  },
+  seeAll: {
+    minHeight: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  seeAllPressed: { backgroundColor: color.surfaceRaised },
+  seeAllLabel: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.body,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  recent: {
+    minHeight: size.touchMin,
+    justifyContent: 'center',
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    padding: space.md,
+    gap: space.xxs,
+  },
+  recentPressed: { backgroundColor: color.surfaceRaised },
+  recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  recentDate: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.body,
+    color: color.ink,
+  },
+  recentDuration: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  recentMeta: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  status: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    color: color.inkMuted,
+  },
+});
