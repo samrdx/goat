@@ -103,7 +103,7 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
         </Text>
         <Text style={styles.emptyBody}>
           {loaded.kind === 'open'
-            ? 'Retómalo desde Inicio; acá se revisan los terminados.'
+            ? 'Retomalo desde Inicio; acá se revisan los terminados.'
             : 'Puede que se haya borrado.'}
         </Text>
         <Button label="Volver" variant="secondary" onPress={goBack} testID="session-detail-back" />

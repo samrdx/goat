@@ -52,3 +52,5 @@ L8 — Native review `review-0c6f8c0ae74addd8` of `78567e4..6aa2b1e` (T1-T3; len
 
 L9 — Slice boundary proposal: PR 1 = T1+T2 (data and routing by id), PR 2 = T3+T4 (Hoy lists and session detail). Visual check of Hoy and the detail at three widths is pending: `design:capture` needs adb, which is not installed in this environment.
 
+
+L10 — Independent verify of `origin/main..82d53a3`: S2-S6, S8, S9 met; L7 defect confirmed gone. S7 unmet: the workout screen's own routines panel (`workout-screen.tsx` `startRoutine`) applied a routine to the newest open session instead of the one on screen. Fixed by passing the session id, with a regression test. Also: "Retómalo" → "Retomalo" (voseo). Remaining advisories: silent delete failure, empty finished sessions hidden from Recientes, 100 open-session fetch cap, abandoned sessions closed by `closeAbandonedSessions` get no record recompute (pre-existing).
