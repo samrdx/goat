@@ -30,7 +30,7 @@ S10. Out of scope: editing or deleting sets of a finished session, progress char
 - T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: `2f9f25f` (584 lines, about half tests; one unit because the rebuild and the delete share one transaction). Independent verify: S2-S6 met; one medium defect fixed in a follow-up commit (L7).
 - T2 — [S7] Session route and exercise picker by id. Route: inline. Risk: none (no layout change; screens look the same with one session). Commit: see `git log --grep "T2 (S7)"`.
 - T3 — [S8] Hoy with two lists, deletion, and open sessions first in Historial (resume and delete there too, so a 6th open session is never a dead end). Route: worker. Commit: see `git log --grep "T3 (S8)"`. Design capture not run: adb unavailable.
-- T4 — [S9] Session detail route and screen. Commit: pending.
+- T4 — [S9] Session detail route and screen. Route: worker. Commit: see `git log --grep "T4 (S9)"`. Design capture not run: adb unavailable.
 
 ## Log
 
@@ -47,4 +47,8 @@ L5 — Same gap in the exercise picker: `pick`, `handleCreateCustom` and `applyR
 L6 — Owner decisions (2026-11-05): D1 "Fila 'Ver todas (N)' (Recomendado)"; D2 "En el detalle de sesión (Recomendado)".
 
 L7 — Independent verify of `2f9f25f`: with several sessions open, a record could point at a set of a still-open session (finished 100×5, finished 110×5, open 150×5, delete the 110 session → `max_weight` 150 on the open set; correcting that set left a ghost record). Fixed by counting only sets of finished sessions; regression tests from the verifier added. Three older PR tests recomputed before closing the session, an order production never uses (`workout-screen.tsx` closes, then recomputes), and now close first.
+
+L8 — Native review `review-0c6f8c0ae74addd8` of `78567e4..6aa2b1e` (T1-T3; lenses risk, resilience, reliability): approved and acknowledged. Non-blocking follow-ups: a failed `deleteSession` is swallowed silently in `use-session-deletion.ts:22-27`; `Empezar entrenamiento` can open two sessions on a double tap (`today-screen.tsx:81-90`); Hoy reads `listOpenSessions(100)` to count N; abandoned empty sessions accumulate until the 12 h close; the `/session/[id]` dead route is closed by T4.
+
+L9 — Slice boundary proposal: PR 1 = T1+T2 (data and routing by id), PR 2 = T3+T4 (Hoy lists and session detail). Visual check of Hoy and the detail at three widths is pending: `design:capture` needs adb, which is not installed in this environment.
 
