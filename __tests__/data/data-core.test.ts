@@ -57,12 +57,13 @@ describe('session repository', () => {
     sqlite.close();
   });
 
-  it('never starts a second session while one is active', async () => {
+  it('starts a second session while one is open, keeping the first open', async () => {
     const { session, sqlite } = await withRepos();
     const first = await session.startSession();
     const second = await session.startSession();
 
-    expect(second.id).toBe(first.id);
+    expect(second.id).not.toBe(first.id);
+    expect((await session.getById(first.id))?.finishedAt).toBeNull();
     sqlite.close();
   });
 
@@ -168,7 +169,7 @@ describe('repeat session', () => {
     sqlite.close();
   });
 
-  it('refuses to repeat while a session is active and leaves its rows untouched', async () => {
+  it('repeats while another session is open and leaves that session untouched', async () => {
     const { exercise, session, sqlite } = await withRepos();
     const press = await pressBanca(exercise);
 
@@ -185,15 +186,14 @@ describe('repeat session', () => {
       reps: 5,
     });
 
-    await expect(session.repeatSession(source.id)).rejects.toThrow(/active/i);
+    const repeated = await session.repeatSession(source.id);
 
-    const stillActive = await session.getActiveSession();
-    expect(stillActive?.id).toBe(active.id);
-    expect(stillActive?.exercises.map((exerciseRow) => exerciseRow.id)).toEqual([
-      activeExercise.id,
-    ]);
-    expect(stillActive?.exercises[0]?.sets).toEqual([activeSet]);
-    expect(await session.listRecentSessions(10)).toHaveLength(2);
+    expect(repeated.id).not.toBe(active.id);
+    const stillOpen = await session.getById(active.id);
+    expect(stillOpen?.finishedAt).toBeNull();
+    expect(stillOpen?.exercises.map((exerciseRow) => exerciseRow.id)).toEqual([activeExercise.id]);
+    expect(stillOpen?.exercises[0]?.sets).toEqual([activeSet]);
+    expect(await session.listRecentSessions(10)).toHaveLength(3);
     sqlite.close();
   });
 
@@ -273,7 +273,7 @@ describe('update set', () => {
     const { session, sqlite, created, set } = await loggedSet();
     await session.completeSession(created.id);
 
-    await expect(session.updateSet(set.id, { weightKg: 200 })).rejects.toThrow(/active/i);
+    await expect(session.updateSet(set.id, { weightKg: 200 })).rejects.toThrow(/open session/i);
 
     const [finished] = await session.listRecentSessions(1);
     expect(finished?.exercises[0]?.sets).toEqual([set]);

@@ -1,0 +1,43 @@
+# Phase 9 — Several open sessions, deletion and a session detail
+
+**Objective:** Hoy lists every open session and the recent finished ones; a session can be resumed by id, deleted with honest PR recalculation, and reviewed read-only.
+**Source:** `odd/proposals/hoy-sessions.md` (option (b), chosen by the owner). Base: `main` at `78567e4`. All slices are worked from the `pi` worktree by owner decision (L2).
+
+## Specs
+
+S1. The owner's requests, verbatim: "Varias sesiones abiertas a la vez, no una sola." / "Poder borrar una sesión completa desde Inicio, no solo terminarla." / "Máximo cinco sesiones abiertas visibles en Inicio." / "Que un entrenamiento terminado se pueda volver a abrir para revisarlo." / "Ver en Inicio la sesión que quedó a medias, con la opción de retomarla o borrarla."
+
+S2. `SessionRepository.getById(sessionId): Promise<WorkoutSession | null>` returns the hydrated session (exercises and sets) or `null` for an unknown id.
+
+S3. `SessionRepository.listOpenSessions(limit): Promise<WorkoutSession[]>` returns only sessions with `finished_at IS NULL`, newest first, at most `limit`, hydrated.
+
+S4. `SessionRepository.deleteSession(sessionId): Promise<{ deleted: boolean }>` removes the session, its exercises and its sets, and in the same transaction recomputes `personal_records` for every `exerciseId` that took part: "Si no queda ninguna serie que los sostenga, el PR desaparece; si queda una mejor, se recalcula." "Sin huérfanos, sin PRs fantasma." An unknown id returns `{ deleted: false }` and changes nothing. A failure rolls back every change.
+
+S5. A recomputed record that points to a different set takes that set's `completedAt` as `achievedAt`: the record was achieved when the set was lifted, not when something else was deleted. A record whose set survives with the same value is left untouched.
+
+S6. Several sessions may be open at once: `startSession()` always opens a new session; `repeatSession()` no longer refuses while another session is open (the source must still be finished); `updateSet()` accepts a set of any open session and still rejects a set of a finished session. `getActiveSession()` keeps returning the newest open session.
+
+S7. `WorkoutScreen({ sessionId })` loads with `getById` and falls back to `getActiveSession()` only when there is no id; `app/workout/[id].tsx` passes `useLocalSearchParams().id`. Test: two open sessions, opening the second shows the second.
+
+S8. Hoy: the primary CTA is always `Empezar entrenamiento`. "En curso" lists up to 5 open sessions (start time, exercise count, set count); tapping navigates to `/workout/[id]`; a 56dp `⋯` control opens a sheet with `Eliminar entrenamiento`, confirmed with real numbers: "Se borran 5 ejercicios y 12 series. No se puede deshacer." "Recientes" lists the last 5 finished (date, duration, sets, volume); tapping opens the detail. `Todavía no hay series` shows only when there is no session at all. With no open session the "En curso" block does not exist.
+
+S9. `app/session/[id]` is a read-only detail: date, real duration, sets, volume, and per exercise `peso × reps` with the PR mark. Back is always visible. Nothing is editable.
+
+S10. Out of scope: editing or deleting sets of a finished session, progress charts, a model-level limit on open sessions, session notes.
+
+## Tasks
+
+- T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: pending.
+- T2 — [S7] Session route by id. Route: inline. Commit: pending.
+- T3 — [S8] Hoy with two lists and deletion. Blocked on decisions D1 and D2 (L3). Commit: pending.
+- T4 — [S9] Session detail route and screen. Commit: pending.
+
+## Log
+
+L1 — Owner request (2026-11-05): "empecemos a trabajar lee odd/proposals/hoy-sessions.md que esta en la rama de OC actualizanos a main si es necesario, necesito empezar a trabajar en nuevas cosas asi que comentame que tenemos pendiente y que podemos hacer"
+
+L2 — Owner decision (2026-11-05): "listo el merged #9 me gustaria que todo lo trabajaramos desde aca desde pi, quiero ver los resultados de usar gentle-shell asi que esta sesión mantengamosla y continuemos trabajando"
+
+L3 — Open decisions from the proposal: D1 more than 5 open sessions (recommended: a `Ver todas (N)` row into Historial with open sessions first); D2 where `Repetir` lives (recommended: the session detail, not the Hoy row). Merge order P1 → P2 → P3/P4.
+
+L4 — Gap found while reading the code: the proposal's P1 omitted that `startSession()` returns the open session instead of creating one, `repeatSession()` throws while one is open, and `updateSet()` only accepts the newest open session. Without changing them S1's first request cannot hold, so they join T1 as S6. Hoy today only calls `startSession()` and `repeatSession()` when no session is open, so the change is invisible until T3.

@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import type { Database } from '@/data/db';
 import { personalRecords, sessionExercises, sets } from '@/data/schema';
 import { computePrCandidates } from '@/domain/pr';
-import type { PersonalRecord, PersonalRecordKind } from '@/domain/types';
+import type { PersonalRecord, PersonalRecordKind, WorkoutSet } from '@/domain/types';
 import type { PrRepository } from './pr.repository';
 
 function newId(): string {
@@ -21,6 +21,94 @@ function toRecord(row: PrRow): PersonalRecord {
     setId: row.setId,
     achievedAt: row.achievedAt,
   };
+}
+
+/** Every set of the given exercises, grouped by exercise id. */
+async function loadSetsByExercise(
+  db: Database,
+  exerciseIds: readonly string[],
+): Promise<Map<string, WorkoutSet[]>> {
+  const rows = await db
+    .select({
+      sessionExerciseId: sets.sessionExerciseId,
+      id: sets.id,
+      setNumber: sets.setNumber,
+      weightKg: sets.weightKg,
+      reps: sets.reps,
+      rir: sets.rir,
+      isWarmup: sets.isWarmup,
+      completedAt: sets.completedAt,
+      exerciseId: sessionExercises.exerciseId,
+    })
+    .from(sets)
+    .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
+    .where(inArray(sessionExercises.exerciseId, [...exerciseIds]));
+
+  const byExercise = new Map<string, WorkoutSet[]>(exerciseIds.map((id) => [id, []]));
+  for (const { exerciseId, ...set } of rows) {
+    byExercise.get(exerciseId)?.push(set);
+  }
+  return byExercise;
+}
+
+/**
+ * Rebuilds the personal records of the given exercises from the sets that are
+ * left, after sets were removed.
+ *
+ * Removing sets can only lower a record, which `recomputeForSession` never
+ * does. Each kind is set to the best surviving candidate; when no working set
+ * is left, the exercise has no record. A rebuilt record is dated when its set
+ * was lifted, and a record whose set still holds the same value is untouched.
+ *
+ * Runs inside the caller's transaction; it opens none of its own.
+ */
+export async function rebuildPersonalRecords(
+  db: Database,
+  exerciseIds: readonly string[],
+): Promise<void> {
+  if (exerciseIds.length === 0) {
+    return;
+  }
+
+  const setsByExercise = await loadSetsByExercise(db, exerciseIds);
+
+  for (const exerciseId of exerciseIds) {
+    const exerciseSets = setsByExercise.get(exerciseId) ?? [];
+    const candidates = computePrCandidates(exerciseSets);
+    if (candidates.length === 0) {
+      await db.delete(personalRecords).where(eq(personalRecords.exerciseId, exerciseId));
+      continue;
+    }
+
+    const existing = await db
+      .select()
+      .from(personalRecords)
+      .where(eq(personalRecords.exerciseId, exerciseId));
+    const completedAtBySet = new Map(exerciseSets.map((set) => [set.id, set.completedAt]));
+
+    for (const candidate of candidates) {
+      const record = existing.find((row) => row.kind === candidate.kind);
+      if (record && record.value === candidate.value) {
+        continue;
+      }
+      const achievedAt = completedAtBySet.get(candidate.setId) ?? new Date().toISOString();
+      if (record) {
+        await db
+          .update(personalRecords)
+          .set({ value: candidate.value, setId: candidate.setId, achievedAt })
+          .where(eq(personalRecords.id, record.id));
+        continue;
+      }
+      await db.insert(personalRecords).values({
+        id: newId(),
+        exerciseId,
+        kind: candidate.kind,
+        value: candidate.value,
+        setId: candidate.setId,
+        achievedAt,
+      });
+    }
+  }
 }
 
 export function createPrRepository(db: Database): PrRepository {
@@ -61,38 +149,13 @@ export function createPrRepository(db: Database): PrRepository {
         return [];
       }
 
-      const allSets = await db
-        .select({
-          sessionExerciseId: sets.sessionExerciseId,
-          id: sets.id,
-          setNumber: sets.setNumber,
-          weightKg: sets.weightKg,
-          reps: sets.reps,
-          rir: sets.rir,
-          isWarmup: sets.isWarmup,
-          completedAt: sets.completedAt,
-          exerciseId: sessionExercises.exerciseId,
-        })
-        .from(sets)
-        .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
-        .where(inArray(sessionExercises.exerciseId, exerciseIds));
+      const setsByExercise = await loadSetsByExercise(db, exerciseIds);
 
       const written: PersonalRecord[] = [];
       const achievedAt = new Date().toISOString();
 
       for (const exerciseId of exerciseIds) {
-        const exerciseSets = allSets
-          .filter((row) => row.exerciseId === exerciseId)
-          .map((row) => ({
-            id: row.id,
-            sessionExerciseId: row.sessionExerciseId,
-            setNumber: row.setNumber,
-            weightKg: row.weightKg,
-            reps: row.reps,
-            rir: row.rir,
-            isWarmup: row.isWarmup,
-            completedAt: row.completedAt,
-          }));
+        const exerciseSets = setsByExercise.get(exerciseId) ?? [];
 
         for (const candidate of computePrCandidates(exerciseSets)) {
           const [existing] = await db

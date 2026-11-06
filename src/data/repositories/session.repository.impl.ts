@@ -4,6 +4,7 @@ import type { Database } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
 import { isIdleBeyond } from '@/domain/session';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import { rebuildPersonalRecords } from './pr.repository.impl';
 import type { AbandonedSessionsReport, LogSetInput, SessionRepository } from './session.repository';
 
 function newId(prefix: string): string {
@@ -111,6 +112,60 @@ export function createSessionRepository(db: Database): SessionRepository {
       return row ? hydrateSession(db, row) : null;
     },
 
+    async getById(sessionId) {
+      const [row] = await db.select().from(sessions).where(eq(sessions.id, sessionId)).limit(1);
+      return row ? hydrateSession(db, row) : null;
+    },
+
+    async listOpenSessions(limit) {
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(isNull(sessions.finishedAt))
+        .orderBy(desc(sessions.startedAt))
+        .limit(limit);
+      return hydrateSessions(db, rows);
+    },
+
+    /**
+     * Deletes a whole session without leaving records behind it.
+     *
+     * `personal_records.set_id` cascades, so removing the sets also removes any
+     * record they held, even when another session still has a set good enough
+     * to hold it. The records of every exercise the session touched are rebuilt
+     * from what is left, in the same transaction, so a failure keeps both the
+     * session and its records.
+     */
+    async deleteSession(sessionId) {
+      const [row] = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(eq(sessions.id, sessionId))
+        .limit(1);
+      if (!row) {
+        return { deleted: false };
+      }
+
+      const touched = await db
+        .select({ exerciseId: sessionExercises.exerciseId })
+        .from(sessionExercises)
+        .where(eq(sessionExercises.sessionId, sessionId));
+      const exerciseIds = [...new Set(touched.map((exercise) => exercise.exerciseId))];
+
+      // Same driver constraint as `repeatSession`: plain statements, not db.transaction.
+      await db.run(sql.raw('BEGIN'));
+      try {
+        await db.delete(sessions).where(eq(sessions.id, sessionId));
+        await rebuildPersonalRecords(db, exerciseIds);
+        await db.run(sql.raw('COMMIT'));
+      } catch (error) {
+        await db.run(sql.raw('ROLLBACK'));
+        throw error;
+      }
+
+      return { deleted: true };
+    },
+
     /**
      * Closes ghost sessions instead of trusting the lifter to tap "Terminar".
      *
@@ -164,16 +219,12 @@ export function createSessionRepository(db: Database): SessionRepository {
     },
 
     /**
-     * Returns the session already in progress instead of starting a second one.
+     * Opens a new session, even while others are open.
      *
-     * An unfinished session is work the lifter already did; creating a new one
-     * beside it would strand those sets with no way back.
+     * Open sessions are listed and resumed by id, so a new one no longer
+     * strands the sets of another.
      */
     async startSession() {
-      const active = await this.getActiveSession();
-      if (active) {
-        return active;
-      }
       const row: SessionRow = {
         id: newId('se'),
         startedAt: new Date().toISOString(),
@@ -272,7 +323,7 @@ export function createSessionRepository(db: Database): SessionRepository {
     },
 
     /**
-     * Starts a new active session cloned from a finished one.
+     * Opens a new session cloned from a finished one, beside any open ones.
      *
      * Only the exercise list is cloned. Completed sets belong to the workout the
      * lifter already did; the screen prefills the next draft from
@@ -289,11 +340,6 @@ export function createSessionRepository(db: Database): SessionRepository {
       }
       if (source.finishedAt === null) {
         throw new Error(`Session is still open: ${sourceSessionId}`);
-      }
-
-      const active = await this.getActiveSession();
-      if (active) {
-        throw new Error('Cannot repeat a session while another one is active');
       }
 
       const sourceExercises = await db
@@ -335,7 +381,7 @@ export function createSessionRepository(db: Database): SessionRepository {
     },
 
     /**
-     * Corrects a set of the active session.
+     * Corrects a set of an open session.
      *
      * Only the patched fields change: the set number is the order the lifter
      * logged and `completedAt` is when it happened, so neither is editable.
@@ -346,7 +392,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         .select({
           id: sets.id,
           sessionExerciseId: sets.sessionExerciseId,
-          sessionId: sessionExercises.sessionId,
+          sessionFinishedAt: sessions.finishedAt,
           setNumber: sets.setNumber,
           weightKg: sets.weightKg,
           reps: sets.reps,
@@ -356,6 +402,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         })
         .from(sets)
         .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
+        .innerJoin(sessions, eq(sessionExercises.sessionId, sessions.id))
         .where(eq(sets.id, setId))
         .limit(1);
 
@@ -363,15 +410,8 @@ export function createSessionRepository(db: Database): SessionRepository {
         throw new Error(`Unknown set: ${setId}`);
       }
 
-      const [active] = await db
-        .select({ id: sessions.id })
-        .from(sessions)
-        .where(isNull(sessions.finishedAt))
-        .orderBy(desc(sessions.startedAt))
-        .limit(1);
-
-      if (!active || active.id !== row.sessionId) {
-        throw new Error(`Set does not belong to the active session: ${setId}`);
+      if (row.sessionFinishedAt !== null) {
+        throw new Error(`Set does not belong to an open session: ${setId}`);
       }
 
       const changes: Partial<Pick<SetRow, 'weightKg' | 'reps' | 'isWarmup'>> = {};
