@@ -1,74 +1,77 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
-import { sessionDurationMinutes } from '@/domain/session';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
 import { sessionVolume } from '@/domain/volume';
+import { DeleteSessionSheet } from '@/features/today/delete-session-sheet';
+import { OpenSessionRow } from '@/features/today/open-session-row';
+import { useSessionDeletion } from '@/features/today/use-session-deletion';
 import { Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { formatSessionDate, formatSessionDuration, sessionSets } from './session-format';
 
 const SESSION_LIMIT = 20;
 const RECORD_LIMIT = 5;
-
-function formatDate(iso: string): string {
-  const date = new Date(iso);
-  return date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short' });
-}
-
-function formatDuration(session: WorkoutSession): string {
-  if (!session.finishedAt) return 'en curso';
-  const minutes = sessionDurationMinutes(session);
-  if (minutes < 1) return '<1 min';
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
-
-function sessionSets(session: WorkoutSession) {
-  return session.exercises.flatMap((exercise) => exercise.sets);
-}
+/** Upper bound of the open sessions listed above the finished ones. */
+const OPEN_LIMIT = 100;
 
 export function HistoryScreen() {
   const { status, repositories } = useDatabase();
+  const [openSessions, setOpenSessions] = useState<WorkoutSession[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [records, setRecords] = useState<PersonalRecord[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [detailsById, setDetailsById] = useState<Record<string, WorkoutSession>>({});
 
+  const load = useCallback(
+    async (isCancelled: () => boolean) => {
+      if (!repositories) return;
+      try {
+        const open = await repositories.session.listOpenSessions(OPEN_LIMIT);
+        // The recent list includes the open sessions; widen it so they cannot
+        // push finished ones out of the window.
+        const [loadedSessions, loadedRecords, catalogue] = await Promise.all([
+          repositories.session.listRecentSessions(SESSION_LIMIT + open.length),
+          repositories.pr.listRecent(RECORD_LIMIT),
+          repositories.exercise.listAll(),
+        ]);
+        if (isCancelled()) return;
+        setOpenSessions(open);
+        setSessions(
+          loadedSessions.filter(
+            (session) => session.finishedAt !== null && sessionSets(session).length > 0,
+          ),
+        );
+        setRecords(loadedRecords);
+        setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
+      } catch {
+        if (isCancelled()) return;
+        setOpenSessions([]);
+        setSessions([]);
+        setRecords([]);
+      }
+    },
+    [repositories],
+  );
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      if (!repositories) return;
-
-      Promise.all([
-        repositories.session.listRecentSessions(SESSION_LIMIT),
-        repositories.pr.listRecent(RECORD_LIMIT),
-        repositories.exercise.listAll(),
-      ])
-        .then(([loadedSessions, loadedRecords, catalogue]) => {
-          if (cancelled) return;
-          setSessions(
-            loadedSessions.filter(
-              (session) => session.finishedAt !== null && sessionSets(session).length > 0,
-            ),
-          );
-          setRecords(loadedRecords);
-          setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setSessions([]);
-          setRecords([]);
-        });
-
+      void load(() => cancelled);
       return () => {
         cancelled = true;
       };
-    }, [repositories]),
+    }, [load]),
   );
+
+  const reload = useCallback(() => {
+    void load(() => false);
+  }, [load]);
+  const deletion = useSessionDeletion(repositories?.session, reload);
 
   const toggleSession = async (session: WorkoutSession) => {
     const nextExpanded = !expandedIds[session.id];
@@ -121,13 +124,30 @@ export function HistoryScreen() {
           Historial
         </Text>
 
-        {sessions.length === 0 ? (
+        {openSessions.length > 0 ? (
+          <View style={styles.openBlock} testID="history-open-sessions">
+            <Text style={styles.sectionTitle} accessibilityRole="header">
+              En curso
+            </Text>
+            {openSessions.map((session) => (
+              <OpenSessionRow
+                key={session.id}
+                session={session}
+                testIDPrefix="history"
+                onOpen={() => router.push(`/workout/${session.id}`)}
+                onOpenMenu={deletion.request}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {sessions.length === 0 && openSessions.length === 0 ? (
           <Card
             title="Sin sesiones todavía."
             subtitle="Cada entrenamiento que cierres aparece acá."
             testID="history-empty-state"
           />
-        ) : (
+        ) : sessions.length === 0 ? null : (
           <>
             <View style={styles.summary} testID="history-summary">
               <View style={styles.summaryItem}>
@@ -148,7 +168,7 @@ export function HistoryScreen() {
               const detailSession = detailsById[session.id] ?? session;
               const detailSets = sessionSets(detailSession);
               const detailVolume = Math.round(sessionVolume(detailSets));
-              const formattedDate = formatDate(session.startedAt);
+              const formattedDate = formatSessionDate(session.startedAt);
 
               return (
                 <View
@@ -169,7 +189,7 @@ export function HistoryScreen() {
                   >
                     <View style={styles.sessionHeader}>
                       <Text style={styles.sessionDate}>{formattedDate}</Text>
-                      <Text style={styles.sessionDuration}>{formatDuration(session)}</Text>
+                      <Text style={styles.sessionDuration}>{formatSessionDuration(session)}</Text>
                     </View>
                     <Text style={styles.sessionMeta}>
                       {session.exercises.length} ejercicios · {sets.length} series · {volume} kg
@@ -241,6 +261,12 @@ export function HistoryScreen() {
           </View>
         ) : null}
       </ScrollView>
+
+      <DeleteSessionSheet
+        session={deletion.pending}
+        onConfirm={() => void deletion.confirm()}
+        onClose={deletion.cancel}
+      />
     </SafeAreaView>
   );
 }
@@ -360,6 +386,7 @@ const styles = StyleSheet.create({
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
+  openBlock: { gap: space.xs, marginBottom: space.xs },
   recordsBlock: { marginTop: space.lg, gap: space.xs },
   sectionTitle: {
     fontFamily: font.display,

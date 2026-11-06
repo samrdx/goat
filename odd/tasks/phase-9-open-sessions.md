@@ -29,7 +29,7 @@ S10. Out of scope: editing or deleting sets of a finished session, progress char
 
 - T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: `2f9f25f` (584 lines, about half tests; one unit because the rebuild and the delete share one transaction). Independent verify: S2-S6 met; one medium defect fixed in a follow-up commit (L7).
 - T2 — [S7] Session route and exercise picker by id. Route: inline. Risk: none (no layout change; screens look the same with one session). Commit: see `git log --grep "T2 (S7)"`.
-- T3 — [S8] Hoy with two lists, deletion, and open sessions first in Historial. Commit: pending.
+- T3 — [S8] Hoy with two lists, deletion, and open sessions first in Historial (resume and delete there too, so a 6th open session is never a dead end). Route: worker. Commit: see `git log --grep "T3 (S8)"`. Design capture not run: adb unavailable.
 - T4 — [S9] Session detail route and screen. Commit: pending.
 
 ## Log

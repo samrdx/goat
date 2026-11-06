@@ -1,31 +1,29 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import type { WorkoutSession } from '@/domain/types';
+import { size } from '@/ui/theme';
 import TodayScreen from '../../app/(tabs)/index';
 
 const mockPush = jest.fn();
+const mockNavigate = jest.fn();
 
 jest.mock('expo-router', () => {
   const React = require('react');
   return {
-    router: { push: (...args: unknown[]) => mockPush(...args) },
+    router: {
+      push: (...args: unknown[]) => mockPush(...args),
+      navigate: (...args: unknown[]) => mockNavigate(...args),
+    },
     useFocusEffect: (cb: () => (() => void) | undefined) => {
       React.useEffect(() => cb(), [cb]);
     },
   };
 });
 
-const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
+const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
-
-const finishedSession: WorkoutSession = {
-  id: 'ses-finished',
-  startedAt: '2026-10-20T10:00:00.000Z',
-  finishedAt: '2026-10-20T11:00:00.000Z',
-  notes: null,
-  exercises: [],
-};
+const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
 
 const mockRepositories = {
   exercise: {
@@ -36,7 +34,10 @@ const mockRepositories = {
     createCustom: jest.fn(),
   },
   session: {
-    getActiveSession: mockGetActiveSession,
+    getActiveSession: jest.fn(),
+    getById: jest.fn(),
+    listOpenSessions: mockListOpenSessions,
+    deleteSession: mockDeleteSession,
     startSession: mockStartSession,
     addExerciseToSession: jest.fn(),
     removeExerciseFromSession: jest.fn(),
@@ -47,6 +48,7 @@ const mockRepositories = {
     getLastSetsForExercise: jest.fn(),
     repeatSession: mockRepeatSession,
     updateSet: jest.fn(),
+    closeAbandonedSessions: jest.fn(),
   },
   pr: {
     listByExercise: jest.fn(),
@@ -63,58 +65,408 @@ jest.mock('@/data/provider', () => ({
   }),
 }));
 
-function session(id: string, finishedAt: string | null): WorkoutSession {
+interface SessionShape {
+  startedAt?: string;
+  finishedAt?: string | null;
+  /** One entry per exercise: the working sets `[weightKg, reps]` of that exercise. */
+  exercises?: [number, number][][];
+}
+
+function session(id: string, shape: SessionShape = {}): WorkoutSession {
+  const startedAt = shape.startedAt ?? '2026-10-24T10:00:00.000Z';
   return {
     id,
-    startedAt: '2026-10-24T10:00:00.000Z',
-    finishedAt,
+    startedAt,
+    finishedAt: shape.finishedAt ?? null,
     notes: null,
-    exercises: [],
+    exercises: (shape.exercises ?? []).map((sets, exerciseIndex) => ({
+      id: `${id}-se-${exerciseIndex}`,
+      sessionId: id,
+      exerciseId: `ex-${exerciseIndex}`,
+      position: exerciseIndex,
+      notes: null,
+      sets: sets.map(([weightKg, reps], setIndex) => ({
+        id: `${id}-set-${exerciseIndex}-${setIndex}`,
+        sessionExerciseId: `${id}-se-${exerciseIndex}`,
+        setNumber: setIndex + 1,
+        weightKg,
+        reps,
+        rir: null,
+        isWarmup: false,
+        completedAt: new Date(Date.parse(startedAt) + (setIndex + 1) * 5 * 60_000).toISOString(),
+      })),
+    })),
   };
+}
+
+/** Two exercises, three sets, 1600 kg of volume. */
+const threeSets: [number, number][][] = [
+  [
+    [100, 5],
+    [100, 5],
+  ],
+  [[60, 10]],
+];
+
+function openSessions(count: number): WorkoutSession[] {
+  return Array.from({ length: count }, (_, index) =>
+    session(`open-${index + 1}`, { exercises: threeSets }),
+  );
 }
 
 describe('TodayScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGetActiveSession.mockResolvedValue(null);
+    mockListOpenSessions.mockResolvedValue([]);
     mockListRecentSessions.mockResolvedValue([]);
-    mockStartSession.mockResolvedValue(session('ses-new', null));
-    mockRepeatSession.mockResolvedValue(session('ses-repeat', null));
+    mockStartSession.mockResolvedValue(session('ses-new'));
+    mockRepeatSession.mockResolvedValue(session('ses-repeat'));
+    mockDeleteSession.mockResolvedValue({ deleted: true });
   });
 
-  it('starts a session from Empezar when nothing is active', async () => {
-    const user = userEvent.setup();
-    await render(<TodayScreen />);
+  describe('primary action', () => {
+    it('starts a new session from Empezar when nothing is open', async () => {
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
 
-    await user.press(await screen.findByRole('button', { name: 'Empezar entrenamiento' }));
+      await user.press(await screen.findByRole('button', { name: 'Empezar entrenamiento' }));
 
-    expect(mockStartSession).toHaveBeenCalledTimes(1);
-    expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
-    expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+      expect(mockStartSession).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
+    });
+
+    it('keeps Empezar as the only primary action while sessions are open', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(2));
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(screen.queryByRole('button', { name: 'Continuar entrenamiento' })).toBeNull();
+
+      await user.press(screen.getByRole('button', { name: 'Empezar entrenamiento' }));
+
+      expect(mockStartSession).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
+    });
   });
 
-  it('repeats the latest finished session and does not start a second active one', async () => {
-    mockListRecentSessions.mockResolvedValue([finishedSession]);
-    const user = userEvent.setup();
-    await render(<TodayScreen />);
+  describe('En curso', () => {
+    it('does not exist when no session is open', async () => {
+      await render(<TodayScreen />);
 
-    await user.press(await screen.findByRole('button', { name: 'Repetir último' }));
+      await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+      expect(screen.queryByTestId('today-open-sessions')).toBeNull();
+      expect(screen.queryByText('En curso')).toBeNull();
+    });
 
-    expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
-    expect(mockStartSession).not.toHaveBeenCalled();
-    expect(mockPush).toHaveBeenCalledWith('/workout/ses-repeat');
-    expect(screen.getByRole('button', { name: 'Empezar entrenamiento' })).toBeOnTheScreen();
+    it('lists each open session with its start time, exercise count and set count', async () => {
+      mockListOpenSessions.mockResolvedValue([
+        session('open-b', { exercises: threeSets }),
+        session('open-a', { exercises: [[[80, 8]]] }),
+      ]);
+      await render(<TodayScreen />);
+
+      expect(await screen.findByRole('header', { name: 'En curso' })).toBeOnTheScreen();
+
+      const rowB = screen.getByTestId('today-open-session-open-b');
+      expect(within(rowB).getByText('2 ejercicios · 3 series')).toBeOnTheScreen();
+      expect(within(rowB).getByTestId('today-open-session-time-open-b')).toHaveTextContent(
+        /\d{2}:\d{2}/,
+      );
+
+      const rowA = screen.getByTestId('today-open-session-open-a');
+      expect(within(rowA).getByText('1 ejercicio · 1 serie')).toBeOnTheScreen();
+    });
+
+    it('renders its numbers with tabular-nums', async () => {
+      mockListOpenSessions.mockResolvedValue([session('open-1', { exercises: threeSets })]);
+      await render(<TodayScreen />);
+
+      expect(await screen.findByText('2 ejercicios · 3 series')).toHaveStyle({
+        fontVariant: ['tabular-nums'],
+      });
+      expect(screen.getByTestId('today-open-session-time-open-1')).toHaveStyle({
+        fontVariant: ['tabular-nums'],
+      });
+    });
+
+    it('opens the tapped session by id', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(2));
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-open-2'));
+
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/workout/open-2');
+    });
+
+    it('shows five open sessions without a Ver todas row', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(5));
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(screen.getAllByTestId(/^today-open-session-open-\d$/)).toHaveLength(5);
+      expect(screen.queryByTestId('today-open-sessions-all')).toBeNull();
+    });
+
+    it('caps the block at five rows and leads to Historial with the real total', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(7));
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(screen.getAllByTestId(/^today-open-session-open-\d$/)).toHaveLength(5);
+      expect(screen.queryByTestId('today-open-session-open-6')).toBeNull();
+
+      await user.press(screen.getByRole('button', { name: 'Ver todas (7)' }));
+
+      expect(mockNavigate).toHaveBeenCalledWith('/history');
+      expect(mockStartSession).not.toHaveBeenCalled();
+    });
   });
 
-  it('hides repeat while an active session can be continued', async () => {
-    mockGetActiveSession.mockResolvedValue(session('ses-open', null));
-    mockListRecentSessions.mockResolvedValue([finishedSession]);
-    await render(<TodayScreen />);
+  describe('deleting an open session', () => {
+    it('gives every row a 56dp ⋯ control', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      await render(<TodayScreen />);
 
-    expect(
-      await screen.findByRole('button', { name: 'Continuar entrenamiento' }),
-    ).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Empezar entrenamiento' })).toBeNull();
+      const menu = await screen.findByTestId('today-open-session-menu-open-1');
+      expect(menu).toHaveStyle({ width: size.touchMin, height: size.touchMin });
+      expect(menu).toHaveAccessibleName(/^Opciones del entrenamiento de las \d{2}:\d{2}$/);
+    });
+
+    it('asks first and only deletes after the confirmation, with the real numbers', async () => {
+      mockListOpenSessions.mockResolvedValue([session('open-1', { exercises: threeSets })]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByRole('button', { name: 'Eliminar entrenamiento' }));
+
+      expect(
+        screen.getByText('Se borran 2 ejercicios y 3 series. No se puede deshacer.'),
+      ).toBeOnTheScreen();
+      expect(mockDeleteSession).not.toHaveBeenCalled();
+
+      await user.press(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+      expect(mockDeleteSession).toHaveBeenCalledTimes(1);
+      expect(mockDeleteSession).toHaveBeenCalledWith('open-1');
+    });
+
+    it('reloads both lists after deleting', async () => {
+      mockListOpenSessions
+        .mockResolvedValueOnce(openSessions(2))
+        .mockResolvedValue([session('open-2', { exercises: threeSets })]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByRole('button', { name: 'Eliminar entrenamiento' }));
+      await user.press(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('today-open-session-open-1')).toBeNull();
+      });
+      expect(screen.getByTestId('today-open-session-open-2')).toBeOnTheScreen();
+      expect(mockListOpenSessions).toHaveBeenCalledTimes(2);
+      expect(mockListRecentSessions).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('button', { name: 'Confirmar eliminación' })).toBeNull();
+    });
+
+    it('deletes nothing when the lifter cancels the confirmation', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByRole('button', { name: 'Eliminar entrenamiento' }));
+      await user.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+      expect(mockDeleteSession).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Confirmar eliminación' })).toBeNull();
+      expect(screen.getByTestId('today-open-session-open-1')).toBeOnTheScreen();
+    });
+
+    it('deletes nothing when the sheet is closed from its backdrop', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByTestId('delete-session-sheet-backdrop'));
+
+      expect(mockDeleteSession).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Eliminar entrenamiento' })).toBeNull();
+    });
+
+    it('deletes the session of the tapped row, not another open one', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(3));
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-3'));
+      await user.press(screen.getByRole('button', { name: 'Eliminar entrenamiento' }));
+      await user.press(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+      expect(mockDeleteSession).toHaveBeenCalledWith('open-3');
+      expect(mockDeleteSession).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Recientes', () => {
+    const recents = [
+      session('fin-1', {
+        startedAt: '2026-10-20T10:00:00.000Z',
+        finishedAt: '2026-10-20T11:30:00.000Z',
+        exercises: threeSets,
+      }),
+      session('fin-2', {
+        startedAt: '2026-10-18T10:00:00.000Z',
+        finishedAt: '2026-10-18T11:00:00.000Z',
+        exercises: [[[50, 10]]],
+      }),
+    ];
+
+    it('lists finished sessions with date, duration, sets and volume', async () => {
+      mockListRecentSessions.mockResolvedValue(recents);
+      await render(<TodayScreen />);
+
+      expect(await screen.findByRole('header', { name: 'Recientes' })).toBeOnTheScreen();
+
+      const row = screen.getByTestId('today-recent-session-fin-1');
+      // 3 sets 5 min apart: the last one lands 10 min after the start.
+      expect(within(row).getByText('10 min')).toBeOnTheScreen();
+      expect(within(row).getByText('3 series · 1600 kg')).toBeOnTheScreen();
+      expect(within(row).getByTestId('today-recent-session-date-fin-1')).toBeOnTheScreen();
+      expect(within(row).getByText('3 series · 1600 kg')).toHaveStyle({
+        fontVariant: ['tabular-nums'],
+      });
+      expect(
+        within(screen.getByTestId('today-recent-session-fin-2')).getByText('1 serie · 500 kg'),
+      ).toBeOnTheScreen();
+    });
+
+    it('opens the detail of the tapped session', async () => {
+      mockListRecentSessions.mockResolvedValue(recents);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-recent-session-fin-2'));
+
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/session/fin-2');
+    });
+
+    it('shows only the five newest finished sessions, skipping the open ones', async () => {
+      mockListOpenSessions.mockResolvedValue([session('open-1', { exercises: threeSets })]);
+      mockListRecentSessions.mockResolvedValue([
+        session('open-1', { exercises: threeSets }),
+        ...Array.from({ length: 7 }, (_, index) =>
+          session(`fin-${index + 1}`, {
+            startedAt: `2026-10-${20 - index}T10:00:00.000Z`,
+            finishedAt: `2026-10-${20 - index}T11:00:00.000Z`,
+            exercises: threeSets,
+          }),
+        ),
+      ]);
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-recent-sessions');
+      expect(screen.getAllByTestId(/^today-recent-session-fin-\d$/)).toHaveLength(5);
+      expect(screen.queryByTestId('today-recent-session-fin-6')).toBeNull();
+      expect(screen.queryByTestId('today-recent-session-open-1')).toBeNull();
+    });
+
+    it('asks for enough recent sessions that open ones cannot crowd out the finished', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(3));
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(mockListRecentSessions).toHaveBeenCalledWith(8);
+    });
+
+    it('does not exist when nothing has been finished', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(screen.queryByTestId('today-recent-sessions')).toBeNull();
+    });
+  });
+
+  describe('empty state', () => {
+    it('shows Todavía no hay series only when there is no session at all', async () => {
+      await render(<TodayScreen />);
+
+      expect(await screen.findByTestId('home-empty-state')).toBeOnTheScreen();
+      expect(screen.getByText('Todavía no hay series.')).toBeOnTheScreen();
+    });
+
+    it('does not show it before the lists have loaded', async () => {
+      mockListOpenSessions.mockReturnValue(new Promise(() => undefined));
+      await render(<TodayScreen />);
+
+      expect(screen.getByRole('button', { name: 'Empezar entrenamiento' })).toBeOnTheScreen();
+      expect(screen.queryByTestId('home-empty-state')).toBeNull();
+    });
+
+    it('does not lie when only an open session exists', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(screen.queryByTestId('home-empty-state')).toBeNull();
+    });
+
+    it('does not lie when only finished sessions exist', async () => {
+      mockListRecentSessions.mockResolvedValue([
+        session('fin-1', {
+          finishedAt: '2026-10-24T11:00:00.000Z',
+          exercises: threeSets,
+        }),
+      ]);
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-recent-sessions');
+      expect(screen.queryByTestId('home-empty-state')).toBeNull();
+    });
+  });
+
+  describe('Repetir último', () => {
+    const finished = session('ses-finished', {
+      startedAt: '2026-10-20T10:00:00.000Z',
+      finishedAt: '2026-10-20T11:00:00.000Z',
+      exercises: threeSets,
+    });
+
+    it('repeats the latest finished session and does not start a new one', async () => {
+      mockListRecentSessions.mockResolvedValue([finished]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByRole('button', { name: 'Repetir último' }));
+
+      expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
+      expect(mockStartSession).not.toHaveBeenCalled();
+      expect(mockPush).toHaveBeenCalledWith('/workout/ses-repeat');
+    });
+
+    it('is hidden while a session is open, as before', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(1));
+      mockListRecentSessions.mockResolvedValue([finished]);
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+      expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+    });
+
+    it('is hidden when nothing has been finished', async () => {
+      await render(<TodayScreen />);
+
+      await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+      expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+    });
   });
 });
