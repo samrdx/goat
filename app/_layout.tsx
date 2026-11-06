@@ -37,6 +37,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="workout/[id]" options={{ title: 'Entrenamiento' }} />
+        <Stack.Screen name="session/[id]" options={{ title: 'Entrenamiento terminado' }} />
         <Stack.Screen name="exercise/[id]" options={{ title: 'Ejercicio' }} />
         <Stack.Screen
           name="exercise-picker"
