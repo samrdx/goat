@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -35,7 +35,9 @@ interface TodayData {
 export function TodayScreen() {
   const { status, repositories } = useDatabase();
   const [data, setData] = useState<TodayData | null>(null);
-  const [starting, setStarting] = useState(false);
+  const [, setStarting] = useState(false);
+  // State alone only blocks the next render; the ref blocks a second press in the same frame.
+  const startingRef = useRef(false);
   const [repeating, setRepeating] = useState(false);
 
   const load = useCallback(
@@ -78,12 +80,14 @@ export function TodayScreen() {
   const deletion = useSessionDeletion(repositories?.session, reload);
 
   const start = async () => {
-    if (!repositories || starting) return;
+    if (!repositories || startingRef.current) return;
+    startingRef.current = true;
     setStarting(true);
     try {
       const session = await repositories.session.startSession();
       router.push(`/workout/${session.id}`);
     } finally {
+      startingRef.current = false;
       setStarting(false);
     }
   };

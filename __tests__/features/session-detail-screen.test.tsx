@@ -1,4 +1,5 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
 import { formatSessionDate } from '@/features/history/session-format';
 import { SessionDetailScreen } from '@/features/session-detail/session-detail-screen';
@@ -96,6 +97,11 @@ describe('SessionDetailScreen', () => {
         : [],
     );
     mockRepeatSession.mockResolvedValue({ ...finished, id: 'session-new', finishedAt: null });
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('loads the session by id and shows date, real duration, sets and volume', async () => {
@@ -172,18 +178,55 @@ describe('SessionDetailScreen', () => {
     });
   });
 
-  it('does not navigate when repeating fails', async () => {
-    mockRepeatSession.mockRejectedValue(new Error('boom'));
+  it('tells the lifter when repeating fails, stays on the detail and lets them retry', async () => {
+    mockRepeatSession.mockRejectedValueOnce(new Error('boom'));
     const user = userEvent.setup();
     await render(<SessionDetailScreen sessionId="session-1" />);
 
     await user.press(await screen.findByRole('button', { name: 'Repetir entrenamiento' }));
 
     await waitFor(() => {
-      expect(mockRepeatSession).toHaveBeenCalledTimes(1);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'No se pudo repetir el entrenamiento',
+        'Volvé a intentarlo.',
+      );
     });
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Repetir entrenamiento' })).toBeOnTheScreen();
+    const again = screen.getByRole('button', { name: 'Repetir entrenamiento' });
+    expect(again).toBeEnabled();
+
+    await user.press(again);
+
+    expect(mockRepeatSession).toHaveBeenCalledTimes(2);
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/workout/session-new');
+    });
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('repeats a single session when Repetir is pressed twice in the same frame', async () => {
+    let resolveRepeat: (value: WorkoutSession) => void = () => undefined;
+    mockRepeatSession.mockReturnValue(
+      new Promise<WorkoutSession>((resolve) => {
+        resolveRepeat = resolve;
+      }),
+    );
+    await render(<SessionDetailScreen sessionId="session-1" />);
+    const repeat = await screen.findByRole('button', { name: 'Repetir entrenamiento' });
+
+    // Both presses land before React re-renders: only a ref can tell them apart.
+    await act(async () => {
+      repeat.props.onClick({});
+      repeat.props.onClick({});
+    });
+    resolveRepeat({ ...finished, id: 'session-new', finishedAt: null });
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/workout/session-new');
+    });
+    expect(mockRepeatSession).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
   it('shows an empty state with a way back for an unknown id', async () => {
@@ -193,6 +236,7 @@ describe('SessionDetailScreen', () => {
 
     expect(await screen.findByTestId('session-detail-empty')).toBeOnTheScreen();
     expect(screen.getByText('No encontramos este entrenamiento')).toBeOnTheScreen();
+    expect(screen.getByText('Puede que se haya borrado.')).toBeOnTheScreen();
     expect(screen.queryByTestId('session-detail-repeat')).toBeNull();
 
     const back = screen.getByRole('button', { name: 'Volver' });
@@ -220,14 +264,25 @@ describe('SessionDetailScreen', () => {
 
     expect(await screen.findByTestId('session-detail-empty')).toBeOnTheScreen();
     expect(screen.getByText('Este entrenamiento sigue en curso')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Retomalo desde Inicio o Historial; acá se revisan los terminados.'),
+    ).toBeOnTheScreen();
     expect(screen.queryByTestId('session-detail-repeat')).toBeNull();
     expect(screen.queryByTestId('session-detail-volume')).toBeNull();
   });
 
-  it('shows the empty state when the session cannot be read', async () => {
+  it('tells a failed read apart from an unknown id and keeps the way back', async () => {
     mockGetById.mockRejectedValue(new Error('db'));
+    const user = userEvent.setup();
     await render(<SessionDetailScreen sessionId="session-1" />);
 
     expect(await screen.findByTestId('session-detail-empty')).toBeOnTheScreen();
+    expect(screen.getByText('No pudimos abrir este entrenamiento')).toBeOnTheScreen();
+    expect(screen.getByText('Volvé a intentarlo más tarde.')).toBeOnTheScreen();
+    expect(screen.queryByText('No encontramos este entrenamiento')).toBeNull();
+    expect(screen.queryByText('Puede que se haya borrado.')).toBeNull();
+
+    await user.press(screen.getByRole('button', { name: 'Volver' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });
