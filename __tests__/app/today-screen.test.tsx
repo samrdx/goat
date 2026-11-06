@@ -21,6 +21,7 @@ jest.mock('expo-router', () => {
 });
 
 const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
+const mockCountOpenSessions = jest.fn<Promise<number>, []>();
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
@@ -38,6 +39,7 @@ const mockRepositories = {
     getActiveSession: jest.fn(),
     getById: jest.fn(),
     listOpenSessions: mockListOpenSessions,
+    countOpenSessions: mockCountOpenSessions,
     deleteSession: mockDeleteSession,
     startSession: mockStartSession,
     addExerciseToSession: jest.fn(),
@@ -120,6 +122,12 @@ describe('TodayScreen', () => {
     jest.clearAllMocks();
     mockListOpenSessions.mockResolvedValue([]);
     mockListRecentSessions.mockResolvedValue([]);
+    // Default count: whatever the test made listOpenSessions return, read
+    // without registering a call, so call-count assertions stay exact.
+    mockCountOpenSessions.mockImplementation(async () => {
+      const list = mockListOpenSessions.getMockImplementation();
+      return list ? (await list(Number.MAX_SAFE_INTEGER)).length : 0;
+    });
     mockStartSession.mockResolvedValue(session('ses-new'));
     mockRepeatSession.mockResolvedValue(session('ses-repeat'));
     mockDeleteSession.mockResolvedValue({ deleted: true });
@@ -214,6 +222,16 @@ describe('TodayScreen', () => {
       await screen.findByTestId('today-open-sessions');
       expect(screen.getAllByTestId(/^today-open-session-open-\d$/)).toHaveLength(5);
       expect(screen.queryByTestId('today-open-sessions-all')).toBeNull();
+    });
+
+    it('counts every open session for Ver todas and reads only the five it shows (S6)', async () => {
+      mockCountOpenSessions.mockResolvedValue(130);
+      mockListOpenSessions.mockResolvedValue(openSessions(5));
+      await render(<TodayScreen />);
+
+      expect(await screen.findByRole('button', { name: 'Ver todas (130)' })).toBeOnTheScreen();
+      expect(mockListOpenSessions).toHaveBeenCalledWith(5);
+      expect(mockListOpenSessions).not.toHaveBeenCalledWith(100);
     });
 
     it('caps the block at five rows and leads to Historial with the real total', async () => {

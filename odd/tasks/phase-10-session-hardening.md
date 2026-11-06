@@ -25,7 +25,7 @@ S8. Every change ships with tests that observe RED first. `npm run verify` stays
 
 - T1 — [S6 data, S7] `countOpenSessions`, abandoned-close record rebuild (close and rebuild share one transaction), in-memory SQLite tests. Route: worker. Commit: see `git log --grep "T1 (S6, S7)"`.
 - T2 — [S1-S5] UI alerts, ref guards, detail states and copy, RNTL tests. Route: worker. Commit: see `git log --grep "T2 (S1-S5)"`. Any throw while loading the detail counts as a read failure (S4).
-- T3 — [S6 UI] Hoy and Historial use `countOpenSessions`. Route: inline after T1. Commit: pending.
+- T3 — [S6 UI] Hoy and Historial use `countOpenSessions`. Route: inline. Commit: see `git log --grep "T3 (S6)"`.
 
 ## Log
 

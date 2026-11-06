@@ -21,12 +21,13 @@ import { useSessionDeletion } from './use-session-deletion';
 
 /** Open sessions shown in "En curso"; the rest are one tap away in Historial. */
 const OPEN_VISIBLE = 5;
-/** Upper bound of the open sessions counted for `Ver todas (N)`. */
-const OPEN_FETCH_LIMIT = 100;
 const RECENT_VISIBLE = 5;
 
 interface TodayData {
+  /** The newest open sessions, at most `OPEN_VISIBLE`. */
   open: WorkoutSession[];
+  /** Every open session, for `Ver todas (N)`. */
+  openCount: number;
   recent: WorkoutSession[];
   /** Newest finished session, even an empty one: it is what `Repetir último` clones. */
   lastFinishedId: string | null;
@@ -44,21 +45,25 @@ export function TodayScreen() {
     async (isCancelled: () => boolean) => {
       if (!repositories) return;
       try {
-        const open = await repositories.session.listOpenSessions(OPEN_FETCH_LIMIT);
+        const [openCount, open] = await Promise.all([
+          repositories.session.countOpenSessions(),
+          repositories.session.listOpenSessions(OPEN_VISIBLE),
+        ]);
         // Open sessions are part of this list; ask for enough rows that they
         // can never push the finished ones out of the window.
-        const loaded = await repositories.session.listRecentSessions(open.length + RECENT_VISIBLE);
+        const loaded = await repositories.session.listRecentSessions(openCount + RECENT_VISIBLE);
         if (isCancelled()) return;
         const finished = loaded.filter((session) => session.finishedAt !== null);
         setData({
           open,
+          openCount,
           recent: finished
             .filter((session) => sessionSets(session).length > 0)
             .slice(0, RECENT_VISIBLE),
           lastFinishedId: finished[0]?.id ?? null,
         });
       } catch {
-        if (!isCancelled()) setData({ open: [], recent: [], lastFinishedId: null });
+        if (!isCancelled()) setData({ open: [], openCount: 0, recent: [], lastFinishedId: null });
       }
     },
     [repositories],
@@ -111,6 +116,7 @@ export function TodayScreen() {
         : 'Abriendo base';
 
   const open = data?.open ?? [];
+  const openCount = data?.openCount ?? 0;
   const recent = data?.recent ?? [];
   const hasAnySession = open.length > 0 || recent.length > 0;
 
@@ -155,15 +161,15 @@ export function TodayScreen() {
                 onOpenMenu={deletion.request}
               />
             ))}
-            {open.length > OPEN_VISIBLE ? (
+            {openCount > OPEN_VISIBLE ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Ver todas (${open.length})`}
+                accessibilityLabel={`Ver todas (${openCount})`}
                 testID="today-open-sessions-all"
                 onPress={() => router.navigate('/history')}
                 style={({ pressed }) => [styles.seeAll, pressed ? styles.seeAllPressed : null]}
               >
-                <Text style={styles.seeAllLabel}>Ver todas ({open.length})</Text>
+                <Text style={styles.seeAllLabel}>Ver todas ({openCount})</Text>
               </Pressable>
             ) : null}
           </View>
