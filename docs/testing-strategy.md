@@ -156,13 +156,13 @@ node scripts/e2e-report.mjs artifacts/e2e/trace artifacts/e2e/index.html
 
 Maestro's own `--format HTML` is **not** this. It writes a 2 KB summary with a
 Bootstrap CDN link and none of the steps; the useful data is in the trace
-(`commands.json` plus the PNGs), which is why the generator exists. The nightly
-uploads the result as the `maestro-report` artifact.
+(`commands.json` plus the PNGs), which is why the generator exists.
 
-GitHub Pages is deliberately not wired: the repo is private, Pages on a private repo
-needs a paid plan, and a published Pages site is publicly reachable — this report
-embeds screenshots of real workouts. If that changes, the publish step is
-`actions/upload-pages-artifact` plus `actions/deploy-pages` over `artifacts/e2e`.
+The report stays local on purpose. It embeds screenshots of real workouts, so a
+public URL is not an option, and the alternatives cost money: GitHub Pages needs a
+paid plan on a private repo, Maestro Cloud is $250 per device per month, and the EAS
+`maestro` job is not even available on Expo's free tier (the nightly schedule and the
+Maestro insights need paid plans too). `artifacts/e2e/` is gitignored.
 
 ### The daily run on this machine
 
@@ -187,20 +187,20 @@ Persistent=true
 `Persistent=true` is the point: if the machine was off at 03:00, systemd runs the job
 at the next boot instead. The run does not depend on leaving a computer on overnight.
 
-### Where it runs
+### Where it runs, and why not in CI
 
-`.github/workflows/nightly-e2e.yaml` runs the flow at **06:00 UTC (03:00 ART)** on an
-Android emulator, and can be dispatched by hand from the Actions tab.
+There is no E2E workflow on GitHub. Nine attempts died on hosted runners: the
+emulator action and adb fought over the daemon, then `sdkmanager`, `maestro` and
+`adb` each turned out to be off the PATH, and finally `maestro start-device` never
+registered a device at all — 45 minutes of silence.
 
-It is nightly on purpose: the emulator plus the Gradle build costs about twenty
-minutes, and a red light nobody watches teaches people to ignore red. Promote it to a
-PR label once it has held green for a couple of weeks; not before.
+So the daily run lives on the developer's machine, where the emulator is known to
+work. What that costs: no email when it fails and no button in GitHub; the
+notification and the local history page replace them. What it saves: a paid plan and
+about twenty minutes per attempt.
 
-The workflow runs `npm run verify` **before** touching a device, so a type error fails
-in twenty seconds instead of twenty minutes. That is also why `package-lock.json` is
-now tracked: without it `npm ci` does not exist, and every nightly would install
-whatever the `^` ranges happened to resolve to that day. A nightly is only worth
-something if the same commit always produces the same run.
+`package-lock.json` is tracked anyway: without it `npm ci` does not exist, so a
+checkout on any machine would install whatever the `^` ranges resolved to that day.
 
 ## 4. Who runs what
 

@@ -16,7 +16,6 @@
     "lint:ui": "node scripts/lint-ui.mjs",
     "design:capture": "bash scripts/design-capture.sh",
     "e2e": "bash scripts/e2e.sh",
-    "e2e:report": "bash scripts/e2e-open.sh",
     "e2e:build-report": "node scripts/e2e-report.mjs artifacts/e2e/trace artifacts/e2e/index.html",
     "e2e:daily": "bash scripts/e2e-daily.sh",
     "e2e:history": "node -e \"require('child_process').execSync('xdg-open artifacts/e2e/index.html')\""
