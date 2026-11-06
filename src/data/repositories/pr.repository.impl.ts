@@ -1,7 +1,7 @@
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
-import { personalRecords, sessionExercises, sets } from '@/data/schema';
+import { personalRecords, sessionExercises, sessions, sets } from '@/data/schema';
 import { computePrCandidates } from '@/domain/pr';
 import type { PersonalRecord, PersonalRecordKind, WorkoutSet } from '@/domain/types';
 import type { PrRepository } from './pr.repository';
@@ -23,7 +23,14 @@ function toRecord(row: PrRow): PersonalRecord {
   };
 }
 
-/** Every set of the given exercises, grouped by exercise id. */
+/**
+ * Every set of finished sessions for the given exercises, grouped by exercise id.
+ *
+ * Sets of an open session never hold a record: they can still be corrected or
+ * deleted, and neither path rebuilds records, so a record pointing at one could
+ * outlive the lift it claims. Several sessions may be open at once, so this
+ * filter is what keeps that true.
+ */
 async function loadSetsByExercise(
   db: Database,
   exerciseIds: readonly string[],
@@ -42,7 +49,10 @@ async function loadSetsByExercise(
     })
     .from(sets)
     .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
-    .where(inArray(sessionExercises.exerciseId, [...exerciseIds]));
+    .innerJoin(sessions, eq(sessionExercises.sessionId, sessions.id))
+    .where(
+      and(inArray(sessionExercises.exerciseId, [...exerciseIds]), isNotNull(sessions.finishedAt)),
+    );
 
   const byExercise = new Map<string, WorkoutSet[]>(exerciseIds.map((id) => [id, []]));
   for (const { exerciseId, ...set } of rows) {

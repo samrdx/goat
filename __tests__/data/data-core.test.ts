@@ -297,6 +297,7 @@ describe('personal records', () => {
     const sessionExercise = await session.addExerciseToSession(created.id, press.id);
     await session.logSet({ sessionExerciseId: sessionExercise.id, weightKg: 100, reps: 5 });
     await session.logSet({ sessionExerciseId: sessionExercise.id, weightKg: 120, reps: 3 });
+    await session.completeSession(created.id);
 
     const written = await pr.recomputeForSession(created.id);
     expect(written).toHaveLength(3);
@@ -316,12 +317,13 @@ describe('personal records', () => {
     const first = await session.startSession();
     const firstExercise = await session.addExerciseToSession(first.id, press.id);
     await session.logSet({ sessionExerciseId: firstExercise.id, weightKg: 140, reps: 1 });
-    await pr.recomputeForSession(first.id);
     await session.completeSession(first.id);
+    await pr.recomputeForSession(first.id);
 
     const second = await session.startSession();
     const secondExercise = await session.addExerciseToSession(second.id, press.id);
     await session.logSet({ sessionExerciseId: secondExercise.id, weightKg: 60, reps: 5 });
+    await session.completeSession(second.id);
     const written = await pr.recomputeForSession(second.id);
 
     // Weight and 1RM are not beaten, so they must not be rewritten. Reps at a
@@ -342,6 +344,7 @@ describe('personal records', () => {
     const press = await pressBanca(exercise);
     const sessionExercise = await session.addExerciseToSession(created.id, press.id);
     await session.logSet({ sessionExerciseId: sessionExercise.id, weightKg: 100, reps: 5 });
+    await session.completeSession(created.id);
     await pr.recomputeForSession(created.id);
 
     expect(await pr.listRecent(2)).toHaveLength(2);

@@ -13,23 +13,23 @@ S3. `SessionRepository.listOpenSessions(limit): Promise<WorkoutSession[]>` retur
 
 S4. `SessionRepository.deleteSession(sessionId): Promise<{ deleted: boolean }>` removes the session, its exercises and its sets, and in the same transaction recomputes `personal_records` for every `exerciseId` that took part: "Si no queda ninguna serie que los sostenga, el PR desaparece; si queda una mejor, se recalcula." "Sin huérfanos, sin PRs fantasma." An unknown id returns `{ deleted: false }` and changes nothing. A failure rolls back every change.
 
-S5. A recomputed record that points to a different set takes that set's `completedAt` as `achievedAt`: the record was achieved when the set was lifted, not when something else was deleted. A record whose set survives with the same value is left untouched.
+S5. A recomputed record that points to a different set takes that set's `completedAt` as `achievedAt`: the record was achieved when the set was lifted, not when something else was deleted. A record whose set survives with the same value is left untouched. Only sets of finished sessions hold a record, in `recomputeForSession` and in the rebuild alike: a set of an open session can still be corrected or deleted, and neither path rebuilds records (L7).
 
 S6. Several sessions may be open at once: `startSession()` always opens a new session; `repeatSession()` no longer refuses while another session is open (the source must still be finished); `updateSet()` accepts a set of any open session and still rejects a set of a finished session. `getActiveSession()` keeps returning the newest open session.
 
 S7. `WorkoutScreen({ sessionId })` loads with `getById` and falls back to `getActiveSession()` only when there is no id; `app/workout/[id].tsx` passes `useLocalSearchParams().id`. A finished session is not workable there: it shows the same empty state as no session. The exercise picker is opened for that session (`/exercise-picker?sessionId=<id>`) and adds exercises, custom exercises and routines to it, not to the newest open session. Test: two open sessions, opening the second shows the second, and the picker opened from it adds to it.
 
-S8. Hoy: the primary CTA is always `Empezar entrenamiento`. "En curso" lists up to 5 open sessions (start time, exercise count, set count); tapping navigates to `/workout/[id]`; a 56dp `⋯` control opens a sheet with `Eliminar entrenamiento`, confirmed with real numbers: "Se borran 5 ejercicios y 12 series. No se puede deshacer." "Recientes" lists the last 5 finished (date, duration, sets, volume); tapping opens the detail. `Todavía no hay series` shows only when there is no session at all. With no open session the "En curso" block does not exist.
+S8. Hoy: the primary CTA is always `Empezar entrenamiento`. "En curso" lists up to 5 open sessions (start time, exercise count, set count); tapping navigates to `/workout/[id]`; a 56dp `⋯` control opens a sheet with `Eliminar entrenamiento`, confirmed with real numbers: "Se borran 5 ejercicios y 12 series. No se puede deshacer." "Recientes" lists the last 5 finished (date, duration, sets, volume); tapping opens the detail. `Todavía no hay series` shows only when there is no session at all. With no open session the "En curso" block does not exist. With more than 5 open, a `Ver todas (N)` row leads to Historial, which lists the open sessions first (D1, L6). The existing `Repetir último` control on Hoy is unchanged.
 
-S9. `app/session/[id]` is a read-only detail: date, real duration, sets, volume, and per exercise `peso × reps` with the PR mark. Back is always visible. Nothing is editable.
+S9. `app/session/[id]` is a read-only detail: date, real duration, sets, volume, and per exercise `peso × reps` with the PR mark. Back is always visible. Nothing is editable. `Repetir` lives here (D2, L6): it opens a new session cloned from this one with `repeatSession` and navigates to `/workout/[id]`.
 
 S10. Out of scope: editing or deleting sets of a finished session, progress charts, a model-level limit on open sessions, session notes.
 
 ## Tasks
 
-- T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: `2f9f25f` (584 lines, about half tests; one unit because the rebuild and the delete share one transaction). Independent verify: running.
+- T1 — [S2-S6] Data: `getById`, `listOpenSessions`, `deleteSession` with PR rebuild, multi-open `startSession`/`repeatSession`/`updateSet`, in-memory SQLite tests. Route: inline. Risk: item 1. Commit: `2f9f25f` (584 lines, about half tests; one unit because the rebuild and the delete share one transaction). Independent verify: S2-S6 met; one medium defect fixed in a follow-up commit (L7).
 - T2 — [S7] Session route and exercise picker by id. Route: inline. Risk: none (no layout change; screens look the same with one session). Commit: see `git log --grep "T2 (S7)"`.
-- T3 — [S8] Hoy with two lists and deletion. Blocked on decisions D1 and D2 (L3). Commit: pending.
+- T3 — [S8] Hoy with two lists, deletion, and open sessions first in Historial. Commit: pending.
 - T4 — [S9] Session detail route and screen. Commit: pending.
 
 ## Log
@@ -43,3 +43,8 @@ L3 — Open decisions from the proposal: D1 more than 5 open sessions (recommend
 L4 — Gap found while reading the code: the proposal's P1 omitted that `startSession()` returns the open session instead of creating one, `repeatSession()` throws while one is open, and `updateSet()` only accepts the newest open session. Without changing them S1's first request cannot hold, so they join T1 as S6. Hoy today only calls `startSession()` and `repeatSession()` when no session is open, so the change is invisible until T3.
 
 L5 — Same gap in the exercise picker: `pick`, `handleCreateCustom` and `applyRoutineToActiveSession` add to `getActiveSession()`, so from session B they would write into the newest session A. S7 now covers the picker.
+
+L6 — Owner decisions (2026-11-05): D1 "Fila 'Ver todas (N)' (Recomendado)"; D2 "En el detalle de sesión (Recomendado)".
+
+L7 — Independent verify of `2f9f25f`: with several sessions open, a record could point at a set of a still-open session (finished 100×5, finished 110×5, open 150×5, delete the 110 session → `max_weight` 150 on the open set; correcting that set left a ghost record). Fixed by counting only sets of finished sessions; regression tests from the verifier added. Three older PR tests recomputed before closing the session, an order production never uses (`workout-screen.tsx` closes, then recomputes), and now close first.
+

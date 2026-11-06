@@ -283,4 +283,105 @@ describe('deleteSession (S4, S5)', () => {
     expect(await repos.pr.listByExercise(repos.press.id)).toEqual(before);
     repos.sqlite.close();
   });
+
+  it('leaves the database byte-identical for an unknown id', async () => {
+    const repos = await withRepos();
+    await sessionWith(repos, 0, repos.press.id, [[100, 5]]);
+    const before = repos.sqlite.serialize();
+
+    expect(await repos.session.deleteSession('se_missing')).toEqual({ deleted: false });
+
+    expect(repos.sqlite.serialize().equals(before)).toBe(true);
+    repos.sqlite.close();
+  });
+
+  it('rebuilds a tied record from the surviving equal set, dated when it was lifted', async () => {
+    const repos = await withRepos();
+    const a = await sessionWith(repos, 0, repos.press.id, [[100, 5]]);
+    await repos.session.completeSession(a.id);
+    await repos.pr.recomputeForSession(a.id);
+    const b = await sessionWith(repos, 60, repos.press.id, [[100, 5]]);
+    await repos.session.completeSession(b.id);
+    await repos.pr.recomputeForSession(b.id);
+
+    jest.setSystemTime(T0 + 999 * MINUTE);
+    await repos.session.deleteSession(a.id);
+
+    const records = await repos.pr.listByExercise(repos.press.id);
+    expect(records).toHaveLength(3);
+    for (const record of records) {
+      expect(record).toMatchObject({ setId: b.sets[0]?.id, achievedAt: b.sets[0]?.completedAt });
+    }
+    repos.sqlite.close();
+  });
+
+  it('drops the records when only warmups remain', async () => {
+    const repos = await withRepos();
+    const warmup = await repos.session.startSession();
+    const warmupExercise = await repos.session.addExerciseToSession(warmup.id, repos.press.id);
+    await repos.session.logSet({
+      sessionExerciseId: warmupExercise.id,
+      weightKg: 40,
+      reps: 10,
+      isWarmup: true,
+    });
+    await repos.session.completeSession(warmup.id);
+    const working = await sessionWith(repos, 60, repos.press.id, [[100, 5]]);
+    await repos.session.completeSession(working.id);
+    await repos.pr.recomputeForSession(working.id);
+
+    await repos.session.deleteSession(working.id);
+
+    expect(await repos.pr.listByExercise(repos.press.id)).toEqual([]);
+    repos.sqlite.close();
+  });
+
+  it('rolls back when deleting the sets fails', async () => {
+    const repos = await withRepos();
+    const doomed = await sessionWith(repos, 0, repos.press.id, [[100, 5]]);
+    repos.sqlite.exec(
+      `CREATE TRIGGER fail_set_delete BEFORE DELETE ON sets BEGIN SELECT RAISE(ABORT, 'boom'); END;`,
+    );
+    const before = repos.sqlite.serialize();
+
+    await expect(repos.session.deleteSession(doomed.id)).rejects.toThrow(/boom/);
+
+    expect(repos.sqlite.inTransaction).toBe(false);
+    expect(repos.sqlite.serialize().equals(before)).toBe(true);
+    repos.sqlite.close();
+  });
+
+  it('never points a record at a set of a session that is still open', async () => {
+    const repos = await withRepos();
+    const a = await sessionWith(repos, 0, repos.press.id, [[100, 5]]);
+    await repos.session.completeSession(a.id);
+    await repos.pr.recomputeForSession(a.id);
+    const b = await sessionWith(repos, 60, repos.press.id, [[110, 5]]);
+    await repos.session.completeSession(b.id);
+    await repos.pr.recomputeForSession(b.id);
+    await sessionWith(repos, 120, repos.press.id, [[150, 5]]);
+
+    await repos.session.deleteSession(b.id);
+
+    expect(byKind(await repos.pr.listByExercise(repos.press.id)).max_weight).toMatchObject({
+      value: 100,
+      setId: a.sets[0]?.id,
+    });
+    repos.sqlite.close();
+  });
+
+  it('ignores a heavier set of another open session when a session is finished', async () => {
+    const repos = await withRepos();
+    await sessionWith(repos, 0, repos.press.id, [[150, 5]]);
+    const finished = await sessionWith(repos, 60, repos.press.id, [[100, 5]]);
+    await repos.session.completeSession(finished.id);
+
+    await repos.pr.recomputeForSession(finished.id);
+
+    expect(byKind(await repos.pr.listByExercise(repos.press.id)).max_weight).toMatchObject({
+      value: 100,
+      setId: finished.sets[0]?.id,
+    });
+    repos.sqlite.close();
+  });
 });
