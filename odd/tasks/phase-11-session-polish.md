@@ -21,7 +21,7 @@ S6. Every change ships with tests that observe RED first. `npm run verify` stays
 
 - T1 — [S1 data, S3, S4] `listFinishedSessions`, transaction helper (quiet rollback), idle-first transaction, in-memory SQLite tests. Route: inline. Commit: see `git log --grep "T1 (S1, S3, S4)"`.
 - T2 — [S1 UI, S2] Hoy and Historial use `listFinishedSessions`; `Repetir último` guard and alert. The two tests that pinned the old widening now pin the finished-only read. Route: inline. Commit: see `git log --grep "T2 (S1, S2)"`.
-- T3 — [S5] Set-save alert on the workout screen. Route: inline. Commit: pending.
+- T3 — [S5] Set-save alert on the workout screen. Route: inline. Commit: see `git log --grep "T3 (S5)"`.
 
 ## Log
 
