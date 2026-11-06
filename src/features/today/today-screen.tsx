@@ -89,7 +89,7 @@ export function TodayScreen() {
   };
 
   const repeatLast = async () => {
-    if (!repositories || !data?.lastFinishedId || data.open.length > 0 || repeating) return;
+    if (!repositories || !data?.lastFinishedId || repeating) return;
     setRepeating(true);
     try {
       const session = await repositories.session.repeatSession(data.lastFinishedId);
@@ -127,7 +127,7 @@ export function TodayScreen() {
           <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
         </Pressable>
 
-        {data?.lastFinishedId && open.length === 0 ? (
+        {data?.lastFinishedId ? (
           <Button
             label="Repetir último"
             onPress={() => void repeatLast()}

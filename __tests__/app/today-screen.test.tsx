@@ -453,13 +453,17 @@ describe('TodayScreen', () => {
       expect(mockPush).toHaveBeenCalledWith('/workout/ses-repeat');
     });
 
-    it('is hidden while a session is open, as before', async () => {
+    it('is offered while other sessions are open, as long as one has finished', async () => {
       mockListOpenSessions.mockResolvedValue(openSessions(1));
       mockListRecentSessions.mockResolvedValue([finished]);
+      const user = userEvent.setup();
       await render(<TodayScreen />);
 
       await screen.findByTestId('today-open-sessions');
-      expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
+
+      expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
+      expect(mockPush).toHaveBeenCalledWith('/workout/ses-repeat');
     });
 
     it('is hidden when nothing has been finished', async () => {
