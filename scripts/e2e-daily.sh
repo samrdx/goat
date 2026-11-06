@@ -33,12 +33,23 @@ log() {
   echo "$line" | tee -a "$LOG"
 }
 
+# The system binary, never a wrapper from ~/.local/bin: this machine has one that
+# rewrites anything containing "·" as if it came from a coding agent, so the
+# notification never reaches the desktop as written.
+NOTIFY_BIN="${NOTIFY_BIN:-/usr/bin/notify-send}"
+
 notify() {
   local title="$1"
   local body="$2"
   local urgency="$3"
-  if command -v notify-send >/dev/null 2>&1; then
-    notify-send --urgency="$urgency" --app-name="Goat E2E" "$title" "$body" || true
+  if [ -x "$NOTIFY_BIN" ]; then
+    if "$NOTIFY_BIN" --urgency="$urgency" --app-name="Goat E2E" "$title" "$body" 2>>"$LOG"; then
+      log "notificación enviada: $title"
+    else
+      log "ERROR: no se pudo notificar ($NOTIFY_BIN)"
+    fi
+  else
+    log "ERROR: $NOTIFY_BIN no existe; no hay notificación"
   fi
 }
 
@@ -64,7 +75,7 @@ if [ "$("$ADB" get-state 2>/dev/null || true)" != "device" ]; then
     > "$LOG_DIR/emulator.log" 2>&1 &
   if ! timeout 180 "$ADB" wait-for-device; then
     log "ERROR: el emulador no apareció en 3 minutos"
-    notify "Goat E2E · no arrancó" "El emulador no apareció. Ver $LOG" critical
+    notify "Goat E2E: no arrancó" "El emulador no apareció. Ver $LOG" critical
     exit 1
   fi
   for _ in $(seq 1 90); do
@@ -89,7 +100,7 @@ fi
 
 if ! curl -sf -m 3 http://localhost:8081/status >/dev/null 2>&1; then
   log "ERROR: Metro no responde en 8081"
-  notify "Goat E2E · no arrancó" "Metro no responde. Ver $LOG" critical
+  notify "Goat E2E: no arrancó" "Metro no responde. Ver $LOG" critical
   exit 1
 fi
 
@@ -108,9 +119,9 @@ node scripts/e2e-history.mjs "$OUT/trace" "runs/$STAMP/index.html" --result "$RE
 
 # --- notify -----------------------------------------------------------------
 if [ "$RESULT" = "pass" ]; then
-  notify "Goat E2E · verde" "El loop completo pasó. Reporte: artifacts/e2e/index.html" normal
+  notify "Goat E2E: verde" "El loop completo pasó. Reporte: artifacts/e2e/index.html" normal
 else
-  notify "Goat E2E · rojo" "Falló el flujo. Ver artifacts/e2e/runs/$STAMP/index.html" critical
+  notify "Goat E2E: rojo" "Falló el flujo. Ver artifacts/e2e/runs/$STAMP/index.html" critical
 fi
 
 log "fin · $RESULT"
