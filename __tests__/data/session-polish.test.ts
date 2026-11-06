@@ -123,3 +123,77 @@ describe('closeAbandonedSessions opens no transaction when nothing is idle (S3)'
     expect(closed?.finishedAt).toBe(abandoned.set.completedAt);
   });
 });
+
+describe('every operation that writes in a transaction rolls back cleanly (S4)', () => {
+  const TABLES = [
+    'SELECT * FROM sessions ORDER BY id',
+    'SELECT * FROM session_exercises ORDER BY id',
+    'SELECT * FROM sets ORDER BY id',
+    'SELECT * FROM personal_records ORDER BY id',
+  ] as const;
+
+  function dump(repos: Repos) {
+    return TABLES.map((query) => repos.sqlite.prepare(query).all());
+  }
+
+  /**
+   * One trigger per operation, on the statement that operation actually runs.
+   * The SQL is literal so no identifier is ever interpolated.
+   */
+  const CASES = [
+    {
+      name: 'deleteSession',
+      create: [
+        `CREATE TRIGGER fail_delete_session BEFORE DELETE ON sessions BEGIN SELECT RAISE(ROLLBACK, 'cause'); END;`,
+        `CREATE TRIGGER fail_delete_session BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'cause'); END;`,
+      ],
+      drop: 'DROP TRIGGER fail_delete_session;',
+    },
+    {
+      name: 'repeatSession',
+      create: [
+        `CREATE TRIGGER fail_repeat_session BEFORE INSERT ON session_exercises BEGIN SELECT RAISE(ROLLBACK, 'cause'); END;`,
+        `CREATE TRIGGER fail_repeat_session BEFORE INSERT ON session_exercises BEGIN SELECT RAISE(ABORT, 'cause'); END;`,
+      ],
+      drop: 'DROP TRIGGER fail_repeat_session;',
+    },
+    {
+      name: 'closeAbandonedSessions',
+      create: [
+        `CREATE TRIGGER fail_close_abandoned BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ROLLBACK, 'cause'); END;`,
+        `CREATE TRIGGER fail_close_abandoned BEFORE UPDATE ON sessions BEGIN SELECT RAISE(ABORT, 'cause'); END;`,
+      ],
+      drop: 'DROP TRIGGER fail_close_abandoned;',
+    },
+  ] as const;
+
+  for (const testCase of CASES) {
+    for (const [index, trigger] of testCase.create.entries()) {
+      const mode = index === 0 ? 'ROLLBACK' : 'ABORT';
+      it(`${testCase.name} reports its own error and leaves every table intact (${mode})`, async () => {
+        const repos = await withRepos();
+        const source = await sessionWith(repos, 0, 100);
+        await repos.session.completeSession(source.id);
+        await sessionWith(repos, 60, 130, 2);
+        jest.setSystemTime(T0 + 72 * HOUR);
+        repos.sqlite.exec(trigger);
+        const before = dump(repos);
+        const run = () =>
+          testCase.name === 'deleteSession'
+            ? repos.session.deleteSession(source.id)
+            : testCase.name === 'repeatSession'
+              ? repos.session.repeatSession(source.id)
+              : repos.session.closeAbandonedSessions(12);
+
+        await expect(run()).rejects.toThrow(/cause/);
+
+        expect(repos.sqlite.inTransaction).toBe(false);
+        expect(dump(repos)).toEqual(before);
+
+        repos.sqlite.exec(testCase.drop);
+        await expect(run()).resolves.toBeDefined();
+        repos.sqlite.close();
+      });
+    }
+  }
+});
