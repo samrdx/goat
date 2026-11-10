@@ -1,6 +1,6 @@
 # Estado del proyecto Goat
 
-Última actualización: 2026-11-06. Punta: `main` en `4ba928e`, 122 commits. Último PR mergeado: #13.
+Última actualización: 2026-11-10. Punta: `main` en `0fbd4d6`. Último PR mergeado: #14.
 
 Este documento es de orientación: qué está hecho, qué está en vuelo y qué falta decidir.
 Las specs de cada slice viven en `odd/tasks/*.md` (en inglés, como el código).
@@ -9,14 +9,15 @@ Las specs de cada slice viven en `odd/tasks/*.md` (en inglés, como el código).
 
 | Rama | PR | Diff vs `main` | Estado |
 |---|---|---|---|
-| `main` | — | — | publicado hasta #13 |
-| `feat/phase-11-session-polish` | #14 | 10 archivos, +417/−68 = 485 líneas | PR abierto, punta |
+| `main` | — | — | publicado hasta #14 |
+| `docs/status-refresh` | #15 | 1 archivo, este documento | PR abierto |
 
-Ningún otro PR está abierto. Las ramas de las fases 5 a 10 siguen en el remoto pero ya están
-todas mergeadas en `main`: #6, #7, #8 (integración de las fases 5 a 8), #9, #10, #11, #12 y #13.
+El único PR abierto es este documento. Las ramas de las fases 5 a 11 siguen en el remoto y ya
+están todas mergeadas en `main`: #6, #7, #8 (integración de las fases 5 a 8), #9, #10, #11,
+#12, #13 y #14. La fase 11 se mergeó el 2026-11-10.
 
-Las ramas de agente apuntan todas a contenido que ya está en `main`:
-`samrdx/pi` a `4ba928e`, `samrdx/agy` a `647afa3`. No tienen trabajo ausente.
+Las ramas de agente apuntan a commits que ya son ancestros de `main`:
+`samrdx/pi` a `4ba928e` y `samrdx/agy` a `647afa3`. No tienen trabajo ausente.
 
 ## Abreviaturas de autoría
 
@@ -48,11 +49,13 @@ Verificado **en el emulador Android** (Pixel 7, dev client + Metro), no solo en 
 - Vibración por serie confirmada, vibración al terminar el descanso, pantalla despierta durante la sesión.
 - Explorador de programas con catálogo de 12 programas y fuente declarada.
 - Detalle de sesión por id, con error de lectura distinguido de un id que no existe.
+- Inicio e Historial leen solo entrenamientos terminados: `listFinishedSessions` reemplaza la lectura que antes se ensanchaba con la cantidad de sesiones abiertas.
 
 Verificado solo **en tests** (el dispositivo no lo puede discriminar):
 
 - Scope de `keep-awake`: el flag `KEEP_SCREEN_ON` aparece en la ventana incluso en Hoy y sin el hook montado, así que el emulador no sirve como prueba. Vale el test.
 - Los avisos de fallo (borrar, `Repetir`, guardar una serie) y las guardas contra doble toque: en el iPhone no se probaron.
+- Que un guardado fallido conserve el borrador, no arranque el descanso y no vibre.
 - El rollback de cada escritura transaccional, incluido el caso en que SQLite ya revirtió por su cuenta.
 
 ## Fases de `PLAN.md`
@@ -77,8 +80,8 @@ Baselines medidos, no estimados:
 
 | Árbol | Suites / tests |
 |---|---|
-| `main` en `4ba928e` | 41 suites / 278 tests, UI gate limpio |
-| `feat/phase-11-session-polish` en `f17e2e7` | 42 suites / 293 tests, UI gate limpio |
+| `main` en `0fbd4d6` (contenido de #14) | 42 suites / 293 tests, UI gate limpio |
+| `main` en `4ba928e`, antes de #14 | 41 suites / 278 tests, UI gate limpio |
 
 El UI gate (`scripts/lint-ui.mjs`) es duro a propósito: sin hex literals, sin geometría
 numérica cruda, sin SQLite en la capa UI, y todo `Pressable` con rol, label en español y testID.
@@ -88,9 +91,10 @@ Un worktree recién creado no tiene `node_modules`: sin `npm ci` ahí `npm run v
 
 ## En vuelo / próximo
 
-1. **#14 — pulido de sesión** (fase 11): lecturas de entrenamientos terminados, aviso cuando una serie no se guarda, guarda contra doble toque en `Repetir último`, helper único de transacción con rollback honesto. Verificado en su árbol; mergea el dueño.
-2. **Revisión nativa de #14 pendiente.** `review-b70b66af04693db3` quedó `unavailable` porque el relay del revisor agotó la cuota (`Claude quota exceeded`, reset 02:30 America/Santiago) antes de que ninguna lente enviara. No se reconoció nada ni se consumió autoridad: STATUS ofrece los mismos tres slots atados y se pueden colectar después del reset sin abrir un lineage nuevo.
-3. **Verificación en dispositivo** de los avisos y del doble toque, que hoy solo tienen cobertura de tests.
+1. **Nada de código en vuelo.** La fase 11 (#14: lecturas de entrenamientos terminados, aviso cuando una serie no se guarda, guarda contra doble toque en `Repetir último`, helper único de transacción con rollback honesto) se mergeó el 2026-11-10 y `main` quedó en `0fbd4d6`.
+2. **Verificación en dispositivo pendiente:** los avisos de fallo y las guardas contra doble toque solo tienen cobertura de tests; nadie los probó en el iPhone.
+3. **La revisión nativa de #14 quedó `unavailable` y se mergeó igual.** `review-b70b66af04693db3` no llegó a colectar ninguna lente porque el relay del revisor agotó la cuota (`Claude quota exceeded`, reset 02:30 America/Santiago). No se reconoció nada ni se consumió autoridad. Queda como el caso a repetir cuando haya cuota.
+4. **E2E:** el workflow de GitHub se retiró porque nunca logró levantar un emulador (`e8f2d60`). Hoy el loop se corre en esta máquina con `npm run e2e` y `npm run e2e:daily`, y el reporte se abre con `npm run e2e:history`.
 
 ## Decisiones abiertas
 
