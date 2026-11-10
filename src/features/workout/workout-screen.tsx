@@ -152,6 +152,8 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
       });
       void confirmSetFeedback();
     } catch {
+      // The set was not stored: say so instead of leaving the row looking saved.
+      Alert.alert('No se pudo guardar la serie', 'Volvé a intentarlo.');
       return;
     }
     updateDraft(exercise.id, { isWarmup: false });

@@ -32,20 +32,14 @@ export function HistoryScreen() {
         // Historial is where every open session can be reached, so it reads them all.
         const openCount = await repositories.session.countOpenSessions();
         const open = await repositories.session.listOpenSessions(openCount);
-        // The recent list includes the open sessions; widen it so they cannot
-        // push finished ones out of the window.
         const [loadedSessions, loadedRecords, catalogue] = await Promise.all([
-          repositories.session.listRecentSessions(SESSION_LIMIT + open.length),
+          repositories.session.listFinishedSessions(SESSION_LIMIT),
           repositories.pr.listRecent(RECORD_LIMIT),
           repositories.exercise.listAll(),
         ]);
         if (isCancelled()) return;
         setOpenSessions(open);
-        setSessions(
-          loadedSessions.filter(
-            (session) => session.finishedAt !== null && sessionSets(session).length > 0,
-          ),
-        );
+        setSessions(loadedSessions.filter((session) => sessionSets(session).length > 0));
         setRecords(loadedRecords);
         setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
       } catch {

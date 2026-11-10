@@ -16,6 +16,7 @@ jest.mock('expo-router', () => {
 });
 
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
+const mockListFinishedSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockCountOpenSessions = jest.fn<Promise<number>, []>();
 const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
@@ -44,6 +45,7 @@ const mockRepositories = {
     deleteSet: jest.fn(),
     completeSession: jest.fn(),
     listRecentSessions: mockListRecentSessions,
+    listFinishedSessions: mockListFinishedSessions,
     getLastSetsForExercise: jest.fn(),
     repeatSession: jest.fn(),
     updateSet: jest.fn(),
@@ -80,6 +82,10 @@ describe('HistoryScreen', () => {
     ]);
     mockListRecentPrs.mockResolvedValue([]);
     mockListOpenSessions.mockResolvedValue([]);
+    mockListFinishedSessions.mockImplementation(async (limit: number) => {
+      const rows = await mockListRecentSessions(limit);
+      return rows.filter((row) => row.finishedAt !== null).slice(0, limit);
+    });
     mockDeleteSession.mockResolvedValue({ deleted: true });
     // Default count: whatever the test made listOpenSessions return, read
     // without registering a call, so call-count assertions stay exact.
@@ -419,17 +425,18 @@ describe('HistoryScreen', () => {
       expect(screen.queryByTestId('history-empty-state')).toBeNull();
     });
 
-    it('asks for enough recent sessions that open ones cannot crowd out the finished', async () => {
+    it('reads the finished sessions it shows, whatever is open', async () => {
       mockListOpenSessions.mockResolvedValue([
         openSession('open-1', '2026-03-12T10:00:00.000Z'),
         openSession('open-2', '2026-03-11T10:00:00.000Z'),
       ]);
-      mockListRecentSessions.mockResolvedValue([]);
+      mockListFinishedSessions.mockResolvedValue([]);
 
       await render(<HistoryScreen />);
 
       await screen.findByTestId('history-open-sessions');
-      expect(mockListRecentSessions).toHaveBeenCalledWith(22);
+      expect(mockListFinishedSessions).toHaveBeenCalledWith(20);
+      expect(mockListRecentSessions).not.toHaveBeenCalled();
     });
 
     it('deletes an open session only after the confirmation and reloads', async () => {

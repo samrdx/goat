@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import type { Exercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { cancelRestFinished, scheduleRestFinished } from '@/features/workout/rest-notifications';
 import { WorkoutScreen } from '@/features/workout/workout-screen';
@@ -99,6 +100,7 @@ describe('WorkoutScreen', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockListAll.mockResolvedValue([
       {
         id: 'ex-bench',
@@ -152,6 +154,7 @@ describe('WorkoutScreen', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   it('renders exercise link button keeping Ant line and passes isWarmup to logSet when toggled in ValueSheet', async () => {
@@ -448,7 +451,7 @@ describe('WorkoutScreen', () => {
     expect(mockConfirmSetFeedback).toHaveBeenCalledTimes(1);
   });
 
-  it('does not call confirmSetFeedback when logSet rejects', async () => {
+  it('tells the lifter when logSet rejects, keeps the draft, and starts no rest or haptic', async () => {
     mockLogSet.mockRejectedValueOnce(new Error('Write failure'));
 
     await render(<WorkoutScreen />);
@@ -457,9 +460,16 @@ describe('WorkoutScreen', () => {
     await fireEvent.press(checkbox);
 
     await waitFor(() => {
-      expect(mockLogSet).toHaveBeenCalled();
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'No se pudo guardar la serie',
+        'Volvé a intentarlo.',
+      );
     });
     expect(mockConfirmSetFeedback).not.toHaveBeenCalled();
+    expect(scheduleRestFinished).not.toHaveBeenCalled();
+    // The draft keeps its values, so the lifter can simply press again.
+    expect(screen.getByRole('button', { name: 'Peso serie 1: 80 kg' })).toBeOnTheScreen();
+    expect(screen.getByText('Ant: 80 kg × 8')).toBeOnTheScreen();
   });
 
   it('calls restFinishedFeedback once when rest timer reaches zero from above, never on mount, and not twice for the same rest', async () => {

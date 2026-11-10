@@ -31,6 +31,8 @@ export interface SessionRepository {
   getById(sessionId: string): Promise<WorkoutSession | null>;
   /** Open sessions only, newest first, at most `limit`. */
   listOpenSessions(limit: number): Promise<WorkoutSession[]>;
+  /** Finished sessions only, newest first, at most `limit`. */
+  listFinishedSessions(limit: number): Promise<WorkoutSession[]>;
   /** How many sessions are open, without reading them. */
   countOpenSessions(): Promise<number>;
   /**

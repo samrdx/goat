@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
@@ -9,6 +9,30 @@ import type { AbandonedSessionsReport, LogSetInput, SessionRepository } from './
 
 function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Runs `work` inside one transaction on the shared connection.
+ *
+ * Drizzle's better-sqlite3 transaction is synchronous and expo-sqlite's is not,
+ * so the boundary is driven with plain statements both drivers share. A
+ * ROLLBACK that fails because SQLite already ended the transaction (a constraint
+ * with RAISE(ROLLBACK), a full disk) must not hide the error that caused it, so
+ * the rollback error is swallowed and the original one is rethrown.
+ */
+async function inTransaction(db: Database, work: () => Promise<void>): Promise<void> {
+  await db.run(sql.raw('BEGIN'));
+  try {
+    await work();
+    await db.run(sql.raw('COMMIT'));
+  } catch (error) {
+    try {
+      await db.run(sql.raw('ROLLBACK'));
+    } catch {
+      // SQLite already rolled back; the useful error is the one below.
+    }
+    throw error;
+  }
 }
 
 type SessionRow = typeof sessions.$inferSelect;
@@ -127,6 +151,16 @@ export function createSessionRepository(db: Database): SessionRepository {
       return hydrateSessions(db, rows);
     },
 
+    async listFinishedSessions(limit) {
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(isNotNull(sessions.finishedAt))
+        .orderBy(desc(sessions.startedAt))
+        .limit(limit);
+      return hydrateSessions(db, rows);
+    },
+
     async countOpenSessions() {
       const [row] = await db
         .select({ total: sql<number>`count(*)` })
@@ -160,16 +194,10 @@ export function createSessionRepository(db: Database): SessionRepository {
         .where(eq(sessionExercises.sessionId, sessionId));
       const exerciseIds = [...new Set(touched.map((exercise) => exercise.exerciseId))];
 
-      // Same driver constraint as `repeatSession`: plain statements, not db.transaction.
-      await db.run(sql.raw('BEGIN'));
-      try {
+      await inTransaction(db, async () => {
         await db.delete(sessions).where(eq(sessions.id, sessionId));
         await rebuildPersonalRecords(db, exerciseIds);
-        await db.run(sql.raw('COMMIT'));
-      } catch (error) {
-        await db.run(sql.raw('ROLLBACK'));
-        throw error;
-      }
+      });
 
       return { deleted: true };
     },
@@ -215,41 +243,53 @@ export function createSessionRepository(db: Database): SessionRepository {
       const bySession = new Map(activity.map((row) => [row.sessionId, row]));
       const now = Date.now();
 
-      // Same driver constraint as `deleteSession`: plain statements, not db.transaction.
-      await db.run(sql.raw('BEGIN'));
-      try {
-        for (const row of openRows) {
-          const stats = bySession.get(row.id);
-          const lastActivity = stats?.lastSetAt ?? row.startedAt;
-          if (!isIdleBeyond(lastActivity, now, idleHours)) {
-            continue;
-          }
-          if (Number(stats?.setCount ?? 0) === 0) {
-            await db.delete(sessions).where(eq(sessions.id, row.id));
-            report.discarded.push(row.id);
-            continue;
-          }
+      // Decide before writing: a launch with sessions open but none idle must not
+      // open a transaction, because a nested BEGIN would fail on the shared
+      // connection and leaving one open would block the next write.
+      const toDiscard: string[] = [];
+      const toClose: { id: string; lastActivity: string }[] = [];
+      for (const row of openRows) {
+        const stats = bySession.get(row.id);
+        const lastActivity = stats?.lastSetAt ?? row.startedAt;
+        if (!isIdleBeyond(lastActivity, now, idleHours)) {
+          continue;
+        }
+        if (Number(stats?.setCount ?? 0) === 0) {
+          toDiscard.push(row.id);
+          continue;
+        }
+        toClose.push({ id: row.id, lastActivity });
+      }
+
+      if (toDiscard.length === 0 && toClose.length === 0) {
+        return report;
+      }
+
+      await inTransaction(db, async () => {
+        for (const id of toDiscard) {
+          await db.delete(sessions).where(eq(sessions.id, id));
+          report.discarded.push(id);
+        }
+        for (const session of toClose) {
           await db
             .update(sessions)
-            .set({ finishedAt: lastActivity })
-            .where(eq(sessions.id, row.id));
-          report.closed.push(row.id);
+            .set({ finishedAt: session.lastActivity })
+            .where(eq(sessions.id, session.id));
+          report.closed.push(session.id);
         }
-
-        if (report.closed.length > 0) {
+        if (toClose.length > 0) {
           const touched = await db
             .select({ exerciseId: sessionExercises.exerciseId })
             .from(sessionExercises)
-            .where(inArray(sessionExercises.sessionId, report.closed));
-          await rebuildPersonalRecords(db, [
-            ...new Set(touched.map((exercise) => exercise.exerciseId)),
-          ]);
+            .where(
+              inArray(
+                sessionExercises.sessionId,
+                toClose.map((session) => session.id),
+              ),
+            );
+          await rebuildPersonalRecords(db, [...new Set(touched.map((row) => row.exerciseId))]);
         }
-        await db.run(sql.raw('COMMIT'));
-      } catch (error) {
-        await db.run(sql.raw('ROLLBACK'));
-        throw error;
-      }
+      });
 
       return report;
     },
@@ -391,10 +431,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         notes: null,
       };
 
-      // Drizzle's better-sqlite3 transaction is synchronous, while expo-sqlite is
-      // not, so the boundary is driven with plain statements the two drivers share.
-      await db.run(sql.raw('BEGIN'));
-      try {
+      await inTransaction(db, async () => {
         await db.insert(sessions).values(row);
         if (sourceExercises.length > 0) {
           await db.insert(sessionExercises).values(
@@ -407,11 +444,7 @@ export function createSessionRepository(db: Database): SessionRepository {
             })),
           );
         }
-        await db.run(sql.raw('COMMIT'));
-      } catch (error) {
-        await db.run(sql.raw('ROLLBACK'));
-        throw error;
-      }
+      });
 
       return hydrateSession(db, row);
     },

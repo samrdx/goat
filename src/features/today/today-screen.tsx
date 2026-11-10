@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
@@ -39,20 +39,19 @@ export function TodayScreen() {
   // State alone only blocks the next render; the ref blocks a second press in the same frame.
   const startingRef = useRef(false);
   const [repeating, setRepeating] = useState(false);
+  // State alone only blocks the next render; the ref blocks a second press in the same frame.
+  const repeatingRef = useRef(false);
 
   const load = useCallback(
     async (isCancelled: () => boolean) => {
       if (!repositories) return;
       try {
-        const [openCount, open] = await Promise.all([
+        const [openCount, open, finished] = await Promise.all([
           repositories.session.countOpenSessions(),
           repositories.session.listOpenSessions(OPEN_VISIBLE),
+          repositories.session.listFinishedSessions(RECENT_VISIBLE),
         ]);
-        // Open sessions are part of this list; ask for enough rows that they
-        // can never push the finished ones out of the window.
-        const loaded = await repositories.session.listRecentSessions(openCount + RECENT_VISIBLE);
         if (isCancelled()) return;
-        const finished = loaded.filter((session) => session.finishedAt !== null);
         setData({
           open,
           openCount,
@@ -95,12 +94,16 @@ export function TodayScreen() {
   };
 
   const repeatLast = async () => {
-    if (!repositories || !data?.lastFinishedId || repeating) return;
+    if (!repositories || !data?.lastFinishedId || repeatingRef.current) return;
+    repeatingRef.current = true;
     setRepeating(true);
     try {
       const session = await repositories.session.repeatSession(data.lastFinishedId);
       router.push(`/workout/${session.id}`);
+    } catch {
+      Alert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
     } finally {
+      repeatingRef.current = false;
       setRepeating(false);
     }
   };

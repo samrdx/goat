@@ -23,6 +23,7 @@ jest.mock('expo-router', () => {
 const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockCountOpenSessions = jest.fn<Promise<number>, []>();
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
+const mockListFinishedSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
 const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
@@ -48,6 +49,7 @@ const mockRepositories = {
     deleteSet: jest.fn(),
     completeSession: jest.fn(),
     listRecentSessions: mockListRecentSessions,
+    listFinishedSessions: mockListFinishedSessions,
     getLastSetsForExercise: jest.fn(),
     repeatSession: mockRepeatSession,
     updateSet: jest.fn(),
@@ -122,6 +124,10 @@ describe('TodayScreen', () => {
     jest.clearAllMocks();
     mockListOpenSessions.mockResolvedValue([]);
     mockListRecentSessions.mockResolvedValue([]);
+    mockListFinishedSessions.mockImplementation(async (limit: number) => {
+      const rows = await mockListRecentSessions(limit);
+      return rows.filter((row) => row.finishedAt !== null).slice(0, limit);
+    });
     // Default count: whatever the test made listOpenSessions return, read
     // without registering a call, so call-count assertions stay exact.
     mockCountOpenSessions.mockImplementation(async () => {
@@ -468,12 +474,14 @@ describe('TodayScreen', () => {
       expect(screen.queryByTestId('today-recent-session-open-1')).toBeNull();
     });
 
-    it('asks for enough recent sessions that open ones cannot crowd out the finished', async () => {
+    it('reads the five finished sessions it shows, whatever is open', async () => {
       mockListOpenSessions.mockResolvedValue(openSessions(3));
+      mockListFinishedSessions.mockResolvedValue([]);
       await render(<TodayScreen />);
 
       await screen.findByTestId('today-open-sessions');
-      expect(mockListRecentSessions).toHaveBeenCalledWith(8);
+      expect(mockListFinishedSessions).toHaveBeenCalledWith(5);
+      expect(mockListRecentSessions).not.toHaveBeenCalled();
     });
 
     it('does not exist when nothing has been finished', async () => {
@@ -560,6 +568,63 @@ describe('TodayScreen', () => {
 
       await screen.findByRole('button', { name: 'Empezar entrenamiento' });
       expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+    });
+  });
+
+  describe('finished reads and Repetir último hardening (S1, S2)', () => {
+    const finished = session('ses-finished', {
+      startedAt: '2026-10-20T10:00:00.000Z',
+      finishedAt: '2026-10-20T11:00:00.000Z',
+      exercises: threeSets,
+    });
+
+    it('reads finished sessions only, never widening the recent list by open ones', async () => {
+      mockListOpenSessions.mockResolvedValue(openSessions(3));
+      mockListFinishedSessions.mockResolvedValue([finished]);
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-open-sessions');
+
+      expect(mockListFinishedSessions).toHaveBeenCalledWith(5);
+      expect(mockListRecentSessions).not.toHaveBeenCalled();
+    });
+
+    it('starts one session when Repetir último is pressed twice in the same frame', async () => {
+      mockListFinishedSessions.mockResolvedValue([finished]);
+      await render(<TodayScreen />);
+
+      const button = await screen.findByRole('button', { name: 'Repetir último' });
+      await act(async () => {
+        button.props.onClick();
+        button.props.onClick();
+      });
+
+      await waitFor(() => {
+        expect(mockRepeatSession).toHaveBeenCalledTimes(1);
+      });
+      expect(mockPush).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the lifter when Repetir último fails and leaves the button usable', async () => {
+      mockListFinishedSessions.mockResolvedValue([finished]);
+      mockRepeatSession.mockRejectedValueOnce(new Error('db closed'));
+      await render(<TodayScreen />);
+
+      const user = userEvent.setup();
+      await user.press(await screen.findByRole('button', { name: 'Repetir último' }));
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenCalledWith(
+          'No se pudo repetir el entrenamiento',
+          'Volvé a intentarlo.',
+        );
+      });
+      expect(mockPush).not.toHaveBeenCalled();
+
+      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
+      await waitFor(() => {
+        expect(mockRepeatSession).toHaveBeenCalledTimes(2);
+      });
     });
   });
 });
