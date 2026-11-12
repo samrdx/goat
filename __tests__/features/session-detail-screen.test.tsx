@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
 import { formatSessionDate } from '@/features/history/session-format';
 import { SessionDetailScreen } from '@/features/session-detail/session-detail-screen';
+import { appAlert } from '@/ui/app-alert';
 import { size } from '@/ui/theme';
 
 const mockPush = jest.fn();
@@ -179,6 +180,7 @@ describe('SessionDetailScreen', () => {
   });
 
   it('tells the lifter when repeating fails, stays on the detail and lets them retry', async () => {
+    const appAlertSpy = jest.spyOn(appAlert, 'alert');
     mockRepeatSession.mockRejectedValueOnce(new Error('boom'));
     const user = userEvent.setup();
     await render(<SessionDetailScreen sessionId="session-1" />);
@@ -186,12 +188,12 @@ describe('SessionDetailScreen', () => {
     await user.press(await screen.findByRole('button', { name: 'Repetir entrenamiento' }));
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(
+      expect(appAlertSpy).toHaveBeenCalledWith(
         'No se pudo repetir el entrenamiento',
         'Volvé a intentarlo.',
       );
     });
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(appAlertSpy).toHaveBeenCalledTimes(1);
     expect(mockPush).not.toHaveBeenCalled();
     const again = screen.getByRole('button', { name: 'Repetir entrenamiento' });
     expect(again).toBeEnabled();
@@ -202,7 +204,7 @@ describe('SessionDetailScreen', () => {
     await waitFor(() => {
       expect(mockPush).toHaveBeenCalledWith('/workout/session-new');
     });
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(appAlertSpy).toHaveBeenCalledTimes(1);
   });
 
   it('repeats a single session when Repetir is pressed twice in the same frame', async () => {

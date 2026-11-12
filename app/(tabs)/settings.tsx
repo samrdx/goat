@@ -2,7 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { importBackup, parseBackup } from '@/data/backup';
@@ -11,6 +11,7 @@ import { useDatabase } from '@/data/provider';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
 import { exportBackupFile } from '@/features/settings/export-backup';
 import { RestDurationRow } from '@/features/settings/rest-duration-row';
+import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 interface RowProps {
@@ -59,7 +60,7 @@ export default function SettingsScreen() {
         await repositories.settings.setDefaultRestSeconds(next);
       } catch (cause) {
         setRestSeconds(previous);
-        Alert.alert(
+        appAlert.alert(
           'No se pudo guardar el descanso',
           cause instanceof Error ? cause.message : 'Error desconocido',
         );
@@ -90,7 +91,7 @@ export default function SettingsScreen() {
     try {
       await exportBackupFile(getDatabase().db);
     } catch (cause) {
-      Alert.alert(
+      appAlert.alert(
         'No se pudo exportar',
         cause instanceof Error ? cause.message : 'Error desconocido',
       );
@@ -108,7 +109,7 @@ export default function SettingsScreen() {
       const raw = await new File(picked.assets[0].uri).text();
       const backup = parseBackup(raw);
 
-      Alert.alert(
+      appAlert.alert(
         'Reemplazar todo el historial',
         'El respaldo borra las sesiones y ejercicios actuales y pone los del archivo. No se puede deshacer.',
         [
@@ -123,12 +124,12 @@ export default function SettingsScreen() {
                   if (repositories) {
                     setCatalogue((await repositories.exercise.listAll()).length);
                   }
-                  Alert.alert(
+                  appAlert.alert(
                     'Respaldo importado',
                     'Reabrí la app para ver el historial restaurado.',
                   );
                 } catch (cause) {
-                  Alert.alert(
+                  appAlert.alert(
                     'No se pudo importar',
                     cause instanceof Error ? cause.message : 'Error desconocido',
                   );
@@ -139,7 +140,10 @@ export default function SettingsScreen() {
         ],
       );
     } catch (cause) {
-      Alert.alert('Archivo inválido', cause instanceof Error ? cause.message : 'Error desconocido');
+      appAlert.alert(
+        'Archivo inválido',
+        cause instanceof Error ? cause.message : 'Error desconocido',
+      );
     }
   }, [repositories]);
 
@@ -211,6 +215,7 @@ export default function SettingsScreen() {
           <Text style={styles.galleryLinkHint}>Design system en el dispositivo</Text>
         </Pressable>
       </View>
+      <AppAlertHost />
     </SafeAreaView>
   );
 }

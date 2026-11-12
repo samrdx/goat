@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
@@ -13,6 +13,7 @@ import {
   sessionSets,
   setCountLabel,
 } from '@/features/history/session-format';
+import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button, Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { DeleteSessionSheet } from './delete-session-sheet';
@@ -101,7 +102,7 @@ export function TodayScreen() {
       const session = await repositories.session.repeatSession(data.lastFinishedId);
       router.push(`/workout/${session.id}`);
     } catch {
-      Alert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
+      appAlert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
     } finally {
       repeatingRef.current = false;
       setRepeating(false);
@@ -229,6 +230,7 @@ export function TodayScreen() {
         onConfirm={() => void deletion.confirm()}
         onClose={deletion.cancel}
       />
+      <AppAlertHost />
     </SafeAreaView>
   );
 }

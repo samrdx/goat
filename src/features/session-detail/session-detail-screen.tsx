@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useDatabase } from '@/data/provider';
 import type { PersonalRecord, WorkoutSession } from '@/domain/types';
@@ -11,6 +11,7 @@ import {
   sessionSets,
   setCountLabel,
 } from '@/features/history/session-format';
+import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
@@ -99,7 +100,7 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
       router.push(`/workout/${next.id}`);
     } catch {
       // Stay on the detail; the button is free to try again.
-      Alert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
+      appAlert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
     } finally {
       repeatingRef.current = false;
       setRepeating(false);
@@ -175,6 +176,7 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
         disabled={repeating}
         testID="session-detail-repeat"
       />
+      <AppAlertHost />
     </ScrollView>
   );
 }

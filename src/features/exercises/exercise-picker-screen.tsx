@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
   Image,
   Modal,
@@ -22,6 +21,7 @@ import {
   type RoutineTemplate,
 } from '@/features/routines/routines-data';
 import { RoutinesHub } from '@/features/routines/routines-hub';
+import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button, ExerciseAvatarIcon, SearchIcon } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import {
@@ -143,7 +143,7 @@ export function ExercisePickerScreen({ sessionId }: ExercisePickerScreenProps = 
       const result = await applyRoutineToActiveSession(repositories, routine, active.id);
       router.back();
       if (result.skipped.length > 0) {
-        Alert.alert(
+        appAlert.alert(
           'Rutina aplicada parcialmente',
           `No están en tu catálogo: ${result.skipped.join(', ')}`,
         );
@@ -560,6 +560,7 @@ export function ExercisePickerScreen({ sessionId }: ExercisePickerScreenProps = 
           </View>
         </View>
       </Modal>
+      <AppAlertHost />
     </SafeAreaView>
   );
 }

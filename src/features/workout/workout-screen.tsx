@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
@@ -12,6 +12,7 @@ import {
   type RoutineTemplate,
 } from '@/features/routines/routines-data';
 import { RoutinesHub } from '@/features/routines/routines-hub';
+import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
@@ -153,7 +154,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
       void confirmSetFeedback();
     } catch {
       // The set was not stored: say so instead of leaving the row looking saved.
-      Alert.alert('No se pudo guardar la serie', 'Volvé a intentarlo.');
+      appAlert.alert('No se pudo guardar la serie', 'Volvé a intentarlo.');
       return;
     }
     updateDraft(exercise.id, { isWarmup: false });
@@ -196,7 +197,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
 
   const confirmRemove = (exercise: SessionExercise) => {
     const name = names[exercise.exerciseId] ?? 'este ejercicio';
-    Alert.alert(
+    appAlert.alert(
       'Quitar ejercicio',
       `Se borran las series registradas de ${name}. Las series ya guardadas en sesiones anteriores no se tocan.`,
       [
@@ -221,7 +222,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     await load();
 
     if (result.skipped.length > 0) {
-      Alert.alert(
+      appAlert.alert(
         'Rutina aplicada parcialmente',
         `No están en tu catálogo: ${result.skipped.join(', ')}`,
       );
@@ -528,6 +529,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         }}
         onClose={() => void closeEditing()}
       />
+      <AppAlertHost />
     </SafeAreaView>
   );
 }
