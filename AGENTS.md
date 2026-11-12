@@ -56,6 +56,7 @@ All project skills are installed as self-contained files in `.agents/skills/<ski
 
 ## 5. Pre-Flight Checklist for Every Agent
 
+- [ ] **Reply to the human in Spanish (Rioplatense), always — every agent, on every turn and every report.** Code, comments, tests, commit messages and PR titles stay in English; the conversation with the owner does not. This file being written in English is not an exception to that rule.
 - [ ] Verify current worktree (`pwd` and `git branch --show-current`) matches your assigned agent identity (`opencode`, `pi`, or `antigravity`).
 - [ ] Confirm every file you plan to touch falls inside your **Allowed Edit Surface** in Section 2.
 - [ ] Read the matching `SKILL.md` files from `.agents/skills/` (and `.atl/skill-registry.md` when delegating to subagents) before writing code.
