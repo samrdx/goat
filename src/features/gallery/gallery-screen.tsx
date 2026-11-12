@@ -142,6 +142,7 @@ export function GalleryScreen() {
           title={editing === 'reps' ? 'Repeticiones' : 'Peso'}
           value={editing === 'reps' ? rowReps : rowWeight}
           unit={editing === 'reps' ? 'reps' : 'kg'}
+          showWarmup
           warmup={rowWarmup}
           onWarmupChange={setRowWarmup}
           onValueChange={editing === 'reps' ? setRowReps : setRowWeight}

@@ -29,7 +29,7 @@ export function ValueSheet({
   unit,
   onValueChange,
   onClose,
-  showWarmup = true,
+  showWarmup = false,
   warmup = false,
   onWarmupChange,
   testID = 'value-sheet',

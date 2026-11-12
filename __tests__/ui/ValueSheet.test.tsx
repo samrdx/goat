@@ -3,7 +3,7 @@ import { ValueSheet } from '@/ui/components';
 import { color, size } from '@/ui/theme';
 
 describe('ValueSheet', () => {
-  it('renders the current value, steps it, closes once, and shows the warmup switch unchecked by default', async () => {
+  it('renders the current value, steps it, closes once, and omits the warmup switch by default', async () => {
     const onValueChange = jest.fn();
     const onClose = jest.fn();
 
@@ -20,10 +20,7 @@ describe('ValueSheet', () => {
 
     expect(screen.getByRole('header', { name: 'Peso' })).toBeOnTheScreen();
     expect(screen.getByText('100')).toHaveStyle({ fontVariant: ['tabular-nums'] });
-    expect(
-      screen.getByRole('switch', { name: 'Serie de calentamiento', checked: false }),
-    ).toBeOnTheScreen();
-    expect(screen.getByText('No cuenta para récords ni volumen')).toBeOnTheScreen();
+    expect(screen.queryByRole('switch', { name: 'Serie de calentamiento' })).not.toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Aumentar peso' }));
     expect(onValueChange).toHaveBeenCalledWith(102.5);
@@ -33,22 +30,6 @@ describe('ValueSheet', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('omits the warmup switch when showWarmup is false', async () => {
-    await render(
-      <ValueSheet
-        visible
-        title="Peso"
-        value={100}
-        unit="kg"
-        showWarmup={false}
-        onValueChange={jest.fn()}
-        onClose={jest.fn()}
-      />,
-    );
-
-    expect(screen.queryByRole('switch', { name: 'Serie de calentamiento' })).not.toBeOnTheScreen();
   });
 
   it('closes from the backdrop', async () => {
@@ -91,6 +72,7 @@ describe('ValueSheet', () => {
       checked: false,
     });
     expect(warmupSwitch).toBeOnTheScreen();
+    expect(screen.getByText('No cuenta para récords ni volumen')).toBeOnTheScreen();
     expect(warmupSwitch).toHaveStyle({
       minHeight: size.touchMin,
       backgroundColor: color.surface,
