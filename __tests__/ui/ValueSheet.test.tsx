@@ -72,6 +72,7 @@ describe('ValueSheet', () => {
       checked: false,
     });
     expect(warmupSwitch).toBeOnTheScreen();
+    expect(screen.getByText('No cuenta para récords ni volumen')).toBeOnTheScreen();
     expect(warmupSwitch).toHaveStyle({
       minHeight: size.touchMin,
       backgroundColor: color.surface,
@@ -99,6 +100,10 @@ describe('ValueSheet', () => {
       checked: true,
     });
     expect(checkedSwitch).toBeOnTheScreen();
+    expect(checkedSwitch).toHaveStyle({
+      borderColor: color.accent,
+      backgroundColor: color.accentSubtle,
+    });
     await fireEvent.press(checkedSwitch);
     expect(onWarmupChange).toHaveBeenCalledWith(false);
   });

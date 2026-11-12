@@ -88,6 +88,50 @@ describe('rollback never masks the original error (S4)', () => {
     expect(repos.sqlite.inTransaction).toBe(false);
     expect(await repos.session.getById(aborted.id)).not.toBeNull();
   });
+
+  it('reports a ROLLBACK that fails for any other reason, together with the cause', async () => {
+    const repos = await withRepos();
+    const aborted = await sessionWith(repos, 0, 100);
+    repos.sqlite.exec(
+      `CREATE TRIGGER abort_statement BEFORE DELETE ON sets BEGIN SELECT RAISE(ABORT, 'statement cause'); END;`,
+    );
+    // SQLite cannot be made to fail a ROLLBACK on demand, so the driver refuses it.
+    const prepare = repos.sqlite.prepare.bind(repos.sqlite);
+    repos.sqlite.prepare = ((source: string) => {
+      if (source === 'ROLLBACK') throw new Error('disk I/O error');
+      return prepare(source);
+    }) as typeof repos.sqlite.prepare;
+
+    const failure = repos.session.deleteSession(aborted.id);
+
+    await expect(failure).rejects.toThrow(/disk I\/O error/);
+    await expect(failure).rejects.toThrow(/statement cause/);
+    repos.sqlite.prepare = prepare;
+    repos.sqlite.exec('ROLLBACK');
+    repos.sqlite.close();
+  });
+
+  it('rolls back and reports the cause when COMMIT itself fails', async () => {
+    const repos = await withRepos();
+    const doomed = await sessionWith(repos, 0, 100);
+    // A trigger never fires on COMMIT, but a deferred foreign key is only checked
+    // there, and SQLite keeps the transaction open after refusing it.
+    repos.sqlite.exec(
+      `CREATE TRIGGER orphan_on_delete AFTER DELETE ON sessions BEGIN INSERT INTO session_exercises (id, session_id, exercise_id, position) VALUES ('orphan', 'missing_session', 'missing_exercise', 0); END;`,
+    );
+    repos.sqlite.pragma('defer_foreign_keys = ON');
+
+    await expect(repos.session.deleteSession(doomed.id)).rejects.toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+
+    expect(repos.sqlite.inTransaction).toBe(false);
+    expect(await repos.session.getById(doomed.id)).not.toBeNull();
+    expect(
+      repos.sqlite.prepare(`SELECT id FROM session_exercises WHERE id = 'orphan'`).all(),
+    ).toEqual([]);
+    repos.sqlite.close();
+  });
 });
 
 describe('closeAbandonedSessions opens no transaction when nothing is idle (S3)', () => {
