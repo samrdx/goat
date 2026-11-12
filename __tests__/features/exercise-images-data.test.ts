@@ -1,3 +1,4 @@
+import { Image } from 'react-native';
 import {
   FREE_EXERCISE_DB_BASE_URL,
   getExerciseImageUrls,
@@ -37,5 +38,28 @@ describe('exercise-images-data', () => {
   it('returns null for unknown or custom exercises gracefully', () => {
     expect(getExerciseImageUrls('Press vikingo inventado')).toBeNull();
     expect(getExerciseThumbnailUrl('Press vikingo inventado')).toBeNull();
+  });
+
+  it('prefers the bundled offline asset when asset resolution succeeds', () => {
+    const spy = jest
+      .spyOn(Image, 'resolveAssetSource')
+      .mockReturnValue({ uri: 'file:///bundled.jpg', width: 10, height: 10, scale: 1 });
+    const urls = getExerciseImageUrls('Press de banca');
+    expect(urls?.start).toBe('file:///bundled.jpg');
+    expect(urls?.end).toBe('file:///bundled.jpg');
+    expect(urls?.dbId).toBe('Barbell_Bench_Press_-_Medium_Grip');
+    spy.mockRestore();
+  });
+
+  it('falls back to the remote URL when asset resolution fails or yields no uri', () => {
+    // In jest the bundled asset cannot be resolved, which is exactly the
+    // fallback path a missing local asset takes in production.
+    const spy = jest.spyOn(Image, 'resolveAssetSource').mockReturnValue(undefined);
+    const urls = getExerciseImageUrls('Press de banca');
+    expect(urls?.start).toBe(
+      `${FREE_EXERCISE_DB_BASE_URL}/Barbell_Bench_Press_-_Medium_Grip/0.jpg`,
+    );
+    expect(urls?.end).toBe(`${FREE_EXERCISE_DB_BASE_URL}/Barbell_Bench_Press_-_Medium_Grip/1.jpg`);
+    spy.mockRestore();
   });
 });
