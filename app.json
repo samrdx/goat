@@ -9,6 +9,10 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0B0D",
     "newArchEnabled": true,
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
     "ios": {
       "bundleIdentifier": "com.samrdx.goat",
       "supportsTablet": false
