@@ -158,4 +158,52 @@ describe('createTransactionQueue', () => {
 
     expect(ran).toEqual(['BEGIN a', 'COMMIT a', 'BEGIN b', 'COMMIT b']);
   });
+
+  it('keeps waiters in arrival order and a queued transaction whole', async () => {
+    const { engine, ran } = recordingEngine();
+    const queue = createTransactionQueue(engine);
+    const pending: Promise<unknown>[] = [];
+
+    await queue.exclusive(async (tx) => {
+      await tx.execute('BEGIN 1', []);
+      pending.push(queue.shared.execute('S1', []));
+      pending.push(
+        queue.exclusive(async (second) => {
+          await second.execute('BEGIN 2', []);
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          await second.execute('COMMIT 2', []);
+        }),
+      );
+      pending.push(queue.shared.execute('S2', []));
+      await tx.execute('COMMIT 1', []);
+    });
+    await Promise.all(pending);
+
+    expect(ran).toEqual(['BEGIN 1', 'COMMIT 1', 'S1', 'BEGIN 2', 'COMMIT 2', 'S2']);
+  });
+
+  it('releases the connection when the body throws or the engine fails', async () => {
+    const ran: string[] = [];
+    const queue = createTransactionQueue({
+      async execute(sql) {
+        ran.push(sql);
+        if (sql === 'FAIL') throw new Error('engine fail');
+        return { columns: [], rows: [], changes: 0, last_insert_rowid: 0 };
+      },
+    });
+
+    await expect(
+      queue.exclusive(() => {
+        throw new Error('sync');
+      }),
+    ).rejects.toThrow('sync');
+    await expect(
+      queue.exclusive(async (tx) => {
+        await tx.execute('FAIL', []);
+      }),
+    ).rejects.toThrow('engine fail');
+    await queue.shared.execute('AFTER', []);
+
+    expect(ran).toEqual(['FAIL', 'AFTER']);
+  });
 });
