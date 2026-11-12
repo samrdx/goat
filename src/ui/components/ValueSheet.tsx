@@ -29,7 +29,7 @@ export function ValueSheet({
   unit,
   onValueChange,
   onClose,
-  showWarmup = false,
+  showWarmup = true,
   warmup = false,
   onWarmupChange,
   testID = 'value-sheet',
@@ -74,7 +74,10 @@ export function ValueSheet({
                 pressed ? styles.warmupRowPressed : null,
               ]}
             >
-              <Text style={styles.warmupLabel}>Serie de calentamiento</Text>
+              <View style={styles.warmupTextCopy}>
+                <Text style={styles.warmupLabel}>Serie de calentamiento</Text>
+                <Text style={styles.warmupCaption}>No cuenta para récords ni volumen</Text>
+              </View>
               <View style={[styles.switchTrack, isWarmup ? styles.switchTrackActive : null]}>
                 <View style={[styles.switchThumb, isWarmup ? styles.switchThumbActive : null]} />
               </View>
@@ -120,6 +123,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.md,
+    paddingVertical: space.xs,
     borderRadius: radius.md,
     borderWidth: size.hairline,
     borderColor: color.border,
@@ -127,17 +131,27 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   warmupRowActive: {
-    borderColor: color.inkSecondary,
+    borderColor: color.accent,
+    backgroundColor: color.accentSubtle,
   },
   warmupRowPressed: {
     backgroundColor: color.surfaceRaised,
   },
-  warmupLabel: {
+  warmupTextCopy: {
     flex: 1,
-    fontFamily: font.bodyMedium,
+    gap: space.xxs,
+  },
+  warmupLabel: {
+    fontFamily: font.bodySemibold,
     fontSize: fontSize.body,
     lineHeight: lineHeight.body,
     color: color.ink,
+  },
+  warmupCaption: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
   },
   switchTrack: {
     width: space.xxxl,
@@ -150,7 +164,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   switchTrackActive: {
-    borderColor: color.ink,
+    borderColor: color.accent,
     backgroundColor: color.surfaceRaised,
     alignItems: 'flex-end',
   },
@@ -161,6 +175,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.inkMuted,
   },
   switchThumbActive: {
-    backgroundColor: color.ink,
+    backgroundColor: color.accent,
   },
 });

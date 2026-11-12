@@ -178,6 +178,34 @@ describe('WorkoutScreen', () => {
     await fireEvent.press(warmupSwitch);
     await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
 
+    mockGetActiveSession.mockResolvedValueOnce({
+      id: 'session-1',
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: null,
+          sets: [
+            {
+              id: 'logged-set-1',
+              sessionExerciseId: 'se-1',
+              setNumber: 1,
+              weightKg: 80,
+              reps: 8,
+              rir: null,
+              isWarmup: true,
+              completedAt: '2026-01-01T10:05:00.000Z',
+            },
+          ],
+        },
+      ],
+    });
+
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Completar serie 1' }));
 
     await waitFor(() => {
@@ -189,6 +217,14 @@ describe('WorkoutScreen', () => {
       });
     });
     expect(mockUpdateSet).not.toHaveBeenCalled();
+
+    // Next draft row (set 2) must start with warmup unchecked (Option A)
+    const nextDraftWeight = await screen.findByRole('button', { name: 'Peso serie 2: 80 kg' });
+    await fireEvent.press(nextDraftWeight);
+    expect(
+      screen.getByRole('switch', { name: 'Serie de calentamiento', checked: false }),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Listo' }));
   });
 
   it('corrects a completed set via ValueSheet calling updateSet with only changed fields, reloads the session, and does not call logSet', async () => {

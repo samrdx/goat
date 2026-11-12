@@ -32,6 +32,7 @@ export function GalleryScreen() {
   const [reps, setReps] = useState(8);
   const [rowWeight, setRowWeight] = useState(100);
   const [rowReps, setRowReps] = useState(5);
+  const [rowWarmup, setRowWarmup] = useState(false);
   const [remaining, setRemaining] = useState(75);
   const [editing, setEditing] = useState<'weight' | 'reps' | null>(null);
 
@@ -141,6 +142,8 @@ export function GalleryScreen() {
           title={editing === 'reps' ? 'Repeticiones' : 'Peso'}
           value={editing === 'reps' ? rowReps : rowWeight}
           unit={editing === 'reps' ? 'reps' : 'kg'}
+          warmup={rowWarmup}
+          onWarmupChange={setRowWarmup}
           onValueChange={editing === 'reps' ? setRowReps : setRowWeight}
           onClose={() => setEditing(null)}
         />
