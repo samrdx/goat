@@ -1,83 +1,128 @@
-# Goat — Agentic Architecture & Multi-Worktree Operating Guide
+# Goat — Arquitectura agéntica y guía operativa multi-worktree
 
-Goat is a local-first, offline personal gym tracker built for two-tap set logging, automatic rest timers, and personal record tracking. It coordinates three living agents in dedicated Orca git worktrees (`opencode`, `pi`, and `antigravity`) separated by Clean Architecture boundaries so parallel work never collides on shared files.
+Goat es una app de gimnasio personal, local-first y offline: registrar una serie en dos toques, descanso automático y récords personales. Coordina tres agentes vivos (`opencode`, `pi` y `antigravity`) en worktrees de git dedicados, separados por fronteras de Clean Architecture, para que el trabajo en paralelo nunca choque en archivos compartidos.
 
-## 1. Project Overview & Stack
+Este documento está en español porque lo lee el dueño del proyecto. El código, los comentarios, los tests y los mensajes de commit van en inglés. Los títulos y descripciones de los PR van en español.
 
-| Layer | Choice | Notes |
+## 1. Resumen del proyecto y stack
+
+| Capa | Elección | Notas |
 |---|---|---|
-| Runtime & Language | Expo SDK 58 + TypeScript (`strict`) | Host runner uses Node 26 (`npm` / `npx`) on Linux (CachyOS) |
-| Routing | Expo Router (`app/**`) | File-based, typed routes |
-| Persistence | `expo-sqlite` + Drizzle ORM | Local-first offline storage; UI only consumes async repository interfaces |
-| UI & Motion | Custom tokens (`design/tokens/tokens.ts`), `@expo/ui`, Reanimated, `expo-haptics`, `expo-keep-awake` | Dark-only theme (`#0A0B0D` canvas, `#C6FF00` neon lime accent), >=56px hit targets |
-| Testing & Verification | Jest + React Native Testing Library + Maestro | Android (`adb` + emulator/device) is the primary build/test target; personal iPhone via Expo Go is the daily validation device |
+| Runtime y lenguaje | Expo SDK 58 + TypeScript (`strict`) | Node 26 (`npm` / `npx`) sobre Linux (CachyOS) |
+| Rutas | Expo Router (`app/**`) | Basadas en archivos, con rutas tipadas |
+| Persistencia nativa | `expo-sqlite` + Drizzle ORM | Almacenamiento local; la UI sólo consume las interfaces de repositorio |
+| Persistencia web | `drizzle-orm/sqlite-proxy` + `wa-sqlite` sobre OPFS | Asíncrona, sin `SharedArrayBuffer` ni cabeceras de aislamiento |
+| Web (PWA) | Export estático de Metro, salida SPA | `app.json` → `web.bundler: "metro"`, `output: "single"` |
+| UI y motion | Tokens propios (`design/tokens/tokens.ts`), `@expo/ui`, Reanimated, `expo-haptics`, `expo-keep-awake` | Tema sólo oscuro (`#0A0B0D`, acento lima `#C6FF00`), blancos de toque ≥ 56 px |
+| Testing | Jest + React Native Testing Library + Maestro | Android (`adb` + emulador o dispositivo) es el destino principal de build y prueba. Baseline: **42 suites / 295 tests** |
+| Destinos | APK propio de Android (JDK 21) + PWA instalada en iPhone | El iPhone es el dispositivo de uso diario; la PWA evita las cuentas de desarrollador |
 
-## 2. Multi-Agent Worktree Topology (Orca Living Agents)
+## 2. Topología de worktrees (un canónico y uno por agente)
 
-| Living Agent | Orca Worktree Path | Primary Branch / Slice | Allowed Edit Surface | Role & Subagent Scope |
+Un solo checkout canónico en `main` y un worktree por agente. Nadie escribe en el canónico: ahí trabaja Hermes desktop.
+
+| Agente | Worktree | Rama de trabajo | Superficie de edición permitida | Rol |
 |---|---|---|---|---|
-| `opencode` | `/home/samrdx/orca/projects/goat` | `main` / integration branches | `PLAN.md`, `AGENTS.md`, `odd/**`, `app/**`, `package.json`, `src/data/repositories/*.ts` (interfaces), E2E flows | Coordinator & Integrator: owns ODD task tracking, freezes repository/theme contracts on `main`, wires Expo Router screens in `app/**`, merges `pi` and `agy` branches, runs Android (`adb`/emulator) & iPhone (Expo Go) verification |
-| `pi` | `/home/samrdx/orca/workspaces/goat/pi` | `samrdx/pi` (`feat/data-*`) | `src/domain/**`, `src/data/**`, `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**` | Local Backend & Domain Owner: pure TypeScript domain logic (`pr.ts`, `volume.ts`), Drizzle SQLite schema & migrations, repository implementations, and in-memory SQLite unit tests. Zero UI edits |
-| `antigravity` | `/home/samrdx/orca/workspaces/goat/agy` | `samrdx/agy` (`feat/ui-*`) | `design/**`, `src/ui/**`, `src/features/**` (presentational components & hooks) | Design System & Mobile UI Owner: implements the 6 core primitives (`Button`, `Card`, `Stepper`, `SetRow`, `RestTimer`, `PRBadge`), Reanimated micro-interactions, and feature views against repository interfaces. Zero SQLite/schema edits |
+| — (canónico) | `/home/samrdx/Proyectos/goat` | `main` | Nadie edita acá; es el punto de referencia y lo que usa Hermes desktop | Verdad de integración |
+| `opencode` (OC) | `/home/samrdx/Proyectos/goat-opencode` | `worktree/opencode`, `web/*` (integración) | `AGENTS.md`, `odd/**`, `app/**`, `scripts/**`, `package.json`, `metro.config.js`, `src/data/repositories/*.ts` (sólo interfaces), flujos E2E | Coordinador e integrador: mantiene el seguimiento ODD, congela contratos de repositorio y tema en `main`, conecta las pantallas de Expo Router, mergea las ramas de `pi` y `agy`, y corre la verificación |
+| `pi` | `/home/samrdx/Proyectos/goat-pi` | `worktree/pi`, `web/3-db` | `src/domain/**`, `src/data/**` (implementaciones), `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**` | Dueño del dominio y del backend local: lógica pura en TypeScript, schema y migraciones de Drizzle, implementaciones de repositorio y sus tests en SQLite en memoria. Cero ediciones de UI |
+| `antigravity` (agy) | `/home/samrdx/Proyectos/goat-agy` | `worktree/agy`, `web/alerts` | `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`, `__tests__/features/**` | Dueño del sistema de diseño y de la UI: primitivas, microinteracciones con Reanimated y vistas de feature contra las interfaces de repositorio. Cero ediciones de SQLite o schema |
 
-### Why We Never Split by iOS vs Android
+### Cómo se operan los agentes
 
-Expo shares ~98% of its codebase across platforms. Assigning one agent to iOS and another to Android would force both agents to edit `src/ui/**`, `src/features/**`, and `app/**` simultaneously, causing continuous merge conflicts. Splitting by Clean Architecture boundaries (`data/domain` vs `design/ui/features` vs `app/integration`) guarantees zero file overlap across worktrees while keeping UI completely decoupled from SQLite.
+Los tres corren dentro de la app **herdr**, en el espacio `goat`: una pestaña por agente (`pi`, `agy`, `opencode`) y una pestaña `main` con el checkout canónico. Hermes desktop corre en paralelo sobre el canónico y no ocupa un panel de herdr.
 
-## 3. Contract-First Synchronization Protocol
+- Cada agente arranca su rama desde `origin/main`, no desde la rama de otro.
+- Un worktree recién creado **no tiene `node_modules`**: sin `npm ci` ahí, `npm run verify` falla con un `tsc: orden no encontrada` que no tiene nada que ver con el código.
+- La topología de git (crear, mover o borrar worktrees y ramas) la maneja el humano. Los agentes no corren `git worktree`.
+- `git push` va **sólo a la rama propia**. Nunca a `main`.
 
-1. **Freeze Contracts on `main`**: `opencode` defines or updates shared contracts (`design/tokens/tokens.ts`, `src/ui/theme.ts`, and `src/data/repositories/*.ts` interfaces) on `main` and fast-forwards `samrdx/pi` and `samrdx/agy` so all three worktrees start from the exact same commit SHA.
-2. **Parallel Worktree Execution**: `pi` (domain + Drizzle SQLite + data tests) and `antigravity` (design system primitives + feature UI + component tests) execute concurrently within their strict Allowed Edit Surfaces.
-3. **Integration & Device Verification**: `opencode` merges `samrdx/pi` and `samrdx/agy` into the integration branch / `main`, wires Expo Router routes in `app/**`, and runs Jest, Android (`adb`/emulator), and iPhone (Expo Go) verification.
-4. **Commit Authorship Labels**: every commit is labelled with the agent that worked it — `OC` (opencode), `pi` (pi), `agy` (antigravity). The label follows the slice owner declared in that task's `Route:` line in `odd/tasks/*.md`, never the person who ran `git push`: an inline slice is `OC` even when it touches `src/data/**`. The commit-by-commit map lives in `odd/STATUS.md` and appears as a prefix on the hash in a PR's `## Commits` section. It is never added to commit messages or PR titles, because `goat-pr` forbids attribution there.
+### Por qué no separamos por iOS y Android
 
-## 4. Project Skill Registry (`.agents/skills/`)
+Expo comparte cerca del 98 % del código entre plataformas. Asignar un agente a iOS y otro a Android obligaría a ambos a editar `src/ui/**`, `src/features/**` y `app/**` al mismo tiempo, con conflictos de merge continuos. Separar por fronteras de Clean Architecture (`data/domain` vs `design/ui/features` vs `app/integración`) garantiza cero solapamiento de archivos y mantiene la UI desacoplada de SQLite.
 
-All project skills are installed as self-contained files in `.agents/skills/<skill-name>/SKILL.md` so every git worktree shares the exact same skill set without broken symlinks. Living agents and their spawned subagents must load the matching `SKILL.md` before executing tasks in that domain:
+Lo mismo aplica al objetivo web: **no es una cuarta plataforma con su propio agente**, es una etapa más dentro de las mismas superficies.
 
-| Skill | Path | Primary Agents | Mandatory Trigger / When to Load |
-|---|---|---|---|
-| `goat-design` | `.agents/skills/goat-design/SKILL.md` | `antigravity`, `opencode` | Before writing or reviewing any Goat UI screen, primitive, style, token, or accessibility rule |
-| `design-mobile-apps` | `.agents/skills/design-mobile-apps/SKILL.md` | `antigravity`, `opencode` | Designing mobile app screens, exploring layouts, or translating mobile design specs into React Native |
-| `brainstorming` | `.agents/skills/brainstorming/SKILL.md` | `opencode`, `pi`, `antigravity` | Before creative ideation, new feature exploration, or component behavior design |
-| `vercel-react-native-skills` | `.agents/skills/vercel-react-native-skills/SKILL.md` | `antigravity`, `opencode` | Building React Native components, optimizing `FlashList` performance, or applying mobile best practices |
-| `animate-expo` | `.agents/skills/animate-expo/SKILL.md` | `antigravity` | Implementing Reanimated timers, spring/timing transitions, gesture handoffs, and `expo-haptics` feedback |
-| `expo-ui` | `.agents/skills/expo-ui/SKILL.md` | `antigravity`, `opencode` | Using `@expo/ui` native primitives (`BottomSheet`, pickers, switches, sliders, grouped lists) |
-| `expo-native-ui` | `.agents/skills/expo-native-ui/SKILL.md` | `antigravity`, `opencode` | Building native-feeling Expo screens, semantic colors, native controls, and responsive mobile layouts |
-| `expo-router` | `.agents/skills/expo-router/SKILL.md` | `opencode`, `antigravity` | Wiring file-based routes, tabs, dynamic segments (`workout/[id]`, `exercise/[id]`), modals, and navigation headers in `app/**` |
-| `expo-dev-client` | `.agents/skills/expo-dev-client/SKILL.md` | `opencode` | Building or configuring local Android development clients or troubleshooting native Expo runtime builds |
-| `expo-examples` | `.agents/skills/expo-examples/SKILL.md` | `opencode`, `pi`, `antigravity` | Referencing canonical `expo/examples` patterns when integrating SQLite, Reanimated, Router, or third-party SDKs |
-| `drizzle-orm-patterns` | `.agents/skills/drizzle-orm-patterns/SKILL.md` | `pi`, `opencode` | Defining `expo-sqlite` Drizzle schemas, indexes, relations, type-safe queries, transactions, and migrations |
-| `react-native-testing` | `.agents/skills/react-native-testing/SKILL.md` | `antigravity`, `pi`, `opencode` | Writing or fixing Jest + React Native Testing Library (`@testing-library/react-native`) component and hook tests |
-| `limrun-maestro-testing` | `.agents/skills/limrun-maestro-testing/SKILL.md` | `opencode` | Authoring, debugging, or executing Maestro YAML E2E flows |
-| `agent-browser` | `.agents/skills/agent-browser/SKILL.md` | `opencode`, `antigravity` | Automating browser checks, inspecting web previews/docs, or extracting reference UI data |
-| `find-skills` | `.agents/skills/find-skills/SKILL.md` | `opencode` | Discovering and installing additional skills into `.agents/skills/` via `npx skills` |
-| `goat-pr` | `.agents/skills/goat-pr/SKILL.md` | `antigravity`, `pi`, `opencode` | Mandatory: Preparing, verifying, and publishing Pull Requests in Spanish after explicit human authorization |
+## 3. Protocolo contract-first
 
-## 5. Pre-Flight Checklist for Every Agent
+1. **Congelar contratos en `main`.** `opencode` define o actualiza los contratos compartidos (`design/tokens/tokens.ts`, `src/ui/theme.ts`, las interfaces en `src/data/repositories/*.ts`) en `main`, y los otros dos arrancan desde ese mismo SHA.
+2. **Ejecución en paralelo.** `pi` (dominio, SQLite con Drizzle y tests de datos) y `antigravity` (sistema de diseño, UI de features y tests de componentes) trabajan a la vez dentro de sus superficies estrictas.
+3. **Integración y verificación.** `opencode` mergea las ramas en una rama de integración, corre `npm run verify` sobre el resultado y prepara el PR. **No abre ni mergea un PR sin aprobación humana explícita.**
+4. **Etiquetas de autoría.** Cada commit se rotula con el agente que lo trabajó: `OC`, `pi` o `agy`. La etiqueta sigue al dueño del slice declarado en la línea `Route:` de su `odd/tasks/*.md`, nunca a quien corrió `git push`: un slice inline es `OC` aunque toque `src/data/**`. El mapa commit por commit vive en `odd/STATUS.md` y aparece como prefijo del hash en la sección `## Commits` del PR. Nunca se agrega a los mensajes de commit ni a los títulos de PR, porque `goat-pr` prohíbe la atribución ahí.
 
-- [ ] Verify current worktree (`pwd` and `git branch --show-current`) matches your assigned agent identity (`opencode`, `pi`, or `antigravity`).
-- [ ] Confirm every file you plan to touch falls inside your **Allowed Edit Surface** in Section 2.
-- [ ] Read the matching `SKILL.md` files from `.agents/skills/` (and `.atl/skill-registry.md` when delegating to subagents) before writing code.
-- [ ] Never create or publish a Pull Request without explicit human approval. When authorized, invoke `goat-pr` and ensure all titles, descriptions, and Orca metadata are strictly in Spanish.
-- [ ] Never import `expo-sqlite` or Drizzle inside `src/ui/**`, `src/features/**`, or `app/**` — consume repository interfaces from `src/data/repositories/` only.
+## 4. Registro de skills del proyecto (`.agents/skills/`)
 
-## 6. Testing Contract
+Todas las skills del proyecto viven como archivos autocontenidos en `.agents/skills/<nombre>/SKILL.md`, así cada worktree comparte el mismo set sin symlinks roscados. Antes de ejecutar una tarea de ese dominio, el agente —y cualquier subagente que lance— carga el `SKILL.md` correspondiente:
 
-The full strategy lives in `docs/testing-strategy.md`. Non-negotiables for every agent:
+| Skill | Agentes | Cuándo cargarla |
+|---|---|---|
+| `goat-design` | `antigravity`, `opencode` | Antes de escribir o revisar cualquier pantalla, primitiva, estilo, token o regla de accesibilidad de Goat |
+| `design-mobile-apps` | `antigravity`, `opencode` | Al diseñar pantallas mobile, explorar layouts o traducir especificaciones de diseño a React Native |
+| `brainstorming` | `opencode`, `pi`, `antigravity` | Antes de ideación creativa, exploración de una feature nueva o diseño de comportamiento de un componente |
+| `vercel-react-native-skills` | `antigravity`, `opencode` | Al construir componentes React Native, optimizar `FlashList` o aplicar buenas prácticas mobile |
+| `animate-expo` | `antigravity` | Al implementar timers de Reanimated, transiciones spring/timing, gestos y feedback con `expo-haptics` |
+| `expo-ui` | `antigravity`, `opencode` | Al usar primitivas nativas de `@expo/ui` (BottomSheet, pickers, switches, sliders, listas agrupadas) |
+| `expo-native-ui` | `antigravity`, `opencode` | Al construir pantallas con sensación nativa, colores semánticos, controles nativos y layouts responsivos |
+| `expo-router` | `opencode`, `antigravity` | Al conectar rutas por archivo, tabs, segmentos dinámicos (`workout/[id]`, `exercise/[id]`), modales y headers en `app/**` |
+| `expo-dev-client` | `opencode` | Al construir o configurar un dev client de Android, o depurar builds nativos de Expo |
+| `expo-examples` | `opencode`, `pi`, `antigravity` | Al buscar patrones canónicos de `expo/examples` para SQLite, Reanimated, Router o SDKs de terceros |
+| `drizzle-orm-patterns` | `pi`, `opencode` | Al definir schemas, índices, relaciones, consultas tipadas, transacciones y migraciones de Drizzle con `expo-sqlite` |
+| `react-native-testing` | `antigravity`, `pi`, `opencode` | Al escribir o arreglar tests de componentes y hooks con Jest + RNTL |
+| `limrun-maestro-testing` | `opencode` | Al escribir, depurar o ejecutar flujos E2E de Maestro |
+| `agent-browser` | `opencode`, `antigravity` | Al automatizar verificaciones en navegador, inspeccionar previews o extraer datos de referencia de UI |
+| `find-skills` | `opencode` | Al descubrir e instalar skills adicionales en `.agents/skills/` con `npx skills` |
+| `goat-pr` | `antigravity`, `pi`, `opencode` | Obligatoria: preparar, verificar y publicar Pull Requests **en español**, después de autorización humana explícita |
 
-- Every interactive element ships `accessibilityRole` + `accessibilityLabel` (Spanish) + a kebab-case `testID` of the form `{screen-or-component}-{element}`.
-- RNTL queries prefer `getByRole` / `getByLabelText`; `getByTestId` is the last resort.
-- The agent that writes production code writes its tests in the same commit. `opencode` rejects a branch whose owner skipped tests instead of backfilling them.
-- Numeric text always asserts `fontVariant: ['tabular-nums']`.
-- `npm run verify` includes the deterministic UI gate (`npm run lint:ui`): no hex literals, no SQLite in the UI layer, no raw numeric geometry, and every `Pressable` with role, Spanish label and testID. Rule by rule in `docs/design-review.md`.
-- A UI change is not done because `npm run verify` passes. Capture the touched screens at three widths (`npm run design:capture -- <screen>`), judge them against the twelve checks in `docs/design-review.md`, and fix the three worst failures before merging. A screen nobody looked at is a defect, not a default.
+## 5. Checklist de pre-vuelo para cada agente
 
-## 7. Navigation & Flow Contract
+- [ ] **Respondé en español rioplatense, siempre: cada agente, cada turno, cada reporte.** El código, los comentarios, los tests y los mensajes de commit van en inglés; los títulos y descripciones de PR van en español. Que este documento esté en español no exime de la regla de los artefactos, y que el código esté en inglés no exime de la conversación.
+- [ ] Verificá que el worktree (`pwd` y `git branch --show-current`) coincida con tu identidad asignada (`opencode`, `pi` o `antigravity`).
+- [ ] Confirmá que cada archivo que pensás tocar cae dentro de tu **superficie de edición permitida** de la sección 2.
+- [ ] Si el worktree es nuevo, corré `npm ci` antes de cualquier verificación.
+- [ ] Leé los `SKILL.md` que correspondan de `.agents/skills/` antes de escribir código.
+- [ ] Nunca crees ni publiques un Pull Request sin aprobación humana explícita. Cuando la tengas, invocá `goat-pr` y asegurate de que títulos y descripciones estén en español.
+- [ ] Nunca importes `expo-sqlite` ni Drizzle dentro de `src/ui/**`, `src/features/**` o `app/**`: consumí sólo las interfaces de repositorio de `src/data/repositories/`.
 
-Full rules: `docs/ux-flow-rules.md`. Binding for every agent:
+## 6. Contrato de testing
 
-- **No dead ends.** Any route opened with `router.push` keeps its stack header with a back control, or renders its own visible close affordance. Hiding `headerShown` without one is a defect.
-- **Back never destroys work.** The active session lives in SQLite from the first set; leaving a screen must not discard it.
-- **Two taps to log, no typing to correct.** Confirming a set is one tap. Correcting a value opens the `ValueSheet`, which reuses `Stepper` with the current value pre-loaded.
-- **Inline controls must earn their space.** A control may be added to `SetRow` only if it keeps every target at 56dp inside the 64dp row at 411dp width. Today the row is already full.
+La estrategia completa vive en `docs/testing-strategy.md`. Lo no negociable para cada agente:
+
+- Todo elemento interactivo lleva `accessibilityRole` + `accessibilityLabel` (en español) + un `testID` en kebab-case con la forma `{pantalla-o-componente}-{elemento}`.
+- Las consultas de RNTL prefieren `getByRole` / `getByLabelText`; `getByTestId` es el último recurso.
+- El agente que escribe código de producción escribe sus tests en el mismo commit. `opencode` rechaza una rama cuyo dueño salteó tests en vez de completarlos después.
+- Todo texto numérico afirma `fontVariant: ['tabular-nums']`.
+- `npm run verify` incluye el UI gate determinista (`npm run lint:ui`): sin hex literales, sin SQLite en la capa de UI, sin geometría numérica cruda, y todo `Pressable` con rol, etiqueta en español y testID. Regla por regla en `docs/design-review.md`.
+- Baseline de referencia: **42 suites / 295 tests**. Un cambio no puede bajarlo.
+- Un cambio de UI no está terminado porque `npm run verify` pase. Capturá las pantallas tocadas en tres anchos (`npm run design:capture -- <pantalla>`), juzgalas contra las doce comprobaciones de `docs/design-review.md`, y arreglá las tres peores fallas antes de mergear. Una pantalla que nadie miró es un defecto, no un valor por defecto.
+
+## 7. Contrato de navegación y flujo
+
+Reglas completas: `docs/ux-flow-rules.md`. Obligatorias para cada agente:
+
+- **Sin callejones sin salida.** Toda ruta abierta con `router.push` conserva su header con control de volver, o renderiza su propio cierre visible. Ocultar `headerShown` sin eso es un defecto.
+- **Volver nunca destruye trabajo.** La sesión activa vive en SQLite desde la primera serie; salir de una pantalla no puede descartarla.
+- **Dos toques para registrar, cero tipeo para corregir.** Confirmar una serie es un toque. Corregir un valor abre el `ValueSheet`, que reutiliza `Stepper` con el valor actual precargado.
+- **Los controles inline tienen que ganarse el espacio.** Un control puede sumarse a `SetRow` sólo si mantiene cada blanco en 56 dp dentro de la fila de 64 dp a 411 dp de ancho. Hoy la fila ya está llena.
+
+## 8. Objetivo web (PWA en iPhone)
+
+El objetivo no es publicar en tiendas: es usar la app en el gimnasio desde el iPhone, **sin red y sin cuentas de desarrollador**. La PWA instalada en la pantalla de inicio es el único camino que cumple las tres condiciones.
+
+Etapas, cada una con su PR:
+
+| # | Etapa | Estado |
+|---|---|---|
+| 1 | Build web (Metro, SPA, wasm de SQLite entre los assets) | implementada, rama `web/1-build` |
+| 2 | Offline: service worker + fotos de ejercicio empaquetadas | en curso, rama `web/2-offline` |
+| 3 | Base de datos en el navegador | en curso, rama `web/3-db` |
+| 4 | Instalación en iPhone (manifest + iconos) | pendiente |
+| 5 | Pantalla encendida y aviso de descanso | pendiente |
+| 6 | Export/import desde el iPhone | pendiente |
+
+Antes de la 5 y la 6 va una unidad transversal: los **avisos de error** (`Alert.alert` no existe en web), en la rama `web/alerts`. Sin eso, un guardado fallido es invisible en el navegador.
+
+Decisiones ya tomadas, para no repetir el análisis:
+
+- **La base en web NO usa el camino síncrono de `expo-sqlite`.** Ese camino bloquea el hilo principal sobre un worker con `SharedArrayBuffer`, exige que el servidor mande `Cross-Origin-Opener-Policy` y `Cross-Origin-Embedder-Policy`, y **GitHub Pages no permite cabeceras propias**. Se verificó en un navegador real: el worker recibe `open` y nunca responde.
+- **La vía es `drizzle-orm/sqlite-proxy` + `wa-sqlite` sobre OPFS**, asíncrona y sin cabeceras especiales. Los repositorios y sus tests no se tocan: hablan drizzle, no el driver.
+- **`Alert.alert` no existe en web.** Todo aviso crítico necesita su implementación web; si no, el usuario no se entera de un guardado fallido.
