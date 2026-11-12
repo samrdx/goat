@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
-import type { Database } from '@/data/db';
+import { type Database, runExclusive } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
 import { isIdleBeyond } from '@/domain/session';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
@@ -12,7 +12,7 @@ function newId(prefix: string): string {
 }
 
 /**
- * Runs `work` inside one transaction on the shared connection.
+ * Runs `work` inside one transaction, as a unit, on the shared connection.
  *
  * Drizzle's better-sqlite3 transaction is synchronous and expo-sqlite's is not,
  * so the boundary is driven with plain statements both drivers share. A
@@ -22,21 +22,25 @@ function newId(prefix: string): string {
  * ROLLBACK failure leaves the connection in an unknown state, so it is reported
  * together with the original error instead of being swallowed.
  */
-async function inTransaction(db: Database, work: () => Promise<void>): Promise<void> {
-  await db.run(sql.raw('BEGIN'));
-  try {
-    await work();
-    await db.run(sql.raw('COMMIT'));
-  } catch (error) {
+async function inTransaction(db: Database, work: (tx: Database) => Promise<void>): Promise<void> {
+  // `tx` is the only handle the body may use: on web it owns the connection
+  // until COMMIT or ROLLBACK, and queries on `db` wait for it (see `runExclusive`).
+  await runExclusive(db, async (tx) => {
+    await tx.run(sql.raw('BEGIN'));
     try {
-      await db.run(sql.raw('ROLLBACK'));
-    } catch (rollbackError) {
-      if (!isNoActiveTransaction(rollbackError)) {
-        throw new TransactionRollbackError(error, rollbackError);
+      await work(tx);
+      await tx.run(sql.raw('COMMIT'));
+    } catch (error) {
+      try {
+        await tx.run(sql.raw('ROLLBACK'));
+      } catch (rollbackError) {
+        if (!isNoActiveTransaction(rollbackError)) {
+          throw new TransactionRollbackError(error, rollbackError);
+        }
       }
+      throw error;
     }
-    throw error;
-  }
+  });
 }
 
 /** Every message along an error's `cause` chain; Drizzle wraps the driver's error. */
@@ -226,9 +230,9 @@ export function createSessionRepository(db: Database): SessionRepository {
         .where(eq(sessionExercises.sessionId, sessionId));
       const exerciseIds = [...new Set(touched.map((exercise) => exercise.exerciseId))];
 
-      await inTransaction(db, async () => {
-        await db.delete(sessions).where(eq(sessions.id, sessionId));
-        await rebuildPersonalRecords(db, exerciseIds);
+      await inTransaction(db, async (tx) => {
+        await tx.delete(sessions).where(eq(sessions.id, sessionId));
+        await rebuildPersonalRecords(tx, exerciseIds);
       });
 
       return { deleted: true };
@@ -297,20 +301,20 @@ export function createSessionRepository(db: Database): SessionRepository {
         return report;
       }
 
-      await inTransaction(db, async () => {
+      await inTransaction(db, async (tx) => {
         for (const id of toDiscard) {
-          await db.delete(sessions).where(eq(sessions.id, id));
+          await tx.delete(sessions).where(eq(sessions.id, id));
           report.discarded.push(id);
         }
         for (const session of toClose) {
-          await db
+          await tx
             .update(sessions)
             .set({ finishedAt: session.lastActivity })
             .where(eq(sessions.id, session.id));
           report.closed.push(session.id);
         }
         if (toClose.length > 0) {
-          const touched = await db
+          const touched = await tx
             .select({ exerciseId: sessionExercises.exerciseId })
             .from(sessionExercises)
             .where(
@@ -319,7 +323,7 @@ export function createSessionRepository(db: Database): SessionRepository {
                 toClose.map((session) => session.id),
               ),
             );
-          await rebuildPersonalRecords(db, [...new Set(touched.map((row) => row.exerciseId))]);
+          await rebuildPersonalRecords(tx, [...new Set(touched.map((row) => row.exerciseId))]);
         }
       });
 
@@ -463,10 +467,10 @@ export function createSessionRepository(db: Database): SessionRepository {
         notes: null,
       };
 
-      await inTransaction(db, async () => {
-        await db.insert(sessions).values(row);
+      await inTransaction(db, async (tx) => {
+        await tx.insert(sessions).values(row);
         if (sourceExercises.length > 0) {
-          await db.insert(sessionExercises).values(
+          await tx.insert(sessionExercises).values(
             sourceExercises.map((exercise) => ({
               id: newId('sx'),
               sessionId: row.id,

@@ -70,8 +70,9 @@ async function execute(sql: string, params: readonly SqlValue[]): Promise<Engine
   return { columns, rows, changes, last_insert_rowid: lastInsertRowid };
 }
 
-// One statement at a time: a transaction from the main thread is a sequence of
-// requests, and nothing else may run between its BEGIN and its COMMIT.
+// One statement at a time, in arrival order. This orders statements only; it
+// cannot keep a transaction whole, because every request looks alike here.
+// That is done on the main thread by `transaction-queue.ts`.
 let queue: Promise<unknown> = Promise.resolve();
 
 self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
