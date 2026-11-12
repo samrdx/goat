@@ -18,7 +18,9 @@ function newId(prefix: string): string {
  * so the boundary is driven with plain statements both drivers share. A
  * ROLLBACK that fails because SQLite already ended the transaction (a constraint
  * with RAISE(ROLLBACK), a full disk) must not hide the error that caused it, so
- * the rollback error is swallowed and the original one is rethrown.
+ * that one case is ignored and the original error is rethrown. Any other
+ * ROLLBACK failure leaves the connection in an unknown state, so it is reported
+ * together with the original error instead of being swallowed.
  */
 async function inTransaction(db: Database, work: () => Promise<void>): Promise<void> {
   await db.run(sql.raw('BEGIN'));
@@ -28,10 +30,40 @@ async function inTransaction(db: Database, work: () => Promise<void>): Promise<v
   } catch (error) {
     try {
       await db.run(sql.raw('ROLLBACK'));
-    } catch {
-      // SQLite already rolled back; the useful error is the one below.
+    } catch (rollbackError) {
+      if (!isNoActiveTransaction(rollbackError)) {
+        throw new TransactionRollbackError(error, rollbackError);
+      }
     }
     throw error;
+  }
+}
+
+/** Every message along an error's `cause` chain; Drizzle wraps the driver's error. */
+function messageChain(error: unknown): string[] {
+  const messages: string[] = [];
+  let current: unknown = error;
+  while (current !== undefined && current !== null && messages.length < 8) {
+    messages.push(current instanceof Error ? current.message : String(current));
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return messages;
+}
+
+function isNoActiveTransaction(error: unknown): boolean {
+  return messageChain(error).some((message) => /no transaction is active/i.test(message));
+}
+
+/** A ROLLBACK that failed after `original` had already failed the transaction. */
+class TransactionRollbackError extends Error {
+  constructor(
+    readonly original: unknown,
+    readonly rollbackError: unknown,
+  ) {
+    super(
+      `ROLLBACK failed (${messageChain(rollbackError).join(': ')}) after: ${messageChain(original).join(': ')}`,
+    );
+    this.name = 'TransactionRollbackError';
   }
 }
 
