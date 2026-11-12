@@ -14,6 +14,9 @@
  * The pool holds exclusive handles, so a second tab of the app cannot open the
  * same database while the first one is alive; it fails loudly instead.
  */
+// Must run before wa-sqlite loads: see import-meta-shim.ts.
+import './import-meta-shim';
+
 import * as SQLite from 'wa-sqlite';
 import SQLiteESMFactory from 'wa-sqlite/dist/wa-sqlite.mjs';
 import wasmUrl from 'wa-sqlite/dist/wa-sqlite.wasm';
