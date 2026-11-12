@@ -2,6 +2,9 @@ type Scope = { __ExpoImportMetaRegistry?: { url: string } };
 
 const scope = globalThis as Scope;
 
+/** Read through a call so TypeScript does not keep the narrowing from `delete`. */
+const registry = () => scope.__ExpoImportMetaRegistry;
+
 afterEach(() => {
   delete scope.__ExpoImportMetaRegistry;
   jest.resetModules();
@@ -15,8 +18,8 @@ describe('import-meta-shim', () => {
       require('@/data/web/import-meta-shim');
     });
 
-    expect(scope.__ExpoImportMetaRegistry?.url).toBe(String(globalThis.location?.href ?? ''));
-    expect(typeof scope.__ExpoImportMetaRegistry?.url).toBe('string');
+    expect(registry()?.url).toBe(String(globalThis.location?.href ?? ''));
+    expect(typeof registry()?.url).toBe('string');
   });
 
   it('leaves an existing registry untouched', () => {
@@ -27,6 +30,6 @@ describe('import-meta-shim', () => {
       require('@/data/web/import-meta-shim');
     });
 
-    expect(scope.__ExpoImportMetaRegistry).toBe(existing);
+    expect(registry()).toBe(existing);
   });
 });
