@@ -2,27 +2,43 @@
  * Goat web shell service worker.
  *
  * Hand-written on purpose (no workbox dependency): the app is a local-first
- * SPA, so serving offline means precaching the app shell and keeping every
- * same-origin build asset it ever loaded.
+ * SPA, so serving offline means precaching the whole build, not just the
+ * shell. `npm run build:web` runs the export and then rewrites this file
+ * inside dist/ with the full build file list (BUILD_FILES) and a content
+ * build id (BUILD_ID). Until then this source version precaches the shell
+ * only, which is a degraded-but-working state.
  *
  * Strategies:
- * - Navigations: network first, cached shell on failure. Users online get the
- *   fresh build; in airplane mode the last shell keeps working.
- * - Everything else (hashed JS bundles, fonts, bundled exercise photos):
+ * - Navigations: network first, cached shell on failure. Users online get
+ *   the fresh build; in airplane mode the precached shell keeps working.
+ * - Everything else (hashed JS chunks, fonts, exercise photos, wasm):
  *   cache first. Hashed filenames make stale entries harmless, and a new
- *   build simply adds new entries on first use.
+ *   build carries a new cache name so a deploy replaces the previous one.
+ * - Remote fallbacks (e.g. free-exercise-db) stay online-only.
  */
-const SHELL_CACHE = 'goat-shell-v1';
-const RUNTIME_CACHE = 'goat-runtime-v1';
-const SHELL_ASSETS = ['/', '/index.html'];
+const BUILD_ID = '@goat-build-id@';
+const SHELL_CACHE_PREFIX = 'goat-shell-';
+const RUNTIME_CACHE_PREFIX = 'goat-runtime-';
+const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${BUILD_ID}`;
+const RUNTIME_CACHE = `${RUNTIME_CACHE_PREFIX}${BUILD_ID}`;
+// Replaced by scripts/apply-sw-manifest.mjs inside dist/ after the export.
+const BUILD_FILES = /* @goat-build-files */ [];
+
+async function precacheBuild() {
+  const cache = await caches.open(SHELL_CACHE);
+  // Individual puts, not addAll: one missing file must not abort the rest.
+  const urls = ['/index.html', ...BUILD_FILES];
+  await Promise.all(
+    urls.map((path) =>
+      cache.add(new Request(path, { cache: 'reload' })).catch((error) => {
+        console.warn(`[goat-sw] precache miss ${path}:`, error);
+      }),
+    ),
+  );
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(precacheBuild().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -32,7 +48,12 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== SHELL_CACHE && key !== RUNTIME_CACHE)
+            .filter(
+              (key) =>
+                (key.startsWith(SHELL_CACHE_PREFIX) || key.startsWith(RUNTIME_CACHE_PREFIX)) &&
+                key !== SHELL_CACHE &&
+                key !== RUNTIME_CACHE,
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -47,7 +68,6 @@ self.addEventListener('fetch', (event) => {
   }
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
-    // Remote fallbacks (e.g. free-exercise-db) stay online-only.
     return;
   }
 
