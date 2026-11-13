@@ -34,13 +34,22 @@
     <script>
       // Registers the hand-written web shell service worker (public/sw.js).
       // Expo CLI reads this file as the index.html template before falling
-      // back to its own, so the tag survives every export.
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {
-            // Offline caching is a progressive enhancement; ignore failures.
-          });
-        });
+      // back to its own, so the tag survives every export. Registration must
+      // survive late script execution: if `load` already fired, register
+      // immediately instead of waiting for an event that will never happen.
+      // Registering twice is harmless (same scope and script URL).
+      const registerGoatServiceWorker = () => {
+        if (!('serviceWorker' in navigator)) {
+          return;
+        }
+        navigator.serviceWorker
+          .register('/sw.js')
+          .catch((error) => console.warn('[goat-sw] registration failed:', error));
+      };
+      if (document.readyState === 'complete') {
+        registerGoatServiceWorker();
+      } else {
+        window.addEventListener('load', registerGoatServiceWorker);
       }
     </script>
   </body>
