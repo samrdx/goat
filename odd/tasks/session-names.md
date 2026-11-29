@@ -31,6 +31,8 @@ the browser.
 |---|---|---|---|---|
 | T1 | S1 | OC (inline, touches `src/data/**`) | `sessions.name` column + migration + `renameSession` repository method + hydration + backup compat, tests first | `0636c60` |
 | T2 | S1, S5 | agy | Rename affordance in Hoy (session cards) + named labels everywhere + "1 serie" typo | `c9373b7` |
+| T3 | S2 | agy/OC | Historial entry → detail verified on web; rename/repeat/delete reachable from detail | `6b8c8ef` |
+| T4 | S4 | OC | Playwright verify export/import on web; fix with platform split if broken | `a73c14c` |
 | T2 | S1, S5 | agy | Rename affordance in Hoy (session cards) + named labels everywhere + "1 serie" typo | — |
 | T3 | S2 | agy/OC | Historial entry → detail verified on web; rename/repeat/delete reachable from detail | — |
 | T4 | S4 | OC | Playwright verify export/import on web; fix with platform split if broken | — |

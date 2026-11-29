@@ -108,3 +108,59 @@ describe('ValueSheet', () => {
     expect(onWarmupChange).toHaveBeenCalledWith(false);
   });
 });
+
+describe('ValueSheet microloading', () => {
+  it('offers 2,5 / 1 / 0,5 steps for weights and none for reps', async () => {
+    await render(
+      <ValueSheet
+        visible
+        title="Peso"
+        value={100}
+        unit="kg"
+        onValueChange={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    const defaultOption = screen.getByRole('radio', { name: 'Paso 2,5 kg' });
+    expect(defaultOption).toBeOnTheScreen();
+    expect(defaultOption.props.accessibilityState?.selected).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Paso 1 kg' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Paso 0,5 kg' })).toBeOnTheScreen();
+
+    await render(
+      <ValueSheet
+        visible
+        title="Repeticiones"
+        value={8}
+        unit="reps"
+        onValueChange={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('radio', { name: /Paso / })).not.toBeOnTheScreen();
+  });
+
+  it('steps the weight by the selected microloading increment', async () => {
+    const onValueChange = jest.fn();
+    await render(
+      <ValueSheet
+        visible
+        title="Peso"
+        value={100}
+        unit="kg"
+        onValueChange={onValueChange}
+        onClose={jest.fn()}
+      />,
+    );
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Paso 0,5 kg' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Aumentar peso' }));
+    expect(onValueChange).toHaveBeenCalledWith(100.5);
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Paso 1 kg' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Aumentar peso' }));
+    expect(onValueChange).toHaveBeenCalledWith(101);
+  });
+});

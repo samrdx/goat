@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { color, font, fontSize, lineHeight, radius, size, space } from '../theme';
 import { Button } from './Button';
@@ -15,6 +16,19 @@ export interface ValueSheetProps {
   onWarmupChange?: (next: boolean) => void;
   testID?: string;
 }
+
+/** Microloading steps a lifter can pick while correcting a weight. */
+const WEIGHT_STEPS = [2.5, 1, 0.5] as const;
+const STEP_LABELS: Record<(typeof WEIGHT_STEPS)[number], string> = {
+  2.5: 'Paso 2,5 kg',
+  1: 'Paso 1 kg',
+  0.5: 'Paso 0,5 kg',
+};
+const STEP_TEST_IDS: Record<(typeof WEIGHT_STEPS)[number], string> = {
+  2.5: 'value-sheet-step-2-5',
+  1: 'value-sheet-step-1',
+  0.5: 'value-sheet-step-0-5',
+};
 
 /**
  * Bottom sheet for correcting a value that was already logged.
@@ -35,6 +49,8 @@ export function ValueSheet({
   testID = 'value-sheet',
 }: ValueSheetProps) {
   const isWarmup = Boolean(warmup);
+  const [weightStep, setWeightStep] = useState<(typeof WEIGHT_STEPS)[number]>(2.5);
+  const isWeight = unit === 'kg';
 
   const handleToggleWarmup = () => {
     onWarmupChange?.(!isWarmup);
@@ -59,8 +75,40 @@ export function ValueSheet({
             value={value}
             unit={unit}
             onValueChange={onValueChange}
+            step={isWeight ? weightStep : undefined}
             testID="value-sheet-stepper"
           />
+          {isWeight ? (
+            <View style={styles.stepRow} testID="value-sheet-steps">
+              {WEIGHT_STEPS.map((step) => {
+                const selected = weightStep === step;
+                return (
+                  <Pressable
+                    key={step}
+                    accessibilityRole="radio"
+                    accessibilityLabel={STEP_LABELS[step]}
+                    accessibilityState={{ selected }}
+                    testID={STEP_TEST_IDS[step]}
+                    onPress={() => setWeightStep(step)}
+                    style={({ pressed }) => [
+                      styles.stepOption,
+                      selected ? styles.stepOptionSelected : null,
+                      pressed ? styles.stepOptionPressed : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stepOptionText,
+                        selected ? styles.stepOptionTextSelected : null,
+                      ]}
+                    >
+                      {STEP_LABELS[step].replace('Paso ', '')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
           {showWarmup ? (
             <Pressable
               accessibilityRole="switch"
@@ -177,4 +225,23 @@ const styles = StyleSheet.create({
   switchThumbActive: {
     backgroundColor: color.accent,
   },
+  stepRow: { flexDirection: 'row', gap: space.xs },
+  stepOption: {
+    flex: 1,
+    minHeight: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  stepOptionSelected: { borderColor: color.accent, backgroundColor: color.surfaceRaised },
+  stepOptionPressed: { backgroundColor: color.surface },
+  stepOptionText: {
+    fontFamily: font.body,
+    fontSize: fontSize.body,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  stepOptionTextSelected: { color: color.accent, fontFamily: font.bodySemibold },
 });
