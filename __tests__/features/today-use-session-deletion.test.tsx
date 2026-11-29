@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import type { SessionRepository } from '@/data/repositories/session.repository';
 import type { WorkoutSession } from '@/domain/types';
 import { useSessionDeletion } from '@/features/today/use-session-deletion';
+import { appAlert } from '@/ui/app-alert';
 
 const target: WorkoutSession = {
   id: 'open-1',
@@ -26,6 +27,7 @@ describe('useSessionDeletion', () => {
   });
 
   it('alerts with the exact copy when the delete is rejected, and still reloads', async () => {
+    const appAlertSpy = jest.spyOn(appAlert, 'alert');
     const deleteSession = jest.fn().mockRejectedValue(new Error('db'));
     const onDeleted = jest.fn();
     const { result } = await renderHook(() =>
@@ -36,8 +38,8 @@ describe('useSessionDeletion', () => {
     await act(async () => result.current.confirm());
 
     expect(deleteSession).toHaveBeenCalledWith('open-1');
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
-    expect(Alert.alert).toHaveBeenCalledWith(
+    expect(appAlertSpy).toHaveBeenCalledTimes(1);
+    expect(appAlertSpy).toHaveBeenCalledWith(
       'No se pudo eliminar el entrenamiento',
       'Volvé a intentarlo.',
     );

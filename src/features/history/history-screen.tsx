@@ -9,6 +9,7 @@ import { sessionVolume } from '@/domain/volume';
 import { DeleteSessionSheet } from '@/features/today/delete-session-sheet';
 import { OpenSessionRow } from '@/features/today/open-session-row';
 import { useSessionDeletion } from '@/features/today/use-session-deletion';
+import { AppAlertHost } from '@/ui/app-alert';
 import { Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { formatSessionDate, formatSessionDuration, sessionSets } from './session-format';
@@ -261,6 +262,7 @@ export function HistoryScreen() {
         onConfirm={() => void deletion.confirm()}
         onClose={deletion.cancel}
       />
+      <AppAlertHost />
     </SafeAreaView>
   );
 }

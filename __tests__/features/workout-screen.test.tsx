@@ -3,6 +3,7 @@ import { Alert } from 'react-native';
 import type { Exercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { cancelRestFinished, scheduleRestFinished } from '@/features/workout/rest-notifications';
 import { WorkoutScreen } from '@/features/workout/workout-screen';
+import { appAlert } from '@/ui/app-alert';
 import { color } from '@/ui/theme';
 
 const mockPush = jest.fn();
@@ -488,6 +489,7 @@ describe('WorkoutScreen', () => {
   });
 
   it('tells the lifter when logSet rejects, keeps the draft, and starts no rest or haptic', async () => {
+    const appAlertSpy = jest.spyOn(appAlert, 'alert');
     mockLogSet.mockRejectedValueOnce(new Error('Write failure'));
 
     await render(<WorkoutScreen />);
@@ -496,16 +498,44 @@ describe('WorkoutScreen', () => {
     await fireEvent.press(checkbox);
 
     await waitFor(() => {
-      expect(Alert.alert).toHaveBeenCalledWith(
+      expect(appAlertSpy).toHaveBeenCalledWith(
         'No se pudo guardar la serie',
         'Volvé a intentarlo.',
       );
     });
+    expect(Alert.alert).toHaveBeenCalledWith('No se pudo guardar la serie', 'Volvé a intentarlo.');
     expect(mockConfirmSetFeedback).not.toHaveBeenCalled();
     expect(scheduleRestFinished).not.toHaveBeenCalled();
     // The draft keeps its values, so the lifter can simply press again.
     expect(screen.getByRole('button', { name: 'Peso serie 1: 80 kg' })).toBeOnTheScreen();
     expect(screen.getByText('Ant: 80 kg × 8')).toBeOnTheScreen();
+  });
+
+  it('asks for destructive confirmation before removing an exercise from the session', async () => {
+    const appAlertSpy = jest.spyOn(appAlert, 'alert');
+
+    await render(<WorkoutScreen />);
+
+    const removeButton = await screen.findByRole('button', { name: 'Quitar Press de banca' });
+    await fireEvent.press(removeButton);
+
+    expect(appAlertSpy).toHaveBeenCalledWith(
+      'Quitar ejercicio',
+      'Se borran las series registradas de Press de banca. Las series ya guardadas en sesiones anteriores no se tocan.',
+      expect.arrayContaining([
+        expect.objectContaining({ text: 'Cancelar', style: 'cancel' }),
+        expect.objectContaining({ text: 'Quitar', style: 'destructive' }),
+      ]),
+    );
+    expect(mockRepositories.session.removeExerciseFromSession).not.toHaveBeenCalled();
+
+    const buttons = appAlertSpy.mock.calls[0]?.[2];
+    const destructive = buttons?.find((b) => b.style === 'destructive');
+    await act(async () => {
+      destructive?.onPress?.();
+    });
+
+    expect(mockRepositories.session.removeExerciseFromSession).toHaveBeenCalledWith('se-1');
   });
 
   it('calls restFinishedFeedback once when rest timer reaches zero from above, never on mount, and not twice for the same rest', async () => {
