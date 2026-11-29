@@ -1,5 +1,6 @@
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import type { Equipment, MuscleGroup } from '../../domain/types';
+import { decorativeSvg } from '../svg-a11y';
 import { color } from '../theme';
 
 export interface SearchIconProps {
@@ -9,7 +10,7 @@ export interface SearchIconProps {
 
 export function SearchIcon({ size = 20, strokeColor = color.inkMuted }: SearchIconProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...decorativeSvg}>
       <Circle cx="11" cy="11" r="7" stroke={strokeColor} strokeWidth="2" />
       <Line
         x1="16.2"
@@ -33,7 +34,7 @@ export function EquipmentAvatarIcon({ equipment, size = 28 }: EquipmentAvatarIco
   switch (equipment) {
     case 'bodyweight':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Circle cx="16" cy="6" r="2.8" stroke={color.ink} strokeWidth="1.6" />
           <Path
             d="M11 11.5C12.5 10.5 19.5 10.5 21 11.5L19.5 19H12.5L11 11.5Z"
@@ -59,7 +60,7 @@ export function EquipmentAvatarIcon({ equipment, size = 28 }: EquipmentAvatarIco
 
     case 'barbell':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Line
             x1="3"
             y1="16"
@@ -78,7 +79,7 @@ export function EquipmentAvatarIcon({ equipment, size = 28 }: EquipmentAvatarIco
 
     case 'dumbbell':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Line
             x1="10"
             y1="16"
@@ -97,7 +98,7 @@ export function EquipmentAvatarIcon({ equipment, size = 28 }: EquipmentAvatarIco
 
     case 'machine':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Path
             d="M8 26V7H22V26"
             stroke={color.inkSecondary}
@@ -131,7 +132,7 @@ export function EquipmentAvatarIcon({ equipment, size = 28 }: EquipmentAvatarIco
 
     case 'cable':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Line
             x1="16"
             y1="4"
@@ -154,7 +155,7 @@ export function EquipmentAvatarIcon({ equipment, size = 28 }: EquipmentAvatarIco
 
     case 'other':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Circle cx="10" cy="16" r="2.2" fill={color.inkSecondary} />
           <Circle cx="16" cy="16" r="2.2" fill={color.accent} />
           <Circle cx="22" cy="16" r="2.2" fill={color.inkSecondary} />
@@ -175,7 +176,7 @@ export function MuscleAvatarIcon({ muscle, size = 28 }: MuscleAvatarIconProps) {
 
   if (isLower) {
     return (
-      <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+      <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
         <Path
           d="M10 6H22L23 13L21.5 28H17.5L16 15L14.5 28H10.5L9 13L10 6Z"
           stroke={color.inkSecondary}
@@ -211,7 +212,7 @@ export function MuscleAvatarIcon({ muscle, size = 28 }: MuscleAvatarIconProps) {
   }
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
       <Circle cx="16" cy="5.5" r="2.5" stroke={color.inkSecondary} strokeWidth="1.4" />
       <Path
         d="M10 9.5C12 8.5 20 8.5 22 9.5L20.5 24H11.5L10 9.5Z"
@@ -405,7 +406,7 @@ export function ExerciseAvatarIcon({
   switch (archetype) {
     case 'bench_press':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Flat bench & uprights */}
           <Line x1="5" y1="22" x2="25" y2="22" stroke={color.inkSecondary} strokeWidth="2.2" />
           <Line x1="9" y1="22" x2="9" y2="28" stroke={color.inkSecondary} strokeWidth="1.8" />
@@ -422,7 +423,7 @@ export function ExerciseAvatarIcon({
 
     case 'squat':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Barbell across upper back */}
           <Line x1="5" y1="10" x2="27" y2="10" stroke={color.inkSecondary} strokeWidth="1.8" />
           <Rect x="6.5" y="7" width="2.4" height="6" rx="0.8" fill={color.ink} />
@@ -443,7 +444,7 @@ export function ExerciseAvatarIcon({
 
     case 'deadlift':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Hinged torso & posterior chain */}
           <Circle cx="21" cy="8.5" r="2.2" fill={color.ink} />
           <Path
@@ -466,7 +467,7 @@ export function ExerciseAvatarIcon({
 
     case 'pullup_pulldown':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Overhead pull-up / lat bar */}
           <Line x1="4" y1="6" x2="28" y2="6" stroke={color.inkSecondary} strokeWidth="2" />
           <Path
@@ -489,7 +490,7 @@ export function ExerciseAvatarIcon({
 
     case 'row':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Circle cx="22" cy="9.5" r="2.2" fill={color.ink} />
           {/* Bent-over back highlighted */}
           <Path d="M11 15.5L20 11" stroke={color.accent} strokeWidth="3.4" strokeLinecap="round" />
@@ -512,7 +513,7 @@ export function ExerciseAvatarIcon({
 
     case 'shoulder_press':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Overhead dumbbells/bar */}
           <Rect x="5" y="4.5" width="4.5" height="2.6" rx="0.8" fill={color.ink} />
           <Rect x="22.5" y="4.5" width="4.5" height="2.6" rx="0.8" fill={color.ink} />
@@ -532,7 +533,7 @@ export function ExerciseAvatarIcon({
 
     case 'bicep_curl':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           <Circle cx="14" cy="6.5" r="2.3" fill={color.ink} />
           <Rect x="11" y="10" width="6.5" height="12" rx="2" fill={color.inkSecondary} />
           {/* Upper arm + highlighted bicep peak */}
@@ -551,7 +552,7 @@ export function ExerciseAvatarIcon({
 
     case 'tricep_extension':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* High cable pulley + rope pushdown */}
           <Line x1="21" y1="4" x2="21" y2="16" stroke={color.inkSecondary} strokeWidth="1.6" />
           <Circle cx="13.5" cy="7" r="2.2" fill={color.ink} />
@@ -564,7 +565,7 @@ export function ExerciseAvatarIcon({
 
     case 'leg_machine':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Angled sled / leg machine seat */}
           <Path
             d="M6 25L13 25L18 19"
@@ -596,7 +597,7 @@ export function ExerciseAvatarIcon({
 
     case 'core_plank':
       return (
-        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...decorativeSvg}>
           {/* Ground line */}
           <Line x1="4" y1="24" x2="28" y2="24" stroke={color.inkSecondary} strokeWidth="1.6" />
           <Circle cx="24.5" cy="14.5" r="2.1" fill={color.ink} />
@@ -642,7 +643,7 @@ export function ExerciseBodymapSvg({
   height = 140,
 }: ExerciseBodymapSvgProps) {
   return (
-    <Svg width={width} height={height} viewBox="0 0 220 140" fill="none" accessible={false}>
+    <Svg width={width} height={height} viewBox="0 0 220 140" fill="none" {...decorativeSvg}>
       {/* ================= FRONT ANATOMICAL FIGURE (left, x centered at 58) ================= */}
       <G>
         {/* Head */}
