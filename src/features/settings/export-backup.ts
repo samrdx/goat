@@ -28,3 +28,12 @@ export async function exportBackupFile(db: Database): Promise<string> {
   }
   return file.uri;
 }
+
+export interface PickedBackupAsset {
+  /** The cache copy the native document picker made of the chosen file. */
+  uri: string;
+}
+
+export async function readPickedBackup(asset: PickedBackupAsset): Promise<string> {
+  return new File(asset.uri).text();
+}
