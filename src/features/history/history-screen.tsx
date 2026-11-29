@@ -245,6 +245,19 @@ export function HistoryScreen() {
                           </View>
                         );
                       })}
+
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Ver detalle completo"
+                        testID={`history-session-detail-link-${session.id}`}
+                        onPress={() => router.push(`/session/${session.id}`)}
+                        style={({ pressed }) => [
+                          styles.detailLink,
+                          pressed ? styles.detailLinkPressed : null,
+                        ]}
+                      >
+                        <Text style={styles.detailLinkText}>Ver detalle completo</Text>
+                      </Pressable>
                     </View>
                   ) : null}
                 </View>
@@ -434,5 +447,19 @@ const styles = StyleSheet.create({
     fontSize: fontSize.callout,
     color: color.ink,
     fontVariant: ['tabular-nums'],
+  },
+  detailLink: {
+    minHeight: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  detailLinkPressed: { backgroundColor: color.surfaceRaised },
+  detailLinkText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.body,
+    color: color.ink,
   },
 });

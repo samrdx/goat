@@ -239,6 +239,24 @@ describe('HistoryScreen', () => {
     expect(namedCard).toHaveAccessibleName('Día de pecho, 1 ejercicio, 1 serie, 500 kg');
   });
 
+  it('opens the full detail from the expanded panel', async () => {
+    const user = userEvent.setup();
+    await render(<HistoryScreen />);
+
+    const card = await screen.findByRole('button', {
+      name: /Sesión del .+, 1 ejercicio, 3 series, 1000 kg/,
+    });
+    await user.press(card);
+
+    expect(await screen.findByTestId('history-session-detail-session-1')).toBeOnTheScreen();
+    const detailButton = await screen.findByRole('button', { name: 'Ver detalle completo' });
+    expect(detailButton).toHaveStyle({ minHeight: size.touchMin });
+
+    await user.press(detailButton);
+
+    expect(mockPush).toHaveBeenCalledWith('/session/session-1');
+  });
+
   it('measures duration to the last logged set, not to the moment the session was closed', async () => {
     mockListRecentSessions.mockResolvedValue([
       {

@@ -30,6 +30,7 @@ the browser.
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S1 | OC (inline, touches `src/data/**`) | `sessions.name` column + migration + `renameSession` repository method + hydration + backup compat, tests first | `0636c60` |
+| T2 | S1, S5 | agy | Rename affordance in Hoy (session cards) + named labels everywhere + "1 serie" typo | `c9373b7` |
 | T2 | S1, S5 | agy | Rename affordance in Hoy (session cards) + named labels everywhere + "1 serie" typo | — |
 | T3 | S2 | agy/OC | Historial entry → detail verified on web; rename/repeat/delete reachable from detail | — |
 | T4 | S4 | OC | Playwright verify export/import on web; fix with platform split if broken | — |
@@ -54,3 +55,9 @@ the browser.
   found in the same repro.
 - L3 — User selected all four proposed features: session names, Historial
   actions, backlog P2 (notes/microloading), web export/import robustness.
+- L4 — 2026-11-29: the delegated `gentle-ai-worker` failed twice with a
+  provider auth error before editing anything; T2 was implemented inline by
+  the parent session instead (RED at type level forced by the new
+  `onRename` prop, then behavioral tests). Slice boundary note: the branch
+  carries one commit per task (T1 `0636c60`, T2 `c9373b7`); publishing
+  decides between chained PRs per task or one PR with the boundary recorded.
