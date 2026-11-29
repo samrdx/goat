@@ -72,6 +72,7 @@ describe('ExercisePickerScreen', () => {
     ]);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -417,6 +418,7 @@ describe('ExercisePickerScreen', () => {
   it('adds to the session of its id, not the newest open one (S7)', async () => {
     mockGetById.mockResolvedValue({
       id: 'session-2',
+      name: null,
       startedAt: '2026-01-01T09:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -437,6 +439,7 @@ describe('ExercisePickerScreen', () => {
   it('writes nothing when its session is finished (S7)', async () => {
     mockGetById.mockResolvedValue({
       id: 'session-2',
+      name: null,
       startedAt: '2026-01-01T09:00:00.000Z',
       finishedAt: '2026-01-01T10:00:00.000Z',
       notes: null,

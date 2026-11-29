@@ -26,6 +26,7 @@ async function legacyHydrate(
       : await db.select().from(sets).where(inArray(sets.sessionExerciseId, ids));
   return {
     id: row.id,
+    name: row.name,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     notes: row.notes,
@@ -167,6 +168,7 @@ describe('session history hydration', () => {
     const empty = list.find((session) => session.id === 'se_02');
     expect(empty).toEqual({
       id: 'se_02',
+      name: null,
       startedAt: '2026-10-03T10:00:00.000Z',
       finishedAt: '2026-10-03T11:00:00.000Z',
       notes: null,

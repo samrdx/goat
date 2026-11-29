@@ -114,6 +114,7 @@ describe('WorkoutScreen', () => {
     ]);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -181,6 +182,7 @@ describe('WorkoutScreen', () => {
 
     mockGetActiveSession.mockResolvedValueOnce({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -242,6 +244,7 @@ describe('WorkoutScreen', () => {
 
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -278,6 +281,7 @@ describe('WorkoutScreen', () => {
     mockUpdateSet.mockResolvedValueOnce(updatedAfterWeight);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -319,6 +323,7 @@ describe('WorkoutScreen', () => {
     mockUpdateSet.mockResolvedValueOnce(updatedAfterReps);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -359,6 +364,7 @@ describe('WorkoutScreen', () => {
 
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -590,6 +596,7 @@ describe('WorkoutScreen', () => {
 describe('WorkoutScreen with a session id (S7)', () => {
   const secondSession: WorkoutSession = {
     id: 'session-2',
+    name: null,
     startedAt: '2026-01-01T09:00:00.000Z',
     finishedAt: null,
     notes: null,
@@ -627,6 +634,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
     ]);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,

@@ -108,6 +108,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-1',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:45:00.000Z',
         notes: null,
@@ -201,6 +202,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-ghost',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         // Closed four days later: the old rule reported 96 hours of training.
         finishedAt: '2026-03-14T10:00:00.000Z',
@@ -239,6 +241,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-short',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:00:20.000Z',
         notes: null,
@@ -276,6 +279,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-empty',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:01:00.000Z',
         notes: null,
@@ -292,6 +296,7 @@ describe('HistoryScreen', () => {
     function openSession(id: string, startedAt: string, setCount = 3): WorkoutSession {
       return {
         id,
+        name: null,
         startedAt,
         finishedAt: null,
         notes: null,
@@ -319,6 +324,7 @@ describe('HistoryScreen', () => {
 
     const finished: WorkoutSession = {
       id: 'session-done',
+      name: null,
       startedAt: '2026-03-10T10:00:00.000Z',
       finishedAt: '2026-03-10T10:45:00.000Z',
       notes: null,

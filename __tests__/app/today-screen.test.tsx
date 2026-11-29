@@ -81,6 +81,7 @@ function session(id: string, shape: SessionShape = {}): WorkoutSession {
   const startedAt = shape.startedAt ?? '2026-10-24T10:00:00.000Z';
   return {
     id,
+    name: null,
     startedAt,
     finishedAt: shape.finishedAt ?? null,
     notes: null,

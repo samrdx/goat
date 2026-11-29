@@ -45,6 +45,7 @@ export const MIGRATIONS: readonly string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_unique ON exercises (name)`,
   `CREATE TABLE IF NOT EXISTS sessions (
      id TEXT PRIMARY KEY NOT NULL,
+     name TEXT,
      started_at TEXT NOT NULL,
      finished_at TEXT,
      notes TEXT
@@ -95,9 +96,36 @@ export const MIGRATIONS: readonly string[] = [
    )`,
 ];
 
+/**
+ * Additive column migrations for databases created before the column existed.
+ * New bases get the columns from the `CREATE TABLE` statements above; these
+ * heal old ones. SQLite answers a repeated `ADD COLUMN` with "duplicate
+ * column name", which is the idempotent success path, not a failure: the guard
+ * is try/catch instead of a `PRAGMA table_info` check because the web proxy
+ * does not reliably return rows for pragmas.
+ */
+export const COLUMN_MIGRATIONS: readonly string[] = ['ALTER TABLE sessions ADD COLUMN name TEXT'];
+
 /** Runs every migration. Safe to call on every launch: all statements are idempotent. */
 export async function migrate(db: Database): Promise<void> {
   for (const statement of MIGRATIONS) {
     await db.run(sql.raw(statement));
+  }
+  for (const ddl of COLUMN_MIGRATIONS) {
+    try {
+      await db.run(sql.raw(ddl));
+    } catch (error) {
+      // Drizzle wraps driver errors, so the SQLite message lives in the cause
+      // chain, not in the top-level message.
+      const messages: string[] = [];
+      let current: unknown = error;
+      for (let depth = 0; current && depth < 5; depth += 1) {
+        messages.push(String(current));
+        current = (current as { cause?: unknown }).cause;
+      }
+      if (!messages.some((message) => /duplicate column name/i.test(message))) {
+        throw error;
+      }
+    }
   }
 }

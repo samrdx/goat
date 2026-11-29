@@ -1,8 +1,12 @@
+import Database from 'better-sqlite3';
 import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
 
+import { migrate } from '@/data/db';
 import { createExerciseRepository } from '@/data/repositories/exercise.repository.impl';
 import { createPrRepository } from '@/data/repositories/pr.repository.impl';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
+import * as schema from '@/data/schema';
 import { sessionExercises } from '@/data/schema';
 import { SEED_EXERCISES, seedExercises } from '@/data/seed/exercises';
 import { createTestDatabase } from './test-db';
@@ -348,6 +352,79 @@ describe('personal records', () => {
     await pr.recomputeForSession(created.id);
 
     expect(await pr.listRecent(2)).toHaveLength(2);
+    sqlite.close();
+  });
+});
+
+describe('sessions.name column migration', () => {
+  it('adds the column to a database created before it existed', async () => {
+    const sqlite = new Database(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    // The sessions table exactly as it shipped before the name column.
+    sqlite.exec(`
+      CREATE TABLE sessions (
+        id TEXT PRIMARY KEY NOT NULL,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        notes TEXT
+      )
+    `);
+    const db = drizzle(sqlite, { schema });
+
+    await migrate(db);
+
+    const columns = sqlite.pragma('table_info(sessions)') as Array<{ name: string }>;
+    expect(columns.map((column) => column.name)).toContain('name');
+    sqlite.exec(
+      `INSERT INTO sessions (id, started_at, name) VALUES ('s1', '2026-01-01T00:00:00.000Z', 'Día de pecho')`,
+    );
+    sqlite.close();
+  });
+
+  it('is idempotent: a second migrate does not fail on an already-migrated base', async () => {
+    const { db, sqlite } = await createTestDatabase();
+
+    await migrate(db);
+
+    sqlite.close();
+  });
+});
+
+describe('rename session', () => {
+  it('persists the name and hydrates it back from every read', async () => {
+    const { session, sqlite } = await withRepos();
+    const created = await session.startSession();
+
+    await session.renameSession(created.id, 'Día de pecho');
+
+    expect((await session.getById(created.id))?.name).toBe('Día de pecho');
+    expect((await session.getActiveSession())?.name).toBe('Día de pecho');
+    sqlite.close();
+  });
+
+  it('keeps working sessions unnamed: the fallback label stays date-based', async () => {
+    const { session, sqlite } = await withRepos();
+    const created = await session.startSession();
+
+    expect((await session.getById(created.id))?.name).toBeNull();
+    sqlite.close();
+  });
+
+  it('clears the name when renamed to an empty or blank string', async () => {
+    const { session, sqlite } = await withRepos();
+    const created = await session.startSession();
+    await session.renameSession(created.id, 'Día de pecho');
+
+    await session.renameSession(created.id, '   ');
+
+    expect((await session.getById(created.id))?.name).toBeNull();
+    sqlite.close();
+  });
+
+  it('rejects an unknown session id', async () => {
+    const { session, sqlite } = await withRepos();
+
+    await expect(session.renameSession('nope', 'x')).rejects.toThrow();
     sqlite.close();
   });
 });

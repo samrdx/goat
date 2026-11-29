@@ -53,6 +53,8 @@ export interface SessionExercise {
 
 export interface WorkoutSession {
   id: string;
+  /** The lifter's own label, or null for the date-based fallback. */
+  name: string | null;
   startedAt: string;
   finishedAt: string | null;
   notes: string | null;

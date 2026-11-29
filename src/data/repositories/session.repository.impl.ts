@@ -138,6 +138,7 @@ async function hydrateSessions(
 
   return rows.map((row) => ({
     id: row.id,
+    name: row.name,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     notes: row.notes,
@@ -339,6 +340,7 @@ export function createSessionRepository(db: Database): SessionRepository {
     async startSession() {
       const row: SessionRow = {
         id: newId('se'),
+        name: null,
         startedAt: new Date().toISOString(),
         finishedAt: null,
         notes: null,
@@ -462,6 +464,7 @@ export function createSessionRepository(db: Database): SessionRepository {
 
       const row: SessionRow = {
         id: newId('se'),
+        name: null,
         startedAt: new Date().toISOString(),
         finishedAt: null,
         notes: null,
@@ -483,6 +486,18 @@ export function createSessionRepository(db: Database): SessionRepository {
       });
 
       return hydrateSession(db, row);
+    },
+
+    async renameSession(sessionId, name) {
+      const [row] = await db.select().from(sessions).where(eq(sessions.id, sessionId)).limit(1);
+      if (!row) {
+        throw new Error(`Unknown session: ${sessionId}`);
+      }
+      const trimmed = name.trim();
+      await db
+        .update(sessions)
+        .set({ name: trimmed.length > 0 ? trimmed : null })
+        .where(eq(sessions.id, sessionId));
     },
 
     /**

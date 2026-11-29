@@ -23,6 +23,8 @@ export const exercises = sqliteTable(
 
 export const sessions = sqliteTable('sessions', {
   id: text('id').primaryKey(),
+  /** The lifter's own label, or null for the date-based fallback. */
+  name: text('name'),
   startedAt: text('started_at').notNull(),
   finishedAt: text('finished_at'),
   notes: text('notes'),

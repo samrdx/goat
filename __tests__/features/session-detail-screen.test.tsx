@@ -49,6 +49,7 @@ function set(
 
 const finished: WorkoutSession = {
   id: 'session-1',
+  name: null,
   startedAt: '2026-03-10T10:00:00.000Z',
   finishedAt: '2026-03-10T11:30:00.000Z',
   notes: null,

@@ -53,6 +53,7 @@ jest.mock('@/features/routines/routines-hub', () => ({
 function emptySession(id: string): WorkoutSession {
   return {
     id,
+    name: null,
     startedAt: '2026-01-01T10:00:00.000Z',
     finishedAt: null,
     notes: null,

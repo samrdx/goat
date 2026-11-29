@@ -7,6 +7,7 @@ import { size } from '@/ui/theme';
 function session(exerciseCount: number, setsPerExercise: number | number[]): WorkoutSession {
   return {
     id: 'open-1',
+    name: null,
     startedAt: '2026-10-24T10:00:00.000Z',
     finishedAt: null,
     notes: null,
