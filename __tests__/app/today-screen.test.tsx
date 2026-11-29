@@ -27,6 +27,7 @@ const mockListFinishedSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
 const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
+const mockRenameSession = jest.fn<Promise<void>, [string, string]>();
 
 const mockRepositories = {
   exercise: {
@@ -42,6 +43,7 @@ const mockRepositories = {
     listOpenSessions: mockListOpenSessions,
     countOpenSessions: mockCountOpenSessions,
     deleteSession: mockDeleteSession,
+    renameSession: mockRenameSession,
     startSession: mockStartSession,
     addExerciseToSession: jest.fn(),
     removeExerciseFromSession: jest.fn(),
@@ -71,6 +73,7 @@ jest.mock('@/data/provider', () => ({
 }));
 
 interface SessionShape {
+  name?: string;
   startedAt?: string;
   finishedAt?: string | null;
   /** One entry per exercise: the working sets `[weightKg, reps]` of that exercise. */
@@ -81,7 +84,7 @@ function session(id: string, shape: SessionShape = {}): WorkoutSession {
   const startedAt = shape.startedAt ?? '2026-10-24T10:00:00.000Z';
   return {
     id,
-    name: null,
+    name: shape.name ?? null,
     startedAt,
     finishedAt: shape.finishedAt ?? null,
     notes: null,
@@ -343,6 +346,64 @@ describe('TodayScreen', () => {
 
       expect(mockDeleteSession).toHaveBeenCalledWith('open-3');
       expect(mockDeleteSession).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('renaming an open session', () => {
+    it('shows the name on the row when the session has one', async () => {
+      mockListOpenSessions.mockResolvedValue([
+        session('open-1', { name: 'Día de pecho', exercises: threeSets }),
+      ]);
+      await render(<TodayScreen />);
+
+      expect(await screen.findByText('Día de pecho')).toBeOnTheScreen();
+      expect(screen.queryByText(/^Empezó \d{2}:\d{2}$/)).toBeNull();
+    });
+
+    it('renames through the repository from the row menu', async () => {
+      mockListOpenSessions.mockResolvedValue([session('open-1', { exercises: threeSets })]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+
+      const input = screen.getByLabelText('Nombre del entrenamiento');
+      expect(input).toHaveProp('value', '');
+
+      await user.type(input, 'Pierna y empuje');
+      await user.press(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+      await waitFor(() =>
+        expect(mockRenameSession).toHaveBeenCalledWith('open-1', 'Pierna y empuje'),
+      );
+    });
+
+    it('pre-fills an existing name in the dialog', async () => {
+      mockListOpenSessions.mockResolvedValue([
+        session('open-1', { name: 'Día de pecho', exercises: threeSets }),
+      ]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+
+      // The name titles both the row and the sheet; the input pre-fills from it.
+      expect(screen.getAllByText('Día de pecho')).toHaveLength(2);
+      expect(screen.getByLabelText('Nombre del entrenamiento')).toHaveProp('value', 'Día de pecho');
+    });
+
+    it('cancel never reaches the repository', async () => {
+      mockListOpenSessions.mockResolvedValue([session('open-1', { exercises: threeSets })]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await user.press(await screen.findByTestId('today-open-session-menu-open-1'));
+      await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+      await user.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+      expect(mockRenameSession).not.toHaveBeenCalled();
     });
   });
 

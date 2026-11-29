@@ -83,6 +83,18 @@ export function TodayScreen() {
   }, [load]);
   const deletion = useSessionDeletion(repositories?.session, reload);
 
+  const rename = async (name: string) => {
+    const target = deletion.pending;
+    deletion.cancel();
+    if (!target || !repositories) return;
+    try {
+      await repositories.session.renameSession(target.id, name);
+    } catch {
+      appAlert.alert('No se pudo renombrar el entrenamiento', 'Volvé a intentarlo.');
+    }
+    reload();
+  };
+
   const start = async () => {
     if (!repositories || startingRef.current) return;
     startingRef.current = true;
@@ -185,11 +197,12 @@ export function TodayScreen() {
               const date = formatSessionDate(session.startedAt);
               const sets = setCountLabel(session);
               const volume = Math.round(sessionVolume(sessionSets(session)));
+              const title = session.name ?? `Sesión del ${date}`;
               return (
                 <Pressable
                   key={session.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`Sesión del ${date}, ${exerciseCountLabel(session)}, ${sets}, ${volume} kg`}
+                  accessibilityLabel={`${title}, ${exerciseCountLabel(session)}, ${sets}, ${volume} kg`}
                   testID={`today-recent-session-${session.id}`}
                   onPress={() => router.push(`/session/${session.id}`)}
                   style={({ pressed }) => [styles.recent, pressed ? styles.recentPressed : null]}
@@ -199,7 +212,7 @@ export function TodayScreen() {
                       style={styles.recentDate}
                       testID={`today-recent-session-date-${session.id}`}
                     >
-                      {date}
+                      {title}
                     </Text>
                     <Text style={styles.recentDuration}>{formatSessionDuration(session)}</Text>
                   </View>
@@ -228,6 +241,7 @@ export function TodayScreen() {
       <DeleteSessionSheet
         session={deletion.pending}
         onConfirm={() => void deletion.confirm()}
+        onRename={(name) => void rename(name)}
         onClose={deletion.cancel}
       />
       <AppAlertHost />

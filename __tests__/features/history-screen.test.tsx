@@ -166,7 +166,7 @@ describe('HistoryScreen', () => {
     });
 
     const sessionCardButton = screen.getByRole('button', {
-      name: /1 ejercicios, 3 series, 1000 kg/,
+      name: /Sesión del .+, 1 ejercicio, 3 series, 1000 kg/,
     });
     expect(sessionCardButton).toHaveProp('testID', 'history-session-card-session-1');
     expect(sessionCardButton).toHaveStyle({
@@ -196,6 +196,47 @@ describe('HistoryScreen', () => {
     // Tapping again collapses the breakdown
     await fireEvent.press(sessionCardButton);
     expect(screen.queryByTestId('history-session-detail-session-1')).not.toBeOnTheScreen();
+  });
+
+  it('titles the entry with the session name when it has one', async () => {
+    mockListFinishedSessions.mockResolvedValue([
+      {
+        id: 'session-named',
+        name: 'Día de pecho',
+        startedAt: '2026-03-10T10:00:00.000Z',
+        finishedAt: '2026-03-10T11:00:00.000Z',
+        notes: null,
+        exercises: [
+          {
+            id: 'se-named',
+            sessionId: 'session-named',
+            exerciseId: 'ex-1',
+            position: 1,
+            notes: null,
+            sets: [
+              {
+                id: 'set-named',
+                sessionExerciseId: 'se-named',
+                setNumber: 1,
+                weightKg: 100,
+                reps: 5,
+                rir: null,
+                isWarmup: false,
+                completedAt: '2026-03-10T10:05:00.000Z',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    await render(<HistoryScreen />);
+
+    const namedCard = await screen.findByTestId('history-session-card-session-named');
+    expect(namedCard).toBeOnTheScreen();
+    expect(screen.getByText('Día de pecho')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Sesión del \d/)).toBeNull();
+    expect(namedCard).toHaveAccessibleName('Día de pecho, 1 ejercicio, 1 serie, 500 kg');
   });
 
   it('measures duration to the last logged set, not to the moment the session was closed', async () => {
