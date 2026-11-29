@@ -28,6 +28,7 @@ function session(
 ): WorkoutSession {
   return {
     id: 'se-1',
+    name: null,
     startedAt,
     finishedAt,
     notes: null,

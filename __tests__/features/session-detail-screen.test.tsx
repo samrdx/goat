@@ -22,12 +22,19 @@ jest.mock('expo-router', () => ({
 
 const mockGetById = jest.fn<Promise<WorkoutSession | null>, [string]>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
+const mockRenameSession = jest.fn<Promise<void>, [string, string]>();
+const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
 const mockListByExercise = jest.fn<Promise<PersonalRecord[]>, [string]>();
 const mockListAllExercises = jest.fn();
 
 const mockRepositories = {
   exercise: { listAll: mockListAllExercises },
-  session: { getById: mockGetById, repeatSession: mockRepeatSession },
+  session: {
+    getById: mockGetById,
+    repeatSession: mockRepeatSession,
+    renameSession: mockRenameSession,
+    deleteSession: mockDeleteSession,
+  },
   pr: { listByExercise: mockListByExercise },
 };
 
@@ -49,6 +56,7 @@ function set(
 
 const finished: WorkoutSession = {
   id: 'session-1',
+  name: null,
   startedAt: '2026-03-10T10:00:00.000Z',
   finishedAt: '2026-03-10T11:30:00.000Z',
   notes: null,
@@ -150,13 +158,14 @@ describe('SessionDetailScreen', () => {
     expect(mockListByExercise).toHaveBeenCalledWith('ex-row');
   });
 
-  it('has no editing control: the only button is Repetir', async () => {
+  it('keeps editing behind the actions sheet: direct buttons stay read-only', async () => {
     await render(<SessionDetailScreen sessionId="session-1" />);
 
     await screen.findByText('Press de banca');
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((button) => button.props.accessibilityLabel)).toEqual([
       'Repetir entrenamiento',
+      'Más acciones del entrenamiento',
     ]);
     expect(screen.queryAllByRole('adjustable')).toHaveLength(0);
     expect(screen.queryByTestId(/stepper|value-sheet|delete|edit/)).toBeNull();
@@ -286,5 +295,45 @@ describe('SessionDetailScreen', () => {
 
     await user.press(screen.getByRole('button', { name: 'Volver' }));
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('titles the session with its name when it has one', async () => {
+    mockGetById.mockResolvedValue({ ...finished, name: 'Día de pecho' });
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    expect(await screen.findByText('Día de pecho')).toBeOnTheScreen();
+    expect(screen.getByText(formatSessionDate(finished.startedAt))).toBeOnTheScreen();
+  });
+
+  it('renames from the actions sheet and refreshes the title', async () => {
+    const user = userEvent.setup();
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Más acciones del entrenamiento' }));
+    await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+
+    const input = screen.getByLabelText('Nombre del entrenamiento');
+    await user.clear(input);
+    await user.type(input, 'Día de pierna');
+    await user.press(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+    await waitFor(() =>
+      expect(mockRenameSession).toHaveBeenCalledWith('session-1', 'Día de pierna'),
+    );
+    expect(await screen.findByText('Día de pierna')).toBeOnTheScreen();
+  });
+
+  it('deletes from the actions sheet and goes back', async () => {
+    const user = userEvent.setup();
+    await render(<SessionDetailScreen sessionId="session-1" />);
+
+    await user.press(await screen.findByRole('button', { name: 'Más acciones del entrenamiento' }));
+    await user.press(screen.getByRole('button', { name: 'Eliminar entrenamiento' }));
+
+    expect(mockDeleteSession).not.toHaveBeenCalled();
+    await user.press(screen.getByRole('button', { name: 'Confirmar eliminación' }));
+
+    await waitFor(() => expect(mockDeleteSession).toHaveBeenCalledWith('session-1'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
   });
 });

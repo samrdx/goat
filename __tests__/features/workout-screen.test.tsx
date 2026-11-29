@@ -48,6 +48,7 @@ jest.mock('expo-keep-awake', () => ({
 const mockListAll = jest.fn<Promise<Exercise[]>, []>();
 const mockGetActiveSession = jest.fn<Promise<WorkoutSession | null>, []>();
 const mockGetById = jest.fn<Promise<WorkoutSession | null>, [string]>();
+const mockSetSessionExerciseNote = jest.fn<Promise<void>, [string, string]>();
 const mockGetLastSetsForExercise = jest.fn<Promise<WorkoutSet[]>, [string, number]>();
 const mockLogSet = jest.fn();
 const mockDeleteSet = jest.fn();
@@ -68,6 +69,7 @@ const mockRepositories = {
     startSession: jest.fn(),
     addExerciseToSession: jest.fn(),
     removeExerciseFromSession: jest.fn(),
+    setSessionExerciseNote: mockSetSessionExerciseNote,
     logSet: mockLogSet,
     deleteSet: mockDeleteSet,
     completeSession: jest.fn(),
@@ -114,6 +116,7 @@ describe('WorkoutScreen', () => {
     ]);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -181,6 +184,7 @@ describe('WorkoutScreen', () => {
 
     mockGetActiveSession.mockResolvedValueOnce({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -242,6 +246,7 @@ describe('WorkoutScreen', () => {
 
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -278,6 +283,7 @@ describe('WorkoutScreen', () => {
     mockUpdateSet.mockResolvedValueOnce(updatedAfterWeight);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -319,6 +325,7 @@ describe('WorkoutScreen', () => {
     mockUpdateSet.mockResolvedValueOnce(updatedAfterReps);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -359,6 +366,7 @@ describe('WorkoutScreen', () => {
 
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
@@ -587,9 +595,105 @@ describe('WorkoutScreen', () => {
   });
 });
 
+describe('WorkoutScreen exercise note', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockListAll.mockResolvedValue([
+      {
+        id: 'ex-bench',
+        name: 'Press de banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    mockGetLastSetsForExercise.mockResolvedValue([]);
+    mockGetDefaultRestSeconds.mockResolvedValue(90);
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      name: null,
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: null,
+          sets: [],
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('pins an existing note under the exercise header', async () => {
+    mockGetActiveSession.mockResolvedValue({
+      id: 'session-1',
+      name: null,
+      startedAt: '2026-01-01T10:00:00.000Z',
+      finishedAt: null,
+      notes: null,
+      exercises: [
+        {
+          id: 'se-1',
+          sessionId: 'session-1',
+          exerciseId: 'ex-bench',
+          position: 0,
+          notes: 'Bajar despacio',
+          sets: [],
+        },
+      ],
+    });
+
+    await render(<WorkoutScreen />);
+
+    expect(await screen.findByTestId('workout-note-se-1')).toHaveTextContent(
+      'Nota: Bajar despacio',
+    );
+  });
+
+  it('saves a note through the repository from the header button', async () => {
+    await render(<WorkoutScreen />);
+
+    const noteButton = await screen.findByTestId('workout-note-button-se-1');
+    expect(noteButton).toHaveAccessibleName('Nota de Press de banca');
+
+    await fireEvent.press(noteButton);
+    expect(await screen.findByTestId('exercise-note-sheet')).toBeOnTheScreen();
+
+    const noteInput = screen.getByLabelText('Nota del ejercicio');
+    await fireEvent.changeText(noteInput, 'Agarrar más ancho');
+    expect(noteInput).toHaveProp('value', 'Agarrar más ancho');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar nota' }));
+
+    await waitFor(() =>
+      expect(mockSetSessionExerciseNote).toHaveBeenCalledWith('se-1', 'Agarrar más ancho'),
+    );
+  });
+
+  it('never reaches the repository when cancelled', async () => {
+    await render(<WorkoutScreen />);
+
+    await fireEvent.press(await screen.findByTestId('workout-note-button-se-1'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(mockSetSessionExerciseNote).not.toHaveBeenCalled();
+  });
+});
+
 describe('WorkoutScreen with a session id (S7)', () => {
   const secondSession: WorkoutSession = {
     id: 'session-2',
+    name: null,
     startedAt: '2026-01-01T09:00:00.000Z',
     finishedAt: null,
     notes: null,
@@ -627,6 +731,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
     ]);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,

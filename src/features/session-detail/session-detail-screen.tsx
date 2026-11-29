@@ -11,6 +11,7 @@ import {
   sessionSets,
   setCountLabel,
 } from '@/features/history/session-format';
+import { DeleteSessionSheet } from '@/features/today/delete-session-sheet';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
@@ -56,6 +57,7 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
   const { repositories } = useDatabase();
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [repeating, setRepeating] = useState(false);
+  const [actionsFor, setActionsFor] = useState<WorkoutSession | null>(null);
   // State alone only blocks the next render; the ref blocks a second press in the same frame.
   const repeatingRef = useRef(false);
 
@@ -107,6 +109,40 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
     }
   };
 
+  const rename = async (name: string) => {
+    const target = actionsFor;
+    setActionsFor(null);
+    if (!target || !repositories) return;
+    try {
+      await repositories.session.renameSession(target.id, name);
+    } catch {
+      appAlert.alert('No se pudo renombrar el entrenamiento', 'Volvé a intentarlo.');
+    }
+    // Same rule as the repository: blank clears back to the date fallback.
+    const trimmed = name.trim();
+    setLoaded((prev) =>
+      prev.kind === 'ready'
+        ? {
+            ...prev,
+            session: { ...prev.session, name: trimmed.length > 0 ? trimmed : null },
+          }
+        : prev,
+    );
+  };
+
+  const remove = async () => {
+    const target = actionsFor;
+    setActionsFor(null);
+    if (!target || !repositories) return;
+    try {
+      await repositories.session.deleteSession(target.id);
+    } catch {
+      appAlert.alert('No se pudo eliminar el entrenamiento', 'Volvé a intentarlo.');
+      return;
+    }
+    goBack();
+  };
+
   if (loaded.kind === 'loading') {
     // Local SQLite answers at once: no spinner, just the ground colour.
     return <View style={styles.screen} />;
@@ -131,8 +167,13 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.date} accessibilityRole="header" testID="session-detail-date">
-        {formatSessionDate(session.startedAt)}
+        {session.name ?? formatSessionDate(session.startedAt)}
       </Text>
+      {session.name ? (
+        <Text style={styles.dateSub} testID="session-detail-date-sub">
+          {formatSessionDate(session.startedAt)}
+        </Text>
+      ) : null}
 
       <View style={styles.summary}>
         <Stat
@@ -176,7 +217,20 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
         disabled={repeating}
         testID="session-detail-repeat"
       />
+      <Button
+        label="Más acciones"
+        accessibilityLabel="Más acciones del entrenamiento"
+        variant="secondary"
+        onPress={() => setActionsFor(session)}
+        testID="session-detail-actions"
+      />
       <AppAlertHost />
+      <DeleteSessionSheet
+        session={actionsFor}
+        onConfirm={() => void remove()}
+        onRename={(name) => void rename(name)}
+        onClose={() => setActionsFor(null)}
+      />
     </ScrollView>
   );
 }
@@ -226,6 +280,13 @@ const styles = StyleSheet.create({
     lineHeight: lineHeight.title,
     color: color.ink,
     textTransform: 'uppercase',
+  },
+  dateSub: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
   },
   summary: {
     flexDirection: 'row',

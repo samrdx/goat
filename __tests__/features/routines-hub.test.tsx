@@ -151,6 +151,7 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
     mockListAll.mockResolvedValue(SEEDED_SUBSET);
     mockGetActiveSession.mockResolvedValue({
       id: 'session-1',
+      name: null,
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,

@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { WorkoutSession } from '@/domain/types';
 import { countLabel, formatStartTime, sessionSets } from '@/features/history/session-format';
 import { Button } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 export interface DeleteSessionSheetProps {
-  /** The session about to be deleted; `null` keeps the sheet closed. */
+  /** The session the actions are about; `null` keeps the sheet closed. */
   session: WorkoutSession | null;
   onConfirm: () => void;
+  /** Saves the session name; the repository trims and an empty value clears it. */
+  onRename: (name: string) => void;
   onClose: () => void;
 }
 
@@ -21,12 +23,18 @@ function confirmationMessage(session: WorkoutSession): string {
 }
 
 /**
- * Bottom sheet for the one destructive action on an open session.
+ * Bottom sheet for the actions that are not resuming an open session.
  *
- * Deleting takes two steps on purpose: the action first, then a confirmation
- * with the real numbers. Back and the backdrop only ever close the sheet.
+ * Renaming is a plain form; deleting takes two steps on purpose: the action
+ * first, then a confirmation with the real numbers. Back and the backdrop
+ * only ever close the sheet.
  */
-export function DeleteSessionSheet({ session, onConfirm, onClose }: DeleteSessionSheetProps) {
+export function DeleteSessionSheet({
+  session,
+  onConfirm,
+  onRename,
+  onClose,
+}: DeleteSessionSheetProps) {
   return (
     <Modal visible={session !== null} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.root} testID="delete-session-sheet">
@@ -37,7 +45,14 @@ export function DeleteSessionSheet({ session, onConfirm, onClose }: DeleteSessio
           style={styles.backdrop}
           onPress={onClose}
         />
-        {session ? <SheetBody session={session} onConfirm={onConfirm} onClose={onClose} /> : null}
+        {session ? (
+          <SheetBody
+            session={session}
+            onConfirm={onConfirm}
+            onRename={onRename}
+            onClose={onClose}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -46,21 +61,43 @@ export function DeleteSessionSheet({ session, onConfirm, onClose }: DeleteSessio
 function SheetBody({
   session,
   onConfirm,
+  onRename,
   onClose,
 }: {
   session: WorkoutSession;
   onConfirm: () => void;
+  onRename: (name: string) => void;
   onClose: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
+  const [mode, setMode] = useState<'actions' | 'confirm' | 'rename'>('actions');
+  const [draft, setDraft] = useState(session.name ?? '');
+  const title = session.name ?? `Entrenamiento de las ${formatStartTime(session.startedAt)}`;
 
   return (
     <View style={styles.sheet}>
       <View style={styles.grabber} />
-      <Text style={styles.title} accessibilityRole="header">
-        Entrenamiento de las {formatStartTime(session.startedAt)}
+      <Text style={styles.title} accessibilityRole="header" testID="delete-session-sheet-title">
+        {title}
       </Text>
-      {confirming ? (
+      {mode === 'rename' ? (
+        <>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Nombre del entrenamiento (opcional)"
+            placeholderTextColor={color.inkMuted}
+            accessibilityLabel="Nombre del entrenamiento"
+            testID="delete-session-sheet-name-input"
+            style={styles.input}
+          />
+          <Button
+            label="Guardar nombre"
+            variant="primary"
+            onPress={() => onRename(draft)}
+            testID="delete-session-sheet-save-name"
+          />
+        </>
+      ) : mode === 'confirm' ? (
         <>
           <Text style={styles.message} testID="delete-session-sheet-message">
             {confirmationMessage(session)}
@@ -73,12 +110,20 @@ function SheetBody({
           />
         </>
       ) : (
-        <Button
-          label="Eliminar entrenamiento"
-          variant="destructive"
-          onPress={() => setConfirming(true)}
-          testID="delete-session-sheet-delete"
-        />
+        <>
+          <Button
+            label="Renombrar entrenamiento"
+            variant="secondary"
+            onPress={() => setMode('rename')}
+            testID="delete-session-sheet-rename"
+          />
+          <Button
+            label="Eliminar entrenamiento"
+            variant="destructive"
+            onPress={() => setMode('confirm')}
+            testID="delete-session-sheet-delete"
+          />
+        </>
       )}
       <Button
         label="Cancelar"
@@ -124,5 +169,17 @@ const styles = StyleSheet.create({
     lineHeight: lineHeight.body,
     color: color.ink,
     fontVariant: ['tabular-nums'],
+  },
+  input: {
+    minHeight: size.touchMin,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    backgroundColor: color.bg,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    fontFamily: font.body,
+    fontSize: fontSize.body,
+    color: color.ink,
   },
 });

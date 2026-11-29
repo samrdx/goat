@@ -1,5 +1,4 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +8,7 @@ import { importBackup, parseBackup } from '@/data/backup';
 import { getDatabase } from '@/data/client';
 import { useDatabase } from '@/data/provider';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
-import { exportBackupFile } from '@/features/settings/export-backup';
+import { exportBackupFile, readPickedBackup } from '@/features/settings/export-backup';
 import { RestDurationRow } from '@/features/settings/rest-duration-row';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
@@ -106,7 +105,7 @@ export default function SettingsScreen() {
       });
       if (picked.canceled || !picked.assets[0]) return;
 
-      const raw = await new File(picked.assets[0].uri).text();
+      const raw = await readPickedBackup(picked.assets[0]);
       const backup = parseBackup(raw);
 
       appAlert.alert(

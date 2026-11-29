@@ -21,22 +21,26 @@ export function OpenSessionRow({ session, testIDPrefix, onOpen, onOpenMenu }: Op
   const time = formatStartTime(session.startedAt);
   const exercises = exerciseCountLabel(session);
   const sets = setCountLabel(session);
+  const title = session.name ?? `Empezó ${time}`;
+  const meta = session.name ? `Empezó ${time} · ${exercises} · ${sets}` : `${exercises} · ${sets}`;
 
   return (
     <View style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Entrenamiento en curso de las ${time}, ${exercises}, ${sets}`}
+        accessibilityLabel={
+          session.name
+            ? `Entrenamiento en curso ${session.name}, ${exercises}, ${sets}`
+            : `Entrenamiento en curso de las ${time}, ${exercises}, ${sets}`
+        }
         testID={`${testIDPrefix}-open-session-${session.id}`}
         onPress={() => onOpen(session)}
         style={({ pressed }) => [styles.main, pressed ? styles.pressed : null]}
       >
         <Text style={styles.time} testID={`${testIDPrefix}-open-session-time-${session.id}`}>
-          Empezó {time}
+          {title}
         </Text>
-        <Text style={styles.meta}>
-          {exercises} · {sets}
-        </Text>
+        <Text style={styles.meta}>{meta}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"

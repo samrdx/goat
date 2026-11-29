@@ -108,6 +108,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-1',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:45:00.000Z',
         notes: null,
@@ -165,7 +166,7 @@ describe('HistoryScreen', () => {
     });
 
     const sessionCardButton = screen.getByRole('button', {
-      name: /1 ejercicios, 3 series, 1000 kg/,
+      name: /Sesión del .+, 1 ejercicio, 3 series, 1000 kg/,
     });
     expect(sessionCardButton).toHaveProp('testID', 'history-session-card-session-1');
     expect(sessionCardButton).toHaveStyle({
@@ -197,10 +198,70 @@ describe('HistoryScreen', () => {
     expect(screen.queryByTestId('history-session-detail-session-1')).not.toBeOnTheScreen();
   });
 
+  it('titles the entry with the session name when it has one', async () => {
+    mockListFinishedSessions.mockResolvedValue([
+      {
+        id: 'session-named',
+        name: 'Día de pecho',
+        startedAt: '2026-03-10T10:00:00.000Z',
+        finishedAt: '2026-03-10T11:00:00.000Z',
+        notes: null,
+        exercises: [
+          {
+            id: 'se-named',
+            sessionId: 'session-named',
+            exerciseId: 'ex-1',
+            position: 1,
+            notes: null,
+            sets: [
+              {
+                id: 'set-named',
+                sessionExerciseId: 'se-named',
+                setNumber: 1,
+                weightKg: 100,
+                reps: 5,
+                rir: null,
+                isWarmup: false,
+                completedAt: '2026-03-10T10:05:00.000Z',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    await render(<HistoryScreen />);
+
+    const namedCard = await screen.findByTestId('history-session-card-session-named');
+    expect(namedCard).toBeOnTheScreen();
+    expect(screen.getByText('Día de pecho')).toBeOnTheScreen();
+    expect(screen.queryByText(/^Sesión del \d/)).toBeNull();
+    expect(namedCard).toHaveAccessibleName('Día de pecho, 1 ejercicio, 1 serie, 500 kg');
+  });
+
+  it('opens the full detail from the expanded panel', async () => {
+    const user = userEvent.setup();
+    await render(<HistoryScreen />);
+
+    const card = await screen.findByRole('button', {
+      name: /Sesión del .+, 1 ejercicio, 3 series, 1000 kg/,
+    });
+    await user.press(card);
+
+    expect(await screen.findByTestId('history-session-detail-session-1')).toBeOnTheScreen();
+    const detailButton = await screen.findByRole('button', { name: 'Ver detalle completo' });
+    expect(detailButton).toHaveStyle({ minHeight: size.touchMin });
+
+    await user.press(detailButton);
+
+    expect(mockPush).toHaveBeenCalledWith('/session/session-1');
+  });
+
   it('measures duration to the last logged set, not to the moment the session was closed', async () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-ghost',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         // Closed four days later: the old rule reported 96 hours of training.
         finishedAt: '2026-03-14T10:00:00.000Z',
@@ -239,6 +300,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-short',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:00:20.000Z',
         notes: null,
@@ -276,6 +338,7 @@ describe('HistoryScreen', () => {
     mockListRecentSessions.mockResolvedValue([
       {
         id: 'session-empty',
+        name: null,
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:01:00.000Z',
         notes: null,
@@ -292,6 +355,7 @@ describe('HistoryScreen', () => {
     function openSession(id: string, startedAt: string, setCount = 3): WorkoutSession {
       return {
         id,
+        name: null,
         startedAt,
         finishedAt: null,
         notes: null,
@@ -319,6 +383,7 @@ describe('HistoryScreen', () => {
 
     const finished: WorkoutSession = {
       id: 'session-done',
+      name: null,
       startedAt: '2026-03-10T10:00:00.000Z',
       finishedAt: '2026-03-10T10:45:00.000Z',
       notes: null,

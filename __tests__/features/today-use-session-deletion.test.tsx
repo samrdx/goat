@@ -7,6 +7,7 @@ import { appAlert } from '@/ui/app-alert';
 
 const target: WorkoutSession = {
   id: 'open-1',
+  name: null,
   startedAt: '2026-10-24T10:00:00.000Z',
   finishedAt: null,
   notes: null,

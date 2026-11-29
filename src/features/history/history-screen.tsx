@@ -9,10 +9,16 @@ import { sessionVolume } from '@/domain/volume';
 import { DeleteSessionSheet } from '@/features/today/delete-session-sheet';
 import { OpenSessionRow } from '@/features/today/open-session-row';
 import { useSessionDeletion } from '@/features/today/use-session-deletion';
-import { AppAlertHost } from '@/ui/app-alert';
+import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
-import { formatSessionDate, formatSessionDuration, sessionSets } from './session-format';
+import {
+  exerciseCountLabel,
+  formatSessionDate,
+  formatSessionDuration,
+  sessionSets,
+  setCountLabel,
+} from './session-format';
 
 const SESSION_LIMIT = 20;
 const RECORD_LIMIT = 5;
@@ -67,6 +73,18 @@ export function HistoryScreen() {
     void load(() => false);
   }, [load]);
   const deletion = useSessionDeletion(repositories?.session, reload);
+
+  const rename = async (name: string) => {
+    const target = deletion.pending;
+    deletion.cancel();
+    if (!target || !repositories) return;
+    try {
+      await repositories.session.renameSession(target.id, name);
+    } catch {
+      appAlert.alert('No se pudo renombrar el entrenamiento', 'Volvé a intentarlo.');
+    }
+    reload();
+  };
 
   const toggleSession = async (session: WorkoutSession) => {
     const nextExpanded = !expandedIds[session.id];
@@ -164,6 +182,7 @@ export function HistoryScreen() {
               const detailSets = sessionSets(detailSession);
               const detailVolume = Math.round(sessionVolume(detailSets));
               const formattedDate = formatSessionDate(session.startedAt);
+              const title = session.name ?? `Sesión del ${formattedDate}`;
 
               return (
                 <View
@@ -174,7 +193,7 @@ export function HistoryScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isExpanded }}
-                    accessibilityLabel={`Sesión del ${formattedDate}, ${session.exercises.length} ejercicios, ${sets.length} series, ${volume} kg`}
+                    accessibilityLabel={`${title}, ${exerciseCountLabel(session)}, ${setCountLabel(session)}, ${volume} kg`}
                     testID={`history-session-card-${session.id}`}
                     onPress={() => void toggleSession(session)}
                     style={({ pressed }) => [
@@ -183,11 +202,11 @@ export function HistoryScreen() {
                     ]}
                   >
                     <View style={styles.sessionHeader}>
-                      <Text style={styles.sessionDate}>{formattedDate}</Text>
+                      <Text style={styles.sessionDate}>{title}</Text>
                       <Text style={styles.sessionDuration}>{formatSessionDuration(session)}</Text>
                     </View>
                     <Text style={styles.sessionMeta}>
-                      {session.exercises.length} ejercicios · {sets.length} series · {volume} kg
+                      {exerciseCountLabel(session)} · {setCountLabel(session)} · {volume} kg
                     </Text>
                   </Pressable>
 
@@ -226,6 +245,19 @@ export function HistoryScreen() {
                           </View>
                         );
                       })}
+
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Ver detalle completo"
+                        testID={`history-session-detail-link-${session.id}`}
+                        onPress={() => router.push(`/session/${session.id}`)}
+                        style={({ pressed }) => [
+                          styles.detailLink,
+                          pressed ? styles.detailLinkPressed : null,
+                        ]}
+                      >
+                        <Text style={styles.detailLinkText}>Ver detalle completo</Text>
+                      </Pressable>
                     </View>
                   ) : null}
                 </View>
@@ -260,6 +292,7 @@ export function HistoryScreen() {
       <DeleteSessionSheet
         session={deletion.pending}
         onConfirm={() => void deletion.confirm()}
+        onRename={(name) => void rename(name)}
         onClose={deletion.cancel}
       />
       <AppAlertHost />
@@ -414,5 +447,19 @@ const styles = StyleSheet.create({
     fontSize: fontSize.callout,
     color: color.ink,
     fontVariant: ['tabular-nums'],
+  },
+  detailLink: {
+    minHeight: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  detailLinkPressed: { backgroundColor: color.surfaceRaised },
+  detailLinkText: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.body,
+    color: color.ink,
   },
 });
