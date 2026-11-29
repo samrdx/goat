@@ -1,9 +1,7 @@
-import { useKeepAwake } from 'expo-keep-awake';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { useDatabase } from '@/data/provider';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
@@ -17,6 +15,7 @@ import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { confirmSetFeedback, restFinishedFeedback } from './gym-feedback';
+import { useKeepAwake } from './keep-awake';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
 
 interface Draft {
