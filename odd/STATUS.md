@@ -1,6 +1,6 @@
 # Estado del proyecto Goat
 
-Última actualización: 2026-11-11. Punta: `main` en `10e595f`. Último PR mergeado: #15.
+Última actualización: 2026-11-14. Punta: `main` en `b7e85dc`. Último PR mergeado: #22.
 
 Este documento es de orientación: qué está hecho, qué está en vuelo y qué falta decidir.
 Las specs de cada slice viven en `odd/tasks/*.md` (en inglés, como el código).
@@ -9,15 +9,29 @@ Las specs de cada slice viven en `odd/tasks/*.md` (en inglés, como el código).
 
 | Rama | PR | Diff vs `main` | Estado |
 |---|---|---|---|
-| `main` | — | — | publicado hasta #15 |
+| `main` | — | — | publicado hasta #22 |
 
-No hay PRs abiertos (`gh pr list --state open` vacío, 2026-11-11). Las ramas de las fases 5 a 11
-siguen en el remoto y ya están todas mergeadas en `main`: #6, #7, #8 (integración de las fases 5 a 8),
-#9, #10, #11, #12, #13, #14 y #15. La fase 11 se mergeó el 2026-11-10 y #15 (este documento) ese mismo día.
+No hay PRs abiertos (`gh pr list --state open` vacío, 2026-11-14). Tras #15 se mergeó #16
+(`77b019c`: rollback honesto, calentamiento en `ValueSheet`, docs reconciliadas) y después la
+**línea web**, cinco slices squash-mergeados, todos ya en `main`:
 
-Las ramas de agente apuntan a commits que ya son ancestros de `main`:
-`samrdx/pi` a `d82f44b` y `samrdx/agy` a `b313770`. No tienen trabajo ausente
-(verificado con `git merge-base --is-ancestor`, 2026-11-11).
+| PR | SHA | Contenido |
+|---|---|---|
+| #18 | `b39a934` | build(web): export SPA con Metro (`app.json` web `output: "single"`, `metro.config.js` con `wasm` en `assetExts`, `@expo/metro-runtime`) |
+| #19 | `9f1705d` | offline real: service worker sin dependencias (`public/sw.js`), 118 fotos del catálogo empaquetadas (`assets/exercises/`), precache del build completo |
+| #20 | `5282f2b` | base en el navegador: `wa-sqlite` sobre OPFS en un worker dedicado + `drizzle-orm/sqlite-proxy`, cola de transacciones (`src/data/web/*`, `src/data/client.web.ts`) |
+| #21 | `669dbd1` | avisos visibles en web: capa `src/ui/app-alert.ts` / `app-alert.web.ts` para los 13 avisos que `Alert.alert` silenciaba |
+| #22 | `b7e85dc` | wakelock web: split `src/features/workout/keep-awake.ts` / `keep-awake.web.ts` con la Screen Wake Lock API; el re-export nativo queda idéntico, fijado por test |
+
+Las ramas `web/1-build` … `web/5-wakelock` siguen en el remoto, ya mergeadas (no se borran a propósito).
+`integration/web-preview` quedó obsoleta como referencia: su punta no incluye el fix `6474bc4` de #19.
+
+Las ramas de agente apuntan a `main` (`b7e85dc`, fast-forward el 2026-11-14) y no tienen trabajo ausente:
+`samrdx/pi` y `samrdx/agy` (verificado con `git merge-base --is-ancestor` vía push fast-forward, 2026-11-14).
+
+**Deuda documental:** la línea web (#18–#22) no tiene documento `odd/tasks/*.md`, así que las filas
+de la tabla anterior no llevan sigla de autoría (`Route:` pendiente, no se deduce del `git push`).
+#22 lo implementó la sesión orquestadora desde el worktree de antigravity.
 
 ## Abreviaturas de autoría
 
@@ -69,6 +83,7 @@ Verificado solo **en tests** (el dispositivo no lo puede discriminar):
 | 3 — Sesión activa + logging + descanso | completada, una sesión real de gym pendiente de repetir |
 | 4 — Historial + PRs + detalle | completada |
 | 5 — Pulido: haptics, export/import, Maestro E2E | completada: el E2E corre el loop completo en un emulador, con reporte e historial (#9) |
+| Web (fuera de `PLAN.md`, PRs #18–#22) | completada en código: SPA export, offline con service worker, SQLite en el navegador, avisos y wakelock. Sin verificación en navegador real todavía |
 | 6 — Escala (sync, publicación) | no arrancada, por diseño |
 
 ## Verificación
@@ -84,6 +99,7 @@ Baselines medidos, no estimados:
 | `main` en `0fbd4d6` (contenido de #14) | 42 suites / 293 tests, UI gate limpio |
 | `main` en `4ba928e`, antes de #14 | 41 suites / 278 tests, UI gate limpio |
 | `main` en `10e595f` (contenido de #15, mismo código que #14) | 42 suites / 293 tests, UI gate limpio (medido 2026-11-11) |
+| `main` en `b7e85dc` (línea web #18–#22 completa) | 47 suites / 323 tests, UI gate limpio (medido 2026-11-14) |
 
 El UI gate (`scripts/lint-ui.mjs`) es duro a propósito: sin hex literals, sin geometría
 numérica cruda, sin SQLite en la capa UI, y todo `Pressable` con rol, label en español y testID.
@@ -93,10 +109,12 @@ Un worktree recién creado no tiene `node_modules`: sin `npm ci` ahí `npm run v
 
 ## En vuelo / próximo
 
-1. **Nada de código en vuelo.** La fase 11 (#14: lecturas de entrenamientos terminados, aviso cuando una serie no se guarda, guarda contra doble toque en `Repetir último`, helper único de transacción con rollback honesto) se mergeó el 2026-11-10 y #15 (reescritura de este documento) cerró el día; `main` quedó en `10e595f`. Las ramas `samrdx/pi` y `samrdx/agy` siguen sin trabajo ausente (ver arriba).
-2. **Verificación en dispositivo pendiente:** los avisos de fallo y las guardas contra doble toque solo tienen cobertura de tests; nadie los probó en el iPhone.
-3. **La revisión nativa de #14 quedó `unavailable` y se mergeó igual.** `review-b70b66af04693db3` no llegó a colectar ninguna lente porque el relay del revisor agotó la cuota (`Claude quota exceeded`, reset 02:30 America/Santiago). No se reconoció nada ni se consumió autoridad. Queda como el caso a repetir cuando haya cuota.
-4. **E2E:** el workflow de GitHub se retiró porque nunca logró levantar un emulador (`e8f2d60`). Hoy el loop se corre en esta máquina con `npm run e2e` y `npm run e2e:daily`, y el reporte se abre con `npm run e2e:history`.
+1. **Nada de código en vuelo.** Tras #16 y la línea web completa (#18–#22, squash-mergeados el 2026-11-14), `main` quedó en `b7e85dc`. Las ramas `samrdx/pi` y `samrdx/agy` se fast-forwardearon a esa misma punta y siguen sin trabajo ausente.
+2. **Verificación en navegador pendiente (línea web):** los cinco slices web solo tienen cobertura de tests (`npm run verify` 47 suites / 323 tests). Nadie ejercitó todavía la app en Chrome/Firefox por `localhost` ni en el teléfono. En el celular hace falta HTTPS: OPFS y el service worker exigen contexto seguro, así que el acceso LAN por HTTP plano no abre la base. Un tunnel de Expo es el camino previsto.
+3. **Verificación en iPhone pendiente (de #14):** los avisos de fallo y las guardas contra doble toque siguen sin probarse en el dispositivo (Expo Go).
+4. **La revisión nativa de #14 quedó `unavailable` y se mergeó igual.** `review-b70b66af04693db3` no llegó a colectar ninguna lente porque el relay del revisor agotó la cuota (`Claude quota exceeded`, reset 02:30 America/Santiago). No se reconoció nada ni se consumió autoridad. Queda como el caso a repetir cuando haya cuota.
+5. **Deuda documental de la línea web:** #18–#22 no tiene documento `odd/tasks/*.md`; las siglas de autoría de su mapa de commits quedan pendientes (ver la tabla en «Dónde está el código»). `integration/web-preview` quedó obsoleta como referencia.
+6. **E2E:** el workflow de GitHub se retiró porque nunca logró levantar un emulador (`e8f2d60`). Hoy el loop se corre en esta máquina con `npm run e2e` y `npm run e2e:daily`, y el reporte se abre con `npm run e2e:history`.
 
 ## Decisiones abiertas
 
