@@ -54,6 +54,8 @@ export interface SessionRepository {
   deleteSet(setId: string): Promise<void>;
   completeSession(sessionId: string): Promise<WorkoutSession>;
   listRecentSessions(limit: number): Promise<WorkoutSession[]>;
+  /** Pins a lifter note to one exercise of a session; blank clears it. */
+  setSessionExerciseNote(sessionExerciseId: string, note: string): Promise<void>;
   /** Pre-fills the next set with what the lifter did last time. */
   getLastSetsForExercise(exerciseId: string, limit: number): Promise<WorkoutSet[]>;
   /** Opens a new session cloned from a finished one; exercises only, no sets. */

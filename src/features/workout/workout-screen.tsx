@@ -14,6 +14,7 @@ import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { ExerciseNoteSheet } from './exercise-note-sheet';
 import { confirmSetFeedback, restFinishedFeedback } from './gym-feedback';
 import { useKeepAwake } from './keep-awake';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
@@ -61,6 +62,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [editing, setEditing] = useState<EditingState | null>(null);
+  const [notingFor, setNotingFor] = useState<SessionExercise | null>(null);
   const [restUntil, setRestUntil] = useState<number | null>(null);
   const [restSeconds, setRestSeconds] = useState<number>(DEFAULT_REST_SECONDS);
   const [restTotalSeconds, setRestTotalSeconds] = useState<number>(DEFAULT_REST_SECONDS);
@@ -191,6 +193,18 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
   const removeExercise = async (exercise: SessionExercise) => {
     if (!repositories) return;
     await repositories.session.removeExerciseFromSession(exercise.id);
+    await load();
+  };
+
+  const saveExerciseNote = async (note: string) => {
+    const target = notingFor;
+    setNotingFor(null);
+    if (!target || !repositories) return;
+    try {
+      await repositories.session.setSessionExerciseNote(target.id, note);
+    } catch {
+      appAlert.alert('No se pudo guardar la nota', 'Volvé a intentarlo.');
+    }
     await load();
   };
 
@@ -391,7 +405,25 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
                       Ant: {previous.weightKg} kg × {previous.reps}
                     </Text>
                   ) : null}
+                  {exercise.notes ? (
+                    <Text
+                      style={styles.pinnedNote}
+                      testID={`workout-note-${exercise.id}`}
+                      numberOfLines={2}
+                    >
+                      Nota: {exercise.notes}
+                    </Text>
+                  ) : null}
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Nota de ${exerciseName}`}
+                  testID={`workout-note-button-${exercise.id}`}
+                  onPress={() => setNotingFor(exercise)}
+                  style={({ pressed }) => [styles.noteButton, pressed && styles.noteButtonPressed]}
+                >
+                  <Text style={styles.noteIcon}>✎</Text>
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Ver historial de ${exerciseName}`}
@@ -529,6 +561,14 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         onClose={() => void closeEditing()}
       />
       <AppAlertHost />
+      {notingFor ? (
+        <ExerciseNoteSheet
+          exerciseName={names[notingFor.exerciseId] ?? notingFor.exerciseId}
+          note={notingFor.notes}
+          onSave={(note) => void saveExerciseNote(note)}
+          onClose={() => setNotingFor(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -593,6 +633,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,
+  },
+  noteButton: {
+    minWidth: size.touchMin,
+    minHeight: size.touchMin,
+    width: size.touchMin,
+    height: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+  },
+  noteButtonPressed: { backgroundColor: color.surfaceRaised },
+  noteIcon: {
+    fontFamily: font.display,
+    fontSize: fontSize.headline,
+    color: color.inkSecondary,
+  },
+  pinnedNote: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
   },
   detailButtonPressed: { backgroundColor: color.surfaceRaised },
   detailIcon: {

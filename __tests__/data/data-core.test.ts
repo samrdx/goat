@@ -428,3 +428,39 @@ describe('rename session', () => {
     sqlite.close();
   });
 });
+
+describe('session exercise note', () => {
+  it('pins a trimmed note to the session exercise', async () => {
+    const { exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
+    const created = await session.startSession();
+    const added = await session.addExerciseToSession(created.id, press.id);
+
+    await session.setSessionExerciseNote(added.id, '  Agarrar más ancho  ');
+
+    const hydrated = await session.getById(created.id);
+    expect(hydrated?.exercises[0]?.notes).toBe('Agarrar más ancho');
+    sqlite.close();
+  });
+
+  it('clears the note when set to a blank string', async () => {
+    const { exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
+    const created = await session.startSession();
+    const added = await session.addExerciseToSession(created.id, press.id);
+    await session.setSessionExerciseNote(added.id, 'Agarrar más ancho');
+
+    await session.setSessionExerciseNote(added.id, '   ');
+
+    const hydrated = await session.getById(created.id);
+    expect(hydrated?.exercises[0]?.notes).toBeNull();
+    sqlite.close();
+  });
+
+  it('rejects an unknown session exercise id', async () => {
+    const { session, sqlite } = await withRepos();
+
+    await expect(session.setSessionExerciseNote('nope', 'x')).rejects.toThrow();
+    sqlite.close();
+  });
+});

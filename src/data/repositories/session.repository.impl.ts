@@ -488,6 +488,22 @@ export function createSessionRepository(db: Database): SessionRepository {
       return hydrateSession(db, row);
     },
 
+    async setSessionExerciseNote(sessionExerciseId, note) {
+      const [row] = await db
+        .select()
+        .from(sessionExercises)
+        .where(eq(sessionExercises.id, sessionExerciseId))
+        .limit(1);
+      if (!row) {
+        throw new Error(`Unknown session exercise: ${sessionExerciseId}`);
+      }
+      const trimmed = note.trim();
+      await db
+        .update(sessionExercises)
+        .set({ notes: trimmed.length > 0 ? trimmed : null })
+        .where(eq(sessionExercises.id, sessionExerciseId));
+    },
+
     async renameSession(sessionId, name) {
       const [row] = await db.select().from(sessions).where(eq(sessions.id, sessionId)).limit(1);
       if (!row) {
