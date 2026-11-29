@@ -1,6 +1,6 @@
 # Estado del proyecto Goat
 
-Última actualización: 2026-11-14. Punta: `main` en `b7e85dc`. Último PR mergeado: #22.
+Última actualización: 2026-11-29. Punta: `main` en `d538e56`. Último PR mergeado: #25.
 
 Este documento es de orientación: qué está hecho, qué está en vuelo y qué falta decidir.
 Las specs de cada slice viven en `odd/tasks/*.md` (en inglés, como el código).
@@ -22,11 +22,20 @@ No hay PRs abiertos (`gh pr list --state open` vacío, 2026-11-14). Tras #15 se 
 | #20 | `5282f2b` | base en el navegador: `wa-sqlite` sobre OPFS en un worker dedicado + `drizzle-orm/sqlite-proxy`, cola de transacciones (`src/data/web/*`, `src/data/client.web.ts`) |
 | #21 | `669dbd1` | avisos visibles en web: capa `src/ui/app-alert.ts` / `app-alert.web.ts` para los 13 avisos que `Alert.alert` silenciaba |
 | #22 | `b7e85dc` | wakelock web: split `src/features/workout/keep-awake.ts` / `keep-awake.web.ts` con la Screen Wake Lock API; el re-export nativo queda idéntico, fijado por test |
+| #24 | `cab78c9` | fix(ui,web): split `src/ui/svg-a11y.{ts,web.ts}` para que `accessible={false}` nunca llegue al DOM `<svg>` (rompía cada ícono en el navegador) |
 
 Las ramas `web/1-build` … `web/5-wakelock` siguen en el remoto, ya mergeadas (no se borran a propósito).
 `integration/web-preview` quedó obsoleta como referencia: su punta no incluye el fix `6474bc4` de #19.
 
-Las ramas de agente apuntan a `main` (`b7e85dc`, fast-forward el 2026-11-14) y no tienen trabajo ausente:
+Tras la línea web llegó el **batch session-names** (#25 `d538e56`, squash-mergeado el 2026-11-29,
+`size:exception` aceptada por el humano): nombres de sesión con `renameSession` y la primera migración
+de columna aditiva del proyecto, acciones en Historial vía el detalle, microloading 2,5/1/0,5 kg en
+`ValueSheet`, nota fijada por ejercicio, y export/import de respaldo que en el navegador de verdad
+descarga y lee archivos. Un commit verify-green por tarea; el mapa vive en `odd/tasks/session-names.md`.
+Siglas: slices implementados inline por la sesión orquestadora, por lo tanto `OC` según la regla del
+documento (no se deducen del `git push`).
+
+Las ramas de agente apuntan a `main` (`d538e56`, fast-forward el 2026-11-29) y no tienen trabajo ausente:
 `samrdx/pi` y `samrdx/agy` (verificado con `git merge-base --is-ancestor` vía push fast-forward, 2026-11-14).
 
 **Deuda documental:** la línea web (#18–#22) no tiene documento `odd/tasks/*.md`, así que las filas
@@ -100,6 +109,7 @@ Baselines medidos, no estimados:
 | `main` en `4ba928e`, antes de #14 | 41 suites / 278 tests, UI gate limpio |
 | `main` en `10e595f` (contenido de #15, mismo código que #14) | 42 suites / 293 tests, UI gate limpio (medido 2026-11-11) |
 | `main` en `b7e85dc` (línea web #18–#22 completa) | 47 suites / 323 tests, UI gate limpio (medido 2026-11-14) |
+| `main` en `d538e56` (batch session-names #25) | 49 suites / 354 tests, UI gate limpio (medido 2026-11-29) |
 
 El UI gate (`scripts/lint-ui.mjs`) es duro a propósito: sin hex literals, sin geometría
 numérica cruda, sin SQLite en la capa UI, y todo `Pressable` con rol, label en español y testID.
@@ -109,8 +119,8 @@ Un worktree recién creado no tiene `node_modules`: sin `npm ci` ahí `npm run v
 
 ## En vuelo / próximo
 
-1. **Nada de código en vuelo.** Tras #16 y la línea web completa (#18–#22, squash-mergeados el 2026-11-14), `main` quedó en `b7e85dc`. Las ramas `samrdx/pi` y `samrdx/agy` se fast-forwardearon a esa misma punta y siguen sin trabajo ausente.
-2. **Verificación en navegador pendiente (línea web):** los cinco slices web solo tienen cobertura de tests (`npm run verify` 47 suites / 323 tests). Nadie ejercitó todavía la app en Chrome/Firefox por `localhost` ni en el teléfono. En el celular hace falta HTTPS: OPFS y el service worker exigen contexto seguro, así que el acceso LAN por HTTP plano no abre la base. Un tunnel de Expo es el camino previsto.
+1. **Nada de código en vuelo.** Tras #24, el batch session-names (#25) y este PR docs, `main` quedó en su punta actual. Las ramas `samrdx/pi` y `samrdx/agy` se fast-forwardearon a la misma punta y siguen sin trabajo ausente.
+2. **Verificación en navegador: hecha con caveat.** La línea web y el batch se ejercitaron en Chromium automatizado (Playwright contra el dev server) y en Safari de iPhone por tunnel HTTPS. Caveat conocido y documentado: el banco de touches de react-native-web 0.21 puede desincronizarse en iOS Safari (issue #2964) y dejar los botones muertos hasta recargar; recargar arregla y los datos persisten en OPFS. Cada restart del tunnel regenera el subdominio `on.expo.app`.
 3. **Verificación en iPhone pendiente (de #14):** los avisos de fallo y las guardas contra doble toque siguen sin probarse en el dispositivo (Expo Go).
 4. **La revisión nativa de #14 quedó `unavailable` y se mergeó igual.** `review-b70b66af04693db3` no llegó a colectar ninguna lente porque el relay del revisor agotó la cuota (`Claude quota exceeded`, reset 02:30 America/Santiago). No se reconoció nada ni se consumió autoridad. Queda como el caso a repetir cuando haya cuota.
 5. **Deuda documental de la línea web:** #18–#22 no tiene documento `odd/tasks/*.md`; las siglas de autoría de su mapa de commits quedan pendientes (ver la tabla en «Dónde está el código»). `integration/web-preview` quedó obsoleta como referencia.
