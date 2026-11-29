@@ -12,6 +12,26 @@ import type * as schema from './schema';
  */
 export type Database = BaseSQLiteDatabase<'sync' | 'async', unknown, typeof schema>;
 
+/** Runs `work` with sole use of the connection, handing it the handle to use. */
+export type ExclusiveRunner = <T>(work: (tx: Database) => Promise<T>) => Promise<T>;
+
+const exclusiveRunners = new WeakMap<Database, ExclusiveRunner>();
+
+/**
+ * Gives a database a way to run a transaction without other queries slipping
+ * into it. Only the web client needs one: its queries share one connection
+ * through an async queue. Without a runner, `runExclusive` uses the handle as
+ * is, which is what the device and Jest have always done.
+ */
+export function setExclusiveRunner(db: Database, runner: ExclusiveRunner): void {
+  exclusiveRunners.set(db, runner);
+}
+
+export function runExclusive<T>(db: Database, work: (tx: Database) => Promise<T>): Promise<T> {
+  const runner = exclusiveRunners.get(db);
+  return runner ? runner(work) : work(db);
+}
+
 /** Statements applied to a brand-new database, in order. Additive only. */
 export const MIGRATIONS: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS exercises (
