@@ -9,6 +9,7 @@ import { ExploreProgramsModal } from '@/features/routines/explore-programs-modal
 import type { RoutineTemplate, TrainingProgram } from '@/features/routines/routines-data';
 import { TRAINING_PROGRAMS } from '@/features/routines/routines-data';
 import { SearchIcon } from '@/ui/components';
+import { decorativeSvg } from '@/ui/svg-a11y';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 const QUICK_BUILDER_EXERCISES: readonly string[] = [
@@ -24,7 +25,7 @@ const QUICK_BUILDER_EXERCISES: readonly string[] = [
 
 function ClipboardSvg() {
   return (
-    <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" accessible={false}>
+    <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" {...decorativeSvg}>
       <Rect x="5" y="4" width="14" height="17" rx="2.2" stroke={color.ink} strokeWidth="1.8" />
       <Path
         d="M9 4.5H15V6.5C15 7.1 14.5 7.5 14 7.5H10C9.5 7.5 9 7.1 9 6.5V4.5Z"
@@ -65,7 +66,7 @@ function ClipboardSvg() {
 
 function PlusSvg() {
   return (
-    <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" accessible={false}>
+    <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" {...decorativeSvg}>
       <Line
         x1="12"
         y1="5"
@@ -90,7 +91,7 @@ function PlusSvg() {
 
 function ArrowRightSvg() {
   return (
-    <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" accessible={false}>
+    <Svg width={size.icon} height={size.icon} viewBox="0 0 24 24" fill="none" {...decorativeSvg}>
       <Line
         x1="5"
         y1="12"

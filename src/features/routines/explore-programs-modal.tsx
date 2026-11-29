@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
-
 import type {
   ProgramEquipment,
   ProgramGoal,
@@ -16,6 +15,7 @@ import {
   LEVEL_FILTER_LABELS,
   TRAINING_PROGRAMS,
 } from '@/features/routines/routines-data';
+import { decorativeSvg } from '@/ui/svg-a11y';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
 const POSTER_WIDTH = space.huge * 2 + space.xs;
@@ -23,7 +23,7 @@ const POSTER_SVG_SIZE = space.xxxl + space.xs;
 
 function SlidersIcon() {
   return (
-    <Svg width={space.md} height={space.md} viewBox="0 0 20 20" fill="none" accessible={false}>
+    <Svg width={space.md} height={space.md} viewBox="0 0 20 20" fill="none" {...decorativeSvg}>
       <Line x1="3" y1="6" x2="17" y2="6" stroke={color.ink} strokeWidth="1.8" />
       <Circle cx="7" cy="6" r="2.2" fill={color.bg} stroke={color.ink} strokeWidth="1.6" />
       <Line x1="3" y1="14" x2="17" y2="14" stroke={color.ink} strokeWidth="1.8" />
@@ -40,7 +40,7 @@ function PosterEquipmentGraphic({ equipment }: { equipment: ProgramEquipment }) 
         height={POSTER_SVG_SIZE}
         viewBox="0 0 48 48"
         fill="none"
-        accessible={false}
+        {...decorativeSvg}
       >
         <Line x1="12" y1="28" x2="36" y2="28" stroke={color.bg} strokeWidth="3" />
         <Rect x="7" y="18" width="6" height="20" rx="2" fill={color.bg} />
@@ -58,7 +58,7 @@ function PosterEquipmentGraphic({ equipment }: { equipment: ProgramEquipment }) 
         height={POSTER_SVG_SIZE}
         viewBox="0 0 48 48"
         fill="none"
-        accessible={false}
+        {...decorativeSvg}
       >
         <Path
           d="M10 42V10H38V42"
@@ -79,7 +79,7 @@ function PosterEquipmentGraphic({ equipment }: { equipment: ProgramEquipment }) 
       height={POSTER_SVG_SIZE}
       viewBox="0 0 48 48"
       fill="none"
-      accessible={false}
+      {...decorativeSvg}
     >
       {/* Multi-station gym machine silhouette matching Screenshot 2 */}
       <Path
