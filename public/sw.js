@@ -27,7 +27,9 @@ const BUILD_FILES = /* @goat-build-files */ [];
 async function precacheBuild() {
   const cache = await caches.open(SHELL_CACHE);
   // Individual puts, not addAll: one missing file must not abort the rest.
-  const urls = ['/index.html', ...BUILD_FILES];
+  // Relative to this worker's own location, so the same build works at the
+  // domain root and under a hosting subpath (e.g. /goat/ on GitHub Pages).
+  const urls = ['index.html', ...BUILD_FILES];
   await Promise.all(
     urls.map((path) =>
       cache.add(new Request(path, { cache: 'reload' })).catch((error) => {
@@ -76,13 +78,13 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put('/index.html', copy));
+          caches.open(RUNTIME_CACHE).then((cache) => cache.put(new Request('index.html'), copy));
           return response;
         })
         .catch(() =>
           caches
-            .match('/index.html', { cacheName: SHELL_CACHE })
-            .then((cached) => cached ?? caches.match('/index.html')),
+            .match(new Request('index.html'), { cacheName: SHELL_CACHE })
+            .then((cached) => cached ?? caches.match(new Request('index.html'))),
         ),
     );
     return;
