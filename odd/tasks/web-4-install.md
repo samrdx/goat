@@ -52,7 +52,7 @@ branch `web/4-install`.
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S2, S6 | OC (terminal `opencode`, `goat-opencode`) | Finish the subpath-safe build from the uncommitted work; extract the rewrite into a tested pure function; prove it by serving `dist/` under a `/goat/` prefix locally with zero 404s in the network log | 864e375 |
-| T2 | S3, S6 | OC | Manifest, rendered icons, iOS meta tags; check in the local `/goat/` build that the manifest and icons load | — |
+| T2 | S3, S6 | OC | Manifest, rendered icons, iOS meta tags; check in the local `/goat/` build that the manifest and icons load | d892601 |
 | T3 | S4 | OC (Risk: item 5, own commit) | Pages workflow under `.github/workflows/`; stop and ask the human to enable Pages | — |
 | T4 | S5, S6 | OC + human | Local offline check under `/goat/`; docs and STATUS; the human installs it on the iPhone and confirms | — |
 
