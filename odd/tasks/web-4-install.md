@@ -100,3 +100,11 @@ fill the Commit column.
   cancel notes; S5 logic passes, the real offline run stays for the human.
   S2 was corrected: there is no `npm run web` script, the dev command is
   `npx expo start --web`. T5 and T6 open for these fixes.
+- L5 — 2026-12-07, coordinator: after T5 (`a0f7259`) and T6 (`bcab68c`),
+  `npm run verify` passed 51 suites / 382 tests with no failure, and
+  `npm run build:web` exited 0 with `dist/404.html` byte-identical to
+  `dist/index.html` and every build URL under `/goat/`. Native review
+  `review-fd5aef3e3224ca98` approved; one advisory finding,
+  R3-sw-nocache-unproven: no test covers the non-ok navigation when the shell
+  is in no cache (it returns the failing response), nor the opaque-redirect
+  case. Left as follow-up. Open: push, enabling Pages, the iPhone check (S5).
