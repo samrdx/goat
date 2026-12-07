@@ -14,6 +14,7 @@ interface FakeResponse {
   ok: boolean;
   status: number;
   body: string;
+  type?: string;
   clone(): FakeResponse;
 }
 
@@ -41,10 +42,24 @@ function response(status: number, body: string): FakeResponse {
   return res;
 }
 
-function loadServiceWorker(network: FakeResponse, shell: FakeResponse): Harness {
+// What `fetch()` resolves to for a navigation the server answered with a
+// redirect: the browser hides it behind an opaque redirect (type
+// 'opaqueredirect', status 0, ok false) and follows it once the worker returns it.
+function opaqueRedirect(): FakeResponse {
+  return {
+    ok: false,
+    status: 0,
+    body: '',
+    type: 'opaqueredirect',
+    clone: () => opaqueRedirect(),
+  };
+}
+
+function loadServiceWorker(network: FakeResponse, shell: FakeResponse | null): Harness {
   const listeners: Record<string, (event: unknown) => void> = {};
   const puts: Harness['puts'] = [];
-  const cached = new Map<string, FakeResponse>([[INDEX_URL, shell]]);
+  const cached = new Map<string, FakeResponse>();
+  if (shell) cached.set(INDEX_URL, shell);
 
   class Request {
     url: string;
@@ -118,5 +133,21 @@ describe('public/sw.js navigation strategy', () => {
     expect(sw.puts).toEqual([
       { cache: expect.stringContaining('goat-runtime-'), url: INDEX_URL, status: 200 },
     ]);
+  });
+
+  it('serves the failing network response when no shell is cached yet', async () => {
+    const network = response(404, 'not found');
+    const sw = loadServiceWorker(network, null);
+    const served = await sw.navigate('/goat/history');
+    expect(served).toBe(network);
+    expect(sw.puts).toEqual([]);
+  });
+
+  it('lets an opaque redirect reach the browser instead of the shell, and stores nothing', async () => {
+    const redirect = opaqueRedirect();
+    const sw = loadServiceWorker(redirect, response(200, 'shell'));
+    const served = await sw.navigate('/goat/history');
+    expect(served).toBe(redirect);
+    expect(sw.puts).toEqual([]);
   });
 });

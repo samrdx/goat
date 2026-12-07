@@ -78,6 +78,12 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then(async (response) => {
           if (!response.ok) {
+            // A navigation redirect comes back opaque (status 0): the browser
+            // follows it only if the worker returns it, so never swap it for
+            // the shell and never cache it.
+            if (response.type === 'opaqueredirect' || response.status === 0) {
+              return response;
+            }
             // A 404 page, a captive portal or a half-deployed build must never
             // replace the shell: keep the good copy and serve it instead.
             const cached =
