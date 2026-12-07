@@ -104,8 +104,24 @@ function applyHtmlBaseUrl(html, baseUrl) {
   });
 }
 
+/**
+ * GitHub Pages answers unknown paths with `404.html`, so deep links
+ * (`/goat/history`) reach the SPA only when that fallback is the very same
+ * document as `index.html`.
+ *
+ * @param {{ index: string, fallback: string | null }} files
+ * @returns {'ok' | 'missing' | 'differs'}
+ */
+function checkFallback({ index, fallback }) {
+  if (fallback === null) {
+    return 'missing';
+  }
+  return fallback === index ? 'ok' : 'differs';
+}
+
 module.exports = {
   normalizeBaseUrl,
+  checkFallback,
   findUnprefixedAbsoluteUrls,
   findSubpathViolations,
   applyHtmlBaseUrl,

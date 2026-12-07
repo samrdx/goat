@@ -7,8 +7,9 @@ cuentas de desarrollador**. Se publica en GitHub Pages en:
 
 ## Instalar en el iPhone
 
-1. Abrí la URL en **Safari** (Chrome en iOS no permite agregar a la pantalla de
-   inicio).
+1. Abrí la URL en **Safari** en el iPhone. Es el camino probado: otros
+   navegadores de iOS también ofrecen «Agregar a pantalla de inicio» en
+   versiones recientes, pero la instalación desde Safari es la que se verifica.
 2. Tocá **Compartir**.
 3. Elegí **Agregar a pantalla de inicio** y confirmá.
 
