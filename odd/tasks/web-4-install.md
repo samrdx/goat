@@ -23,7 +23,9 @@ branch `web/4-install`.
   `package.json`, `public/index.html`, `public/sw.js`. Known gap: JS chunks and
   asset URLs may still be domain-absolute; Expo's `experiments.baseUrl` is an
   alternative (supported by the installed CLI). Choose one and prove it.
-  `npm run web` (dev server at the root) keeps working.
+  The dev server at the root (`npx expo start --web`) keeps working. A deep
+  link or reload on any route (`/goat/history`, `/goat/workout/<id>`) opens
+  the app, never the host's 404 page.
 - S3 — Installable on iPhone. A web app manifest (name `Goat`, `display:
   standalone`, `start_url` and `scope` relative to the subpath, background and
   theme `#0A0B0D`, icons 192 and 512, plus a maskable one), a 180×180
@@ -53,8 +55,10 @@ branch `web/4-install`.
 |---|---|---|---|---|
 | T1 | S2, S6 | OC (terminal `opencode`, `goat-opencode`) | Finish the subpath-safe build from the uncommitted work; extract the rewrite into a tested pure function; prove it by serving `dist/` under a `/goat/` prefix locally with zero 404s in the network log | 864e375 |
 | T2 | S3, S6 | OC | Manifest, rendered icons, iOS meta tags; check in the local `/goat/` build that the manifest and icons load | d892601 |
-| T3 | S4 | OC (Risk: item 5, own commit) | Pages workflow under `.github/workflows/`; stop and ask the human to enable Pages | — |
-| T4 | S5, S6 | OC + human | Local offline check under `/goat/`; docs and STATUS; the human installs it on the iPhone and confirms | — |
+| T3 | S4 | OC (Risk: item 5, own commit) | Pages workflow under `.github/workflows/`; stop and ask the human to enable Pages | 2ad2beb |
+| T4 | S5, S6 | OC + human | Local offline check under `/goat/`; docs and STATUS; the human installs it on the iPhone and confirms | 13eaa73, 8c06877 (S5 verificado localmente con la red apagada; falta que el humano instale y confirme en el iPhone) |
+| T5 | S2, S5, S6 | OC | Fixes from the review and the verifier (L4): `dist/404.html` as a byte-for-byte copy of `index.html` produced by `build:web` and asserted by `check-dist-subpath.mjs`; `sw.js` caches a navigation only when `response.ok` and otherwise serves the precached shell; run the subpath guard after `apply-sw-manifest.mjs` so `BUILD_FILES` is checked; tests for the pure helper and for the CLI failure paths (empty `GOAT_BASE_URL`, missing `dist/`); fix the Chrome-on-iOS note in `docs/web-pwa.md` | a0f7259 |
+| T6 | S4 | OC (Risk: item 5, own commit) | Workflow hardening: `pages: write` and `id-token: write` only on the `deploy` job (build keeps `contents: read`); `cancel-in-progress: false` | bcab68c |
 
 Rules for the agent: read `AGENTS.md` and this file up to `## Log` before
 starting; stay inside the `opencode` edit surface of `AGENTS.md` §2 (it
@@ -81,3 +85,26 @@ fill the Commit column.
   timeout under load (the file alone passes 4/4 in 0.6 s, twice). It is a
   pre-existing flake in `agy`'s surface, not caused by this task; rerun the
   file alone before blaming a change.
+- L4 — 2026-12-07, coordinator: after T4 (`d4b02f8`), `npm run verify` gave
+  49 suites / 376 tests with only the L3 flake failing, and
+  `GOAT_BASE_URL=/goat npm run build:web` exited 0 (18 files under `/goat/`,
+  164 precached). Native review `review-8d0943ff3e6742e2` (lenses risk and
+  reliability) approved with advisory findings R1-001 (workflow-level
+  permissions), R3-pages-cancel (`cancel-in-progress: true`),
+  R3-pages-deeplink-404 (no `404.html`; `sw.js` stores non-ok navigations as
+  `index.html`), R3-precache-unproven (guard runs before
+  `apply-sw-manifest.mjs`), R3-cli-untested. The independent verifier served
+  `dist/` under `/goat/`: every asset and all 164 precache entries returned
+  200, but `/goat/workout/1` and `/goat/history` returned 404, so S2 fails on
+  deep links; S3 and S6 pass; S4 passes with the same permission and
+  cancel notes; S5 logic passes, the real offline run stays for the human.
+  S2 was corrected: there is no `npm run web` script, the dev command is
+  `npx expo start --web`. T5 and T6 open for these fixes.
+- L5 — 2026-12-07, coordinator: after T5 (`a0f7259`) and T6 (`bcab68c`),
+  `npm run verify` passed 51 suites / 382 tests with no failure, and
+  `npm run build:web` exited 0 with `dist/404.html` byte-identical to
+  `dist/index.html` and every build URL under `/goat/`. Native review
+  `review-fd5aef3e3224ca98` approved; one advisory finding,
+  R3-sw-nocache-unproven: no test covers the non-ok navigation when the shell
+  is in no cache (it returns the failing response), nor the opaque-redirect
+  case. Left as follow-up. Open: push, enabling Pages, the iPhone check (S5).

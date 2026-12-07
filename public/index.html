@@ -12,10 +12,13 @@
     <meta name="apple-mobile-web-app-title" content="Goat" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>%WEB_TITLE%</title>
-    <!-- Relative on purpose: resolves under the hosting subpath (/goat/) and stops the browser probing /favicon.ico at the domain root. -->
-    <link rel="icon" type="image/png" href="./favicon.png" />
-    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- Root-absolute on purpose: relative URLs would resolve against the current
+         route (e.g. /goat/workout/1) on a deep link. `npm run build:web` prefixes
+         these with the hosting subpath, and they stop the browser probing
+         /favicon.ico at the domain root. -->
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */
@@ -52,8 +55,12 @@
         if (!('serviceWorker' in navigator)) {
           return;
         }
+        // The manifest lives at the deployment root, so its directory is the
+        // base: '/' in dev, '/goat/' on GitHub Pages, whatever the current route.
+        const manifest = document.querySelector('link[rel="manifest"]');
+        const base = manifest ? new URL('.', manifest.href) : new URL('/', location.href);
         navigator.serviceWorker
-          .register('./sw.js')
+          .register(new URL('sw.js', base).pathname)
           .catch((error) => console.warn('[goat-sw] registration failed:', error));
       };
       if (document.readyState === 'complete') {

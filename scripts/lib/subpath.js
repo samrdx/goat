@@ -80,4 +80,49 @@ function findSubpathViolations(files, baseUrl) {
   );
 }
 
-module.exports = { normalizeBaseUrl, findUnprefixedAbsoluteUrls, findSubpathViolations };
+/**
+ * Rewrites the root-absolute `src`/`href` attributes of an HTML document to
+ * live under `baseUrl` (`/goat/favicon.png`), so the shell's static links work
+ * on a deep link too: a relative URL would resolve against the current route.
+ * Protocol-relative URLs ("//cdn...") are left alone, and the domain root
+ * changes nothing.
+ *
+ * @param {string} html
+ * @param {string} baseUrl
+ * @returns {string}
+ */
+function applyHtmlBaseUrl(html, baseUrl) {
+  const base = normalizeBaseUrl(baseUrl);
+  if (base === '') {
+    return html;
+  }
+  return html.replace(/\b(src|href)="(\/(?!\/)[^"]*)"/g, (match, attr, url) => {
+    if (url === base || url.startsWith(`${base}/`)) {
+      return match;
+    }
+    return `${attr}="${base}${url}"`;
+  });
+}
+
+/**
+ * GitHub Pages answers unknown paths with `404.html`, so deep links
+ * (`/goat/history`) reach the SPA only when that fallback is the very same
+ * document as `index.html`.
+ *
+ * @param {{ index: string, fallback: string | null }} files
+ * @returns {'ok' | 'missing' | 'differs'}
+ */
+function checkFallback({ index, fallback }) {
+  if (fallback === null) {
+    return 'missing';
+  }
+  return fallback === index ? 'ok' : 'differs';
+}
+
+module.exports = {
+  normalizeBaseUrl,
+  checkFallback,
+  findUnprefixedAbsoluteUrls,
+  findSubpathViolations,
+  applyHtmlBaseUrl,
+};
