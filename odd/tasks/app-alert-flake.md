@@ -25,7 +25,7 @@ coordinator on 2026-12-07.
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S1-S3 | agy (terminal `agy`, `goat-agy`) | Reproduce, find the cause, fix it in `__tests__/ui/**` or `src/ui/**` within the `agy` surface, run verify three times | — |
+| T1 | S1-S3 | agy (terminal `agy`, `goat-agy`) | Reproduce, find the cause, fix it in `__tests__/ui/**` or `src/ui/**` within the `agy` surface, run verify three times | `588fd1b` |
 
 Rules: read `AGENTS.md` and this file up to `## Log`; one Conventional Commit
 in English; fill the Commit column; do not push or open a PR; report the
