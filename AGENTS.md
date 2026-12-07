@@ -1,6 +1,6 @@
 # Goat — Arquitectura agéntica y guía operativa multi-worktree
 
-Goat es una app de gimnasio personal, local-first y offline: registrar una serie en dos toques, descanso automático y récords personales. Coordina tres agentes vivos (`opencode`, `pi` y `antigravity`) en worktrees de git dedicados, separados por fronteras de Clean Architecture, para que el trabajo en paralelo nunca choque en archivos compartidos.
+Goat es una app de gimnasio personal, local-first y offline: registrar una serie en dos toques, descanso automático y récords personales. Los agentes se operan desde **Gentle Shell**: un coordinador (la sesión Agent de Gentle Shell) reparte el trabajo entre agentes de implementación (`opencode`, `antigravity` y `pi`), cada uno en su worktree de git dedicado y separado por fronteras de Clean Architecture, para que el trabajo en paralelo nunca choque en archivos compartidos.
 
 Este documento está en español porque lo lee el dueño del proyecto. El código, los comentarios, los tests y los mensajes de commit van en inglés. Los títulos y descripciones de los PR van en español.
 
@@ -14,27 +14,31 @@ Este documento está en español porque lo lee el dueño del proyecto. El códig
 | Persistencia web | `drizzle-orm/sqlite-proxy` + `wa-sqlite` sobre OPFS | Asíncrona, sin `SharedArrayBuffer` ni cabeceras de aislamiento |
 | Web (PWA) | Export estático de Metro, salida SPA | `app.json` → `web.bundler: "metro"`, `output: "single"` |
 | UI y motion | Tokens propios (`design/tokens/tokens.ts`), `@expo/ui`, Reanimated, `expo-haptics`, `expo-keep-awake` | Tema sólo oscuro (`#0A0B0D`, acento lima `#C6FF00`), blancos de toque ≥ 56 px |
-| Testing | Jest + React Native Testing Library + Maestro | Android (`adb` + emulador o dispositivo) es el destino principal de build y prueba. Baseline: **42 suites / 295 tests** |
+| Testing | Jest + React Native Testing Library + Maestro | Android (`adb` + emulador o dispositivo) es el destino principal de build y prueba. Baseline: **48 suites / 354 tests** |
 | Destinos | APK propio de Android (JDK 21) + PWA instalada en iPhone | El iPhone es el dispositivo de uso diario; la PWA evita las cuentas de desarrollador |
 
-## 2. Topología de worktrees (un canónico y uno por agente)
+## 2. Topología de worktrees y operación desde Gentle Shell
 
-Un solo checkout canónico en `main` y un worktree por agente. Nadie escribe en el canónico: ahí trabaja Hermes desktop.
+Un solo checkout canónico en `main` y un worktree por agente de implementación. Nadie escribe en el canónico.
 
-| Agente | Worktree | Rama de trabajo | Superficie de edición permitida | Rol |
-|---|---|---|---|---|
-| — (canónico) | `/home/samrdx/Proyectos/goat` | `main` | Nadie edita acá; es el punto de referencia y lo que usa Hermes desktop | Verdad de integración |
-| `opencode` (OC) | `/home/samrdx/Proyectos/goat-opencode` | `worktree/opencode`, `web/*` (integración) | `AGENTS.md`, `odd/**`, `app/**`, `scripts/**`, `package.json`, `metro.config.js`, `src/data/repositories/*.ts` (sólo interfaces), flujos E2E | Coordinador e integrador: mantiene el seguimiento ODD, congela contratos de repositorio y tema en `main`, conecta las pantallas de Expo Router, mergea las ramas de `pi` y `agy`, y corre la verificación |
-| `pi` | `/home/samrdx/Proyectos/goat-pi` | `worktree/pi`, `web/3-db` | `src/domain/**`, `src/data/**` (implementaciones), `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**` | Dueño del dominio y del backend local: lógica pura en TypeScript, schema y migraciones de Drizzle, implementaciones de repositorio y sus tests en SQLite en memoria. Cero ediciones de UI |
-| `antigravity` (agy) | `/home/samrdx/Proyectos/goat-agy` | `worktree/agy`, `web/alerts` | `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`, `__tests__/features/**` | Dueño del sistema de diseño y de la UI: primitivas, microinteracciones con Reanimated y vistas de feature contra las interfaces de repositorio. Cero ediciones de SQLite o schema |
+| Agente | Dónde corre | Worktree | Rama de trabajo | Superficie de edición permitida | Rol |
+|---|---|---|---|---|---|
+| Coordinador (`GS`) | Pestaña Agent de Gentle Shell | `/home/samrdx/Proyectos/goat` (sólo lectura) | — | `AGENTS.md` y `odd/**`, escritos en la rama del worktree que recibe la tarea, antes de despacharla | Escribe las tareas (`odd/tasks/*.md`), las despacha, revisa los diffs de cada worktree, corre la verificación y prepara los PR con aprobación humana. Lanza subagentes acotados a un worktree cuando hace falta |
+| `opencode` (OC) | Terminal de Gentle Shell | `/home/samrdx/Proyectos/goat-opencode` | `worktree/opencode` o la rama de su tarea (`web/*`) | `app/**`, `scripts/**`, `public/**`, `docs/**`, la columna Commit de su propio `odd/tasks/*.md`, `.github/workflows/**`, `package.json`, `metro.config.js`, `src/data/repositories/*.ts` (sólo interfaces), flujos E2E | Rutas de Expo Router, build y deploy web, contratos de repositorio y tema, integración de ramas |
+| `antigravity` (agy) | Terminal de Gentle Shell | `/home/samrdx/Proyectos/goat-agy` | `worktree/agy` o la rama de su tarea | `design/**`, `src/ui/**`, `src/features/**`, `__tests__/ui/**`, `__tests__/features/**` | Sistema de diseño y UI: primitivas, microinteracciones con Reanimated y vistas de feature contra las interfaces de repositorio. Cero ediciones de SQLite o schema |
+| `pi` | Pestaña Agent de Gentle Shell (cuando haga falta) | `/home/samrdx/Proyectos/goat-pi` | `worktree/pi` o la rama de su tarea | `src/domain/**`, `src/data/**` (implementaciones), `drizzle/**`, `__tests__/domain/**`, `__tests__/data/**` | Dominio y backend local: lógica pura en TypeScript, schema y migraciones de Drizzle, repositorios y sus tests en SQLite en memoria. Cero ediciones de UI |
 
 ### Cómo se operan los agentes
 
-Los tres corren dentro de la app **herdr**, en el espacio `goat`: una pestaña por agente (`pi`, `agy`, `opencode`) y una pestaña `main` con el checkout canónico. Hermes desktop corre en paralelo sobre el canónico y no ocupa un panel de herdr.
+Todo corre dentro de **Gentle Shell**, en el workspace `goat`:
 
-- Cada agente arranca su rama desde `origin/main`, no desde la rama de otro.
+- **Dos terminales fijas:** `opencode` en `goat-opencode` y `agy` en `goat-agy`. Se abren con el botón Terminal y `cd ~/Proyectos/goat-<agente> && <agente>`. Nunca se lanzan desde el canónico.
+- **Pestañas Agent:** el coordinador, más las que se sumen (por ejemplo `pi` en `goat-pi`). Las pestañas Agent pueden crecer; las terminales siguen siendo dos.
+- **Ciclo de una tarea:** el coordinador escribe `odd/tasks/<feature>.md` y lo commitea en la rama de trabajo del worktree destino; el humano pega en la terminal del agente la línea de despacho que le da el coordinador («Leé `AGENTS.md` y `odd/tasks/<feature>.md` hasta `## Log` y ejecutá T1…»); el agente commitea por tarea y completa la columna Commit; el coordinador revisa el diff, corre `npm run verify` y prepara el PR cuando el humano lo aprueba.
+- El coordinador registra los worktrees en su sesión, así `/gentle:changes` muestra los cambios sin commitear de cada agente.
+- Cada rama de trabajo arranca desde `origin/main`, no desde la rama de otro. En el remoto sólo vive `main` más las ramas con trabajo abierto; una rama mergeada se borra.
 - Un worktree recién creado **no tiene `node_modules`**: sin `npm ci` ahí, `npm run verify` falla con un `tsc: orden no encontrada` que no tiene nada que ver con el código.
-- La topología de git (crear, mover o borrar worktrees y ramas) la maneja el humano. Los agentes no corren `git worktree`.
+- La topología de git (crear, mover o borrar worktrees y ramas) la decide el humano; el coordinador la ejecuta sólo con su autorización explícita. Los agentes de implementación no corren `git worktree`.
 - `git push` va **sólo a la rama propia**. Nunca a `main`.
 
 ### Por qué no separamos por iOS y Android
@@ -45,10 +49,10 @@ Lo mismo aplica al objetivo web: **no es una cuarta plataforma con su propio age
 
 ## 3. Protocolo contract-first
 
-1. **Congelar contratos en `main`.** `opencode` define o actualiza los contratos compartidos (`design/tokens/tokens.ts`, `src/ui/theme.ts`, las interfaces en `src/data/repositories/*.ts`) en `main`, y los otros dos arrancan desde ese mismo SHA.
+1. **Congelar contratos en `main`.** El coordinador decide el contrato y `opencode` define o actualiza los contratos compartidos (`design/tokens/tokens.ts`, `src/ui/theme.ts`, las interfaces en `src/data/repositories/*.ts`) en `main`, y los otros dos arrancan desde ese mismo SHA.
 2. **Ejecución en paralelo.** `pi` (dominio, SQLite con Drizzle y tests de datos) y `antigravity` (sistema de diseño, UI de features y tests de componentes) trabajan a la vez dentro de sus superficies estrictas.
-3. **Integración y verificación.** `opencode` mergea las ramas en una rama de integración, corre `npm run verify` sobre el resultado y prepara el PR. **No abre ni mergea un PR sin aprobación humana explícita.**
-4. **Etiquetas de autoría.** Cada commit se rotula con el agente que lo trabajó: `OC`, `pi` o `agy`. La etiqueta sigue al dueño del slice declarado en la línea `Route:` de su `odd/tasks/*.md`, nunca a quien corrió `git push`: un slice inline es `OC` aunque toque `src/data/**`. El mapa commit por commit vive en `odd/STATUS.md` y aparece como prefijo del hash en la sección `## Commits` del PR. Nunca se agrega a los mensajes de commit ni a los títulos de PR, porque `goat-pr` prohíbe la atribución ahí.
+3. **Integración y verificación.** El coordinador revisa cada rama, corre `npm run verify` sobre el resultado y prepara el PR; si hace falta una rama de integración, la arma `opencode` en su worktree. **Nadie abre ni mergea un PR sin aprobación humana explícita.**
+4. **Etiquetas de autoría.** Cada commit se rotula con el agente que lo trabajó: `GS` (coordinador de Gentle Shell), `OC`, `pi` o `agy`. La etiqueta sigue al dueño del slice declarado en la línea `Route:` de su `odd/tasks/*.md`, nunca a quien corrió `git push`: un slice que hace el coordinador es `GS` aunque toque `src/data/**`. El mapa commit por commit vive en `odd/STATUS.md` y aparece como prefijo del hash en la sección `## Commits` del PR. Nunca se agrega a los mensajes de commit ni a los títulos de PR, porque `goat-pr` prohíbe la atribución ahí.
 
 ## 4. Registro de skills del proyecto (`.agents/skills/`)
 
@@ -92,7 +96,7 @@ La estrategia completa vive en `docs/testing-strategy.md`. Lo no negociable para
 - El agente que escribe código de producción escribe sus tests en el mismo commit. `opencode` rechaza una rama cuyo dueño salteó tests en vez de completarlos después.
 - Todo texto numérico afirma `fontVariant: ['tabular-nums']`.
 - `npm run verify` incluye el UI gate determinista (`npm run lint:ui`): sin hex literales, sin SQLite en la capa de UI, sin geometría numérica cruda, y todo `Pressable` con rol, etiqueta en español y testID. Regla por regla en `docs/design-review.md`.
-- Baseline de referencia: **42 suites / 295 tests**. Un cambio no puede bajarlo.
+- Baseline de referencia: **48 suites / 354 tests** (medido en `main` `613ce62`). Un cambio no puede bajarlo.
 - Un cambio de UI no está terminado porque `npm run verify` pase. Capturá las pantallas tocadas en tres anchos (`npm run design:capture -- <pantalla>`), juzgalas contra las doce comprobaciones de `docs/design-review.md`, y arreglá las tres peores fallas antes de mergear. Una pantalla que nadie miró es un defecto, no un valor por defecto.
 
 ## 7. Contrato de navegación y flujo
@@ -112,14 +116,14 @@ Etapas, cada una con su PR:
 
 | # | Etapa | Estado |
 |---|---|---|
-| 1 | Build web (Metro, SPA, wasm de SQLite entre los assets) | implementada, rama `web/1-build` |
-| 2 | Offline: service worker + fotos de ejercicio empaquetadas | en curso, rama `web/2-offline` |
-| 3 | Base de datos en el navegador | en curso, rama `web/3-db` |
-| 4 | Instalación en iPhone (manifest + iconos) | pendiente |
-| 5 | Pantalla encendida y aviso de descanso | pendiente |
-| 6 | Export/import desde el iPhone | pendiente |
+| 1 | Build web (Metro, SPA, wasm de SQLite entre los assets) | mergeada (#18) |
+| 2 | Offline: service worker + fotos de ejercicio empaquetadas | mergeada (#19) |
+| 3 | Base de datos en el navegador | mergeada (#20) |
+| 4 | Deploy en GitHub Pages (`/goat/`) + instalación en iPhone (manifest + iconos) | en curso, rama `web/4-install`, tarea `odd/tasks/web-4-install.md` |
+| 5 | Pantalla encendida y aviso de descanso | pantalla encendida mergeada (#22) |
+| 6 | Export/import desde el iPhone | backup web mergeado (#25); falta probarlo en el iPhone |
 
-Antes de la 5 y la 6 va una unidad transversal: los **avisos de error** (`Alert.alert` no existe en web), en la rama `web/alerts`. Sin eso, un guardado fallido es invisible en el navegador.
+La unidad transversal de **avisos de error** (`Alert.alert` no existe en web) se mergeó en #21: un guardado fallido ya se ve en el navegador.
 
 Decisiones ya tomadas, para no repetir el análisis:
 
