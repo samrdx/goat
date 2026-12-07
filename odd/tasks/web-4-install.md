@@ -57,8 +57,8 @@ branch `web/4-install`.
 | T2 | S3, S6 | OC | Manifest, rendered icons, iOS meta tags; check in the local `/goat/` build that the manifest and icons load | d892601 |
 | T3 | S4 | OC (Risk: item 5, own commit) | Pages workflow under `.github/workflows/`; stop and ask the human to enable Pages | 2ad2beb |
 | T4 | S5, S6 | OC + human | Local offline check under `/goat/`; docs and STATUS; the human installs it on the iPhone and confirms | 13eaa73, 8c06877 (S5 verificado localmente con la red apagada; falta que el humano instale y confirme en el iPhone) |
-| T5 | S2, S5, S6 | OC | Fixes from the review and the verifier (L4): `dist/404.html` as a byte-for-byte copy of `index.html` produced by `build:web` and asserted by `check-dist-subpath.mjs`; `sw.js` caches a navigation only when `response.ok` and otherwise serves the precached shell; run the subpath guard after `apply-sw-manifest.mjs` so `BUILD_FILES` is checked; tests for the pure helper and for the CLI failure paths (empty `GOAT_BASE_URL`, missing `dist/`); fix the Chrome-on-iOS note in `docs/web-pwa.md` | — |
-| T6 | S4 | OC (Risk: item 5, own commit) | Workflow hardening: `pages: write` and `id-token: write` only on the `deploy` job (build keeps `contents: read`); `cancel-in-progress: false` | — |
+| T5 | S2, S5, S6 | OC | Fixes from the review and the verifier (L4): `dist/404.html` as a byte-for-byte copy of `index.html` produced by `build:web` and asserted by `check-dist-subpath.mjs`; `sw.js` caches a navigation only when `response.ok` and otherwise serves the precached shell; run the subpath guard after `apply-sw-manifest.mjs` so `BUILD_FILES` is checked; tests for the pure helper and for the CLI failure paths (empty `GOAT_BASE_URL`, missing `dist/`); fix the Chrome-on-iOS note in `docs/web-pwa.md` | a0f7259 |
+| T6 | S4 | OC (Risk: item 5, own commit) | Workflow hardening: `pages: write` and `id-token: write` only on the `deploy` job (build keeps `contents: read`); `cancel-in-progress: false` | bcab68c |
 
 Rules for the agent: read `AGENTS.md` and this file up to `## Log` before
 starting; stay inside the `opencode` edit surface of `AGENTS.md` §2 (it
