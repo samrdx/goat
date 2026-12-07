@@ -1,4 +1,5 @@
 const {
+  applyHtmlBaseUrl,
   findSubpathViolations,
   findUnprefixedAbsoluteUrls,
   normalizeBaseUrl,
@@ -74,5 +75,29 @@ describe('findSubpathViolations', () => {
 
   it('returns an empty list when every file is clean', () => {
     expect(findSubpathViolations([{ path: 'a.js', content: 'x' }], '/goat')).toEqual([]);
+  });
+});
+
+describe('applyHtmlBaseUrl', () => {
+  it('prefixes root-absolute src and href attributes', () => {
+    const html = '<link href="/manifest.webmanifest"><script src="/_expo/x.js"></script>';
+    expect(applyHtmlBaseUrl(html, '/goat')).toBe(
+      '<link href="/goat/manifest.webmanifest"><script src="/goat/_expo/x.js"></script>',
+    );
+  });
+
+  it('does not double-prefix URLs already under the base', () => {
+    const html = '<link href="/goat/manifest.webmanifest">';
+    expect(applyHtmlBaseUrl(html, '/goat')).toBe(html);
+  });
+
+  it('leaves relative and protocol-relative URLs alone', () => {
+    const html = '<script src="./sw.js"></script><img src="//cdn.example.com/a.png">';
+    expect(applyHtmlBaseUrl(html, '/goat')).toBe(html);
+  });
+
+  it('changes nothing at the domain root', () => {
+    const html = '<link href="/manifest.webmanifest">';
+    expect(applyHtmlBaseUrl(html, '')).toBe(html);
   });
 });

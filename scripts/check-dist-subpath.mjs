@@ -1,18 +1,19 @@
 /**
- * Post-export step of `npm run build:web`. Fails the build when dist/ still
- * contains a root-absolute build URL that is not under GOAT_BASE_URL (the
- * hosting subpath, `/goat` on GitHub Pages). The prefixing itself is done by
+ * Post-export step of `npm run build:web`. Prefixes the root-absolute links of
+ * dist/index.html with GOAT_BASE_URL (the hosting subpath, `/goat` on GitHub
+ * Pages), then fails the build when dist/ still contains a root-absolute build
+ * URL that is not under that base. The JS/asset prefixing itself is done by
  * Expo (`experiments.baseUrl`, wired in app.config.js); this proves it.
  *
  * Usage: GOAT_BASE_URL=/goat node scripts/check-dist-subpath.mjs
  */
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-const { findSubpathViolations, normalizeBaseUrl } = createRequire(import.meta.url)(
-  './lib/subpath.js',
-);
+const { applyHtmlBaseUrl, findSubpathViolations, normalizeBaseUrl } = createRequire(
+  import.meta.url,
+)('./lib/subpath.js');
 
 const DIST_DIR = path.resolve('dist');
 const TEXT_FILE = /\.(?:html|js|json|css|webmanifest)$/;
@@ -48,10 +49,18 @@ async function main() {
   }
 
   const files = await Promise.all(
-    paths.map(async (file) => ({
-      path: path.relative(DIST_DIR, file),
-      content: await readFile(file, 'utf8'),
-    })),
+    paths.map(async (file) => {
+      const relativePath = path.relative(DIST_DIR, file);
+      const content = await readFile(file, 'utf8');
+      if (relativePath !== 'index.html') {
+        return { path: relativePath, content };
+      }
+      const patched = applyHtmlBaseUrl(content, baseUrl);
+      if (patched !== content) {
+        await writeFile(file, patched);
+      }
+      return { path: relativePath, content: patched };
+    }),
   );
   const violations = findSubpathViolations(files, baseUrl);
 
