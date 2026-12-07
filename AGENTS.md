@@ -119,7 +119,7 @@ Etapas, cada una con su PR:
 | 1 | Build web (Metro, SPA, wasm de SQLite entre los assets) | mergeada (#18) |
 | 2 | Offline: service worker + fotos de ejercicio empaquetadas | mergeada (#19) |
 | 3 | Base de datos en el navegador | mergeada (#20) |
-| 4 | Deploy en GitHub Pages (`/goat/`) + instalación en iPhone (manifest + iconos) | en curso, rama `web/4-install`, tarea `odd/tasks/web-4-install.md` |
+| 4 | Deploy en GitHub Pages (`/goat/`) + instalación en iPhone (manifest + iconos) | mergeada (#27, #29) y desplegada en https://samrdx.github.io/goat/; falta probarla en el iPhone |
 | 5 | Pantalla encendida y aviso de descanso | pantalla encendida mergeada (#22) |
 | 6 | Export/import desde el iPhone | backup web mergeado (#25); falta probarlo en el iPhone |
 
