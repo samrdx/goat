@@ -114,6 +114,8 @@ Baselines medidos, no estimados:
 | `main` en `d538e56` (batch session-names #25) | 49 suites / 354 tests, UI gate limpio (medido 2026-11-29) |
 | `main` en `613ce62`, recontado con `npm ci` limpio | 48 suites / 354 tests; `app-alert.test.tsx` se cae por timeout de 5 s bajo carga y pasa solo (medido 2026-12-07) |
 | árbol de #29 (`864b614`, idéntico a `e4284f9`) | 51 suites / 382 tests, UI gate limpio (medido 2026-12-07) |
+| `web/4-followups` sobre `e4284f9` | 51 suites / 384 tests, UI gate limpio (medido 2026-12-07) |
+| `fix/app-alert-flake` sobre `e4284f9` | 51 suites / 382 tests, tres corridas seguidas sin fallas (medido 2026-12-07) |
 
 El UI gate (`scripts/lint-ui.mjs`) es duro a propósito: sin hex literals, sin geometría
 numérica cruda, sin SQLite en la capa UI, y todo `Pressable` con rol, label en español y testID.
@@ -125,7 +127,7 @@ Un worktree recién creado no tiene `node_modules`: sin `npm ci` ahí `npm run v
 
 1. **Etapa 4 desplegada; falta el iPhone.** El deploy a Pages corrió con `workflow_dispatch` (run `47904122147`, build y deploy en verde): `/goat/`, el manifest y `sw.js` dan 200, y `/goat/history` responde 404 con el shell, que renderiza Historial y registra el service worker con scope `/goat/` (comprobado en navegador). Falta instalarla en el iPhone y probar offline (S5 de `odd/tasks/web-4-install.md`).
 2. **El push de #29 a `main` no disparó el workflow.** GitHub no registró ninguna ejecución para `e4284f9` aunque el workflow está activo; se desplegó a mano. Comprobar en el próximo merge que el push lo dispare.
-3. **Seguimientos chicos:** test para la navegación fallida sin shell en caché (hallazgo R3-sw-nocache-unproven de `review-fd5aef3e3224ca98`), fijar las actions del workflow a SHA, y el test inestable `__tests__/ui/app-alert.test.tsx` (superficie de `agy`).
+3. **Seguimientos de la etapa 4, resueltos en la primera orquestación en paralelo:** `opencode` (rama `web/4-followups`) agregó los tests del service worker para la navegación fallida sin shell en caché y para el redirect opaco, que ahora pasa sin cachearse (`8fc55a2`), y fijó las actions del workflow a SHA (`e2cbf24`; cada SHA coincide con su tag `v4`/`v3`). `agy` (rama `fix/app-alert-flake`) arregló la causa del timeout de `app-alert.test.tsx`: los getters perezosos de `react-native` se resolvían dentro del timeout del test (`588fd1b`); `npm run verify` pasó tres veces seguidas.
 4. **Verificación en navegador: hecha con caveat.** La línea web y el batch se ejercitaron en Chromium automatizado (Playwright contra el dev server) y en Safari de iPhone por tunnel HTTPS. Caveat conocido y documentado: el banco de touches de react-native-web 0.21 puede desincronizarse en iOS Safari (issue #2964) y dejar los botones muertos hasta recargar; recargar arregla y los datos persisten en OPFS. Cada restart del tunnel regenera el subdominio `on.expo.app`.
 5. **Verificación en iPhone pendiente (de #14):** los avisos de fallo y las guardas contra doble toque siguen sin probarse en el dispositivo (Expo Go).
 6. **La revisión nativa de #14 quedó `unavailable` y se mergeó igual.** `review-b70b66af04693db3` no llegó a colectar ninguna lente porque el relay del revisor agotó la cuota (`Claude quota exceeded`, reset 02:30 America/Santiago). No se reconoció nada ni se consumió autoridad. Queda como el caso a repetir cuando haya cuota.
