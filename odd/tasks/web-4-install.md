@@ -54,7 +54,7 @@ branch `web/4-install`.
 | T1 | S2, S6 | OC (terminal `opencode`, `goat-opencode`) | Finish the subpath-safe build from the uncommitted work; extract the rewrite into a tested pure function; prove it by serving `dist/` under a `/goat/` prefix locally with zero 404s in the network log | 864e375 |
 | T2 | S3, S6 | OC | Manifest, rendered icons, iOS meta tags; check in the local `/goat/` build that the manifest and icons load | d892601 |
 | T3 | S4 | OC (Risk: item 5, own commit) | Pages workflow under `.github/workflows/`; stop and ask the human to enable Pages | 2ad2beb |
-| T4 | S5, S6 | OC + human | Local offline check under `/goat/`; docs and STATUS; the human installs it on the iPhone and confirms | 13eaa73 (docs; offline shell verificado, falta armar una serie offline y la confirmación en el iPhone) |
+| T4 | S5, S6 | OC + human | Local offline check under `/goat/`; docs and STATUS; the human installs it on the iPhone and confirms | 13eaa73, 8c06877 (S5 verificado localmente con la red apagada; falta que el humano instale y confirme en el iPhone) |
 
 Rules for the agent: read `AGENTS.md` and this file up to `## Log` before
 starting; stay inside the `opencode` edit surface of `AGENTS.md` §2 (it
