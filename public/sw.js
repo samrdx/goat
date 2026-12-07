@@ -76,7 +76,15 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
-        .then((response) => {
+        .then(async (response) => {
+          if (!response.ok) {
+            // A 404 page, a captive portal or a half-deployed build must never
+            // replace the shell: keep the good copy and serve it instead.
+            const cached =
+              (await caches.match(new Request('index.html'), { cacheName: SHELL_CACHE })) ??
+              (await caches.match(new Request('index.html')));
+            return cached ?? response;
+          }
           const copy = response.clone();
           caches.open(RUNTIME_CACHE).then((cache) => cache.put(new Request('index.html'), copy));
           return response;
