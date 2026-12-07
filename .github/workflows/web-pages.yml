@@ -7,12 +7,12 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # A deploy in flight is never cancelled: a half-published Pages artifact is
+  # worse than running the next one after it.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -32,6 +32,10 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Only the job that talks to Pages gets these; the build stays read-only.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
