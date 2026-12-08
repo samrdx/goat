@@ -1,11 +1,17 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, Modal, Pressable, Text, View } from 'react-native';
 import { appAlert as nativeAppAlert, showAppAlert as showNativeAlert } from '@/ui/app-alert';
 import {
   resetAppAlerts,
   showAppAlert as showWebAlert,
   AppAlertHost as WebAlertHost,
 } from '@/ui/app-alert.web';
+
+// React Native exposes core components as lazy CommonJS getters, and Babel compiles
+// named imports to property reads at call sites. Resolving them at module load keeps
+// Modal's heavy dependency graph (ScrollView, VirtualizedLists, AppContainer) out of
+// individual test timeouts under parallel Jest load.
+void [Alert, Modal, Pressable, Text, View];
 
 describe('app-alert (native)', () => {
   beforeEach(() => {
