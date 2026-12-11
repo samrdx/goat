@@ -95,6 +95,13 @@ export const MIGRATIONS: readonly string[] = [
      exercise_names TEXT NOT NULL,
      created_at TEXT NOT NULL
    )`,
+  `CREATE TABLE IF NOT EXISTS body_weights (
+     id TEXT PRIMARY KEY NOT NULL,
+     day TEXT NOT NULL,
+     weight_kg REAL NOT NULL,
+     recorded_at TEXT NOT NULL
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS body_weights_day_unique ON body_weights (day)`,
 ];
 
 /**

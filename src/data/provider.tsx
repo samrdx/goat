@@ -1,6 +1,8 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
 import { getDatabase, initializeDatabase } from '@/data/client';
+import type { BodyWeightRepository } from '@/data/repositories/body-weight.repository';
+import { createBodyWeightRepository } from '@/data/repositories/body-weight.repository.impl';
 import type { ExerciseRepository } from '@/data/repositories/exercise.repository';
 import { createExerciseRepository } from '@/data/repositories/exercise.repository.impl';
 import type { PrRepository } from '@/data/repositories/pr.repository';
@@ -19,6 +21,7 @@ export interface Repositories {
   pr: PrRepository;
   settings: SettingsRepository;
   routine: RoutineRepository;
+  bodyWeight: BodyWeightRepository;
 }
 
 export type DatabaseStatus = 'loading' | 'ready' | 'error';
@@ -57,6 +60,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
           pr: createPrRepository(db),
           settings: createSettingsRepository(db),
           routine: createRoutineRepository(db),
+          bodyWeight: createBodyWeightRepository(db),
         });
         setStatus('ready');
       })
