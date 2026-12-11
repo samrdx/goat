@@ -63,7 +63,7 @@ merges. Written by the coordinator on 2026-12-11.
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S3, S7 | pi (`goat-pi`, branch `fix/finished-sessions`) | SQL filter for finished/recent sessions with at least one set; tests first | `b477a06` |
-| T2 | S4, S5, S6, S7 | agy (`goat-agy`, after `feat/streak-bar` merges) | Zero-set finish warning, unconfirmed row visuals, "Repetir último" source; tests first; captures | — |
+| T2 | S4, S5, S6, S7 | agy (`goat-agy`, branch `fix/finish-warning`) | Zero-set finish warning, unconfirmed row visuals, "Repetir último" source; tests first; captures | — |
 
 Allowed surface for pi in T1: the `pi` surface of `AGENTS.md` §2 plus
 `src/data/repositories/session.repository.ts` (doc comments only if the
@@ -111,3 +111,16 @@ open a PR; report which `S#` each commit covers.
   `listSessionsStartedBetween`. Callers: Hoy (`listFinishedSessions(5)`, also
   the source of "Repetir último") and Historial (`listFinishedSessions(20)`);
   no screen calls `listRecentSessions`. S6 is solved on the data side.
+- L6 — 2026-12-11, coordinator: T1 merged as #37 (`420bdf4`) and the streak
+  bar as #36 (`b525be9`). T2 starts in `goat-agy` on branch
+  `fix/finish-warning` from `420bdf4`. Where to look: "Terminar
+  entrenamiento" and `finish()` in `src/features/workout/workout-screen.tsx`;
+  the set row and its confirm control in `src/ui/components/SetRow.tsx` (draft
+  values come from `workout-screen.tsx:42-44`); the session's `routineId`
+  plus `repositories.routine.list()` and the catalogue templates
+  (`CATALOGUE_ROUTINES` in `routines-data.ts`) to know which routine exercises
+  have no set, matched with `normalizeExerciseKey` from
+  `src/domain/exercise-name.ts`; the alert layer in `src/ui/app-alert.ts` /
+  `app-alert.web.ts`. "Repetir último" (S6) is already consistent after T1,
+  so T2 only needs a test that pins it. Allowed surface: the `agy` surface of
+  `AGENTS.md` §2 plus `__tests__/app/today-screen.test.tsx`.
