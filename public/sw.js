@@ -37,6 +37,14 @@ const BUILD_FILES = /* @goat-build-files */ [];
 const PHOTO_PREFIX = 'assets/assets/exercises/';
 const PHOTO_ATTEMPTS = 3;
 const PHOTO_BACKOFF_MS = [1000, 3000];
+// The app asks free-exercise-db for a photo when react-native-web cannot
+// resolve the bundled asset (`Image.resolveAssetSource` is missing there).
+// The bundled copy is the same picture, so the worker maps the remote request
+// to it instead of leaving the photo online-only.
+const REMOTE_PHOTO_HOST = 'raw.githubusercontent.com';
+const REMOTE_PHOTO_PATH = /^\/yuhonas\/free-exercise-db\/main\/exercises\/([^/]+)\/(\d)\.jpg$/;
+const BUNDLED_PHOTO_PATH = /^assets\/assets\/exercises\/([^/]+)\/(\d)\.[^/]+\.jpg$/;
+
 function isPhoto(path) {
   return path.startsWith(PHOTO_PREFIX);
 }
@@ -45,6 +53,14 @@ const ESSENTIAL_FILES = [
   ...new Set(['index.html', ...BUILD_FILES.filter((file) => !isPhoto(file))]),
 ];
 const PHOTO_FILES = BUILD_FILES.filter(isPhoto);
+
+const BUNDLED_PHOTOS = new Map();
+for (const path of PHOTO_FILES) {
+  const match = path.match(BUNDLED_PHOTO_PATH);
+  if (match) {
+    BUNDLED_PHOTOS.set(`${match[1]}/${match[2]}`, path);
+  }
+}
 
 function absoluteUrl(path) {
   return new URL(path, self.location.href).href;
@@ -175,6 +191,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   const url = new URL(request.url);
+  if (url.hostname === REMOTE_PHOTO_HOST) {
+    const remote = url.pathname.match(REMOTE_PHOTO_PATH);
+    const bundled = remote ? BUNDLED_PHOTOS.get(`${remote[1]}/${remote[2]}`) : undefined;
+    if (bundled) {
+      event.respondWith(
+        (async () => {
+          const cached = await caches.match(new Request(bundled), { ignoreSearch: true });
+          if (cached) {
+            return cached;
+          }
+          const response = await fetch(new Request(bundled));
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches.open(PHOTO_CACHE).then((cache) => cache.put(new Request(bundled), copy)),
+            );
+          }
+          return response;
+        })().catch(() => Response.error()),
+      );
+    }
+    return;
+  }
   if (url.origin !== self.location.origin) {
     return;
   }

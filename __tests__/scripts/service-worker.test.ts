@@ -413,6 +413,20 @@ describe('public/sw.js runtime caching', () => {
     expect(served?.type).toBe('error');
   });
 
+  it('serves the bundled photo for a free-exercise-db request', async () => {
+    const storage = new FakeCacheStorage(async () => response(200, 'ok'));
+    await storage.seed('goat-photos', PHOTO_URL, response(200, 'bundled'));
+    const sw = loadServiceWorker({
+      buildFiles: [PHOTO],
+      storage,
+      network: () => new Error('offline'),
+    });
+    const remote =
+      'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Ab_Roller/0.jpg';
+    const served = await sw.request(remote).done();
+    expect(served?.body).toBe('bundled');
+  });
+
   it('runs the runtime cache write inside event.waitUntil', async () => {
     const sw = loadServiceWorker({ network: () => response(200, 'chunk') });
     const { done } = sw.request(CHUNK);
