@@ -63,7 +63,7 @@ merges. Written by the coordinator on 2026-12-11.
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S3, S7 | pi (`goat-pi`, branch `fix/finished-sessions`) | SQL filter for finished/recent sessions with at least one set; tests first | `b477a06` |
-| T2 | S4, S5, S6, S7 | agy (`goat-agy`, branch `fix/finish-warning`) | Zero-set finish warning, unconfirmed row visuals, "Repetir último" source; tests first; captures | — |
+| T2 | S4, S5, S6, S7 | agy (`goat-agy`, branch `fix/finish-warning`) | Zero-set finish warning, unconfirmed row visuals, "Repetir último" source; tests first; captures | `9c8dca2` |
 
 Allowed surface for pi in T1: the `pi` surface of `AGENTS.md` §2 plus
 `src/data/repositories/session.repository.ts` (doc comments only if the
@@ -124,3 +124,11 @@ open a PR; report which `S#` each commit covers.
   `app-alert.web.ts`. "Repetir último" (S6) is already consistent after T1,
   so T2 only needs a test that pins it. Allowed surface: the `agy` surface of
   `AGENTS.md` §2 plus `__tests__/app/today-screen.test.tsx`.
+- L7 — 2026-12-11, coordinator: T2 by an agy subagent, committed by the
+  coordinator as `9c8dca2`. RED then GREEN: finish warning (3 RED, 6 tests),
+  SetRow pending look (unlogged rows: empty box, no check glyph, no accent
+  border), "Repetir último" from the visible Recientes list (2 RED).
+  `npm run verify` 58 suites / 470 tests. Captures of pending vs logged rows
+  at 360/411/480 dp (density-based, because `design:capture` crops on this
+  emulator) judged distinct at every width. A failed routine lookup never
+  blocks finishing.
