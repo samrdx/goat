@@ -79,7 +79,7 @@ elapsed-time task merges. Written by the coordinator on 2026-12-09.
 |---|---|---|---|---|
 | T1 | S3, S4, S5, S8 | pi (`goat-pi`, Risk: item 1, own commit) | `routine_id` column + migration, `routineId` hydration, `setRoutine`, `listSessionsStartedBetween`, backup v2; tests first | `cfe2b63` |
 | T2 | S6, S8 | pi | Pure week streak and exercise-name normalization in `src/domain/**`; tests first | `40fd5b2` |
-| T3 | S7, S8 | agy (`goat-agy`, branch `feat/streak-bar`) | `StreakBar` on Hoy + `setRoutine` when a routine is applied + feature switched to the domain `normalizeExerciseKey`; tests first, design captures (see L6) | — |
+| T3 | S7, S8 | agy (`goat-agy`, branch `feat/streak-bar`) | `StreakBar` on Hoy + `setRoutine` when a routine is applied + feature switched to the domain `normalizeExerciseKey`; tests first, design captures (see L6) | `fe42bf9` |
 
 Allowed surface for pi in T1-T2: the `pi` surface of `AGENTS.md` §2 plus
 `src/data/repositories/session.repository.ts` (the interface in S4). No
