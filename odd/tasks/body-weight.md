@@ -43,7 +43,7 @@ too. Written by the coordinator on 2026-12-11.
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S2-S5 | pi (`goat-pi`, Risk: item 1, own commit) | `body_weights` table + migration, repository, backup v3; tests first | — |
+| T1 | S2-S5 | pi (`goat-pi`, Risk: item 1, own commit) | `body_weights` table + migration, repository, backup v3; tests first | `5350105` |
 
 Allowed surface: the `pi` surface of `AGENTS.md` §2 plus the new
 `src/data/repositories/body-weight.repository.ts` interface and the place
@@ -55,3 +55,10 @@ where repositories are assembled (`src/data/**`).
   coordinator to finish everything requested and call when it can be tested
   together ("avisame cuando tengas todo lo que te pedi y asi probamos todo en
   conjunto").
+- L2 — 2026-12-11, coordinator: T1 by a pi subagent, committed by the
+  coordinator as `5350105`. RED per rule (missing module, missing table), GREEN
+  17 data suites / 180 tests; `npm run verify` 58 suites / 488 tests.
+  Interpretations: Spanish errors «El día debe tener el formato AAAA-MM-DD.»
+  and «El peso debe estar entre 20 y 400 kg.»; a day must be a real calendar
+  date; re-recording keeps the id; importing a backup replaces
+  `body_weights` (a v1/v2 file leaves it empty), like `saved_routines`.
