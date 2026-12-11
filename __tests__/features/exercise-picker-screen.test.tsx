@@ -33,6 +33,7 @@ const mockRepositories = {
     getById: mockGetById,
     startSession: mockStartSession,
     addExerciseToSession: mockAddExerciseToSession,
+    setRoutine: jest.fn(() => Promise.resolve()),
     removeExerciseFromSession: jest.fn(),
     logSet: jest.fn(),
     deleteSet: jest.fn(),

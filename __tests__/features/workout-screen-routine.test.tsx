@@ -63,6 +63,7 @@ function emptySession(id: string): WorkoutSession {
 }
 
 const mockAddExerciseToSession = jest.fn(() => Promise.resolve());
+const mockSetRoutine = jest.fn(() => Promise.resolve());
 const mockGetActiveSession = jest.fn(() => Promise.resolve(emptySession('session-1')));
 const mockGetById = jest.fn(() => Promise.resolve(emptySession('session-2')));
 
@@ -88,6 +89,7 @@ const mockDbState = {
       getActiveSession: mockGetActiveSession,
       getById: mockGetById,
       addExerciseToSession: mockAddExerciseToSession,
+      setRoutine: mockSetRoutine,
       getLastSetsForExercise: jest.fn(() => Promise.resolve([])),
     },
     settings: { getDefaultRestSeconds: jest.fn(() => Promise.resolve(90)) },
@@ -107,6 +109,7 @@ describe('WorkoutScreen routines panel (S7)', () => {
     await waitFor(() => {
       expect(mockAddExerciseToSession).toHaveBeenCalledWith('session-2', 'ex-bench');
     });
+    expect(mockSetRoutine).toHaveBeenCalledWith('session-2', 'r1');
     expect(mockAddExerciseToSession).not.toHaveBeenCalledWith('session-1', expect.anything());
     expect(mockGetActiveSession).not.toHaveBeenCalled();
   });
