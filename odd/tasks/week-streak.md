@@ -154,3 +154,14 @@ open a PR; report which `S#` each commit covers.
   per-day accessibility labels; a test that applying a routine stores it on
   the session; Hoy and routines tests still pass; `npm run verify` at or above
   56 suites / 451 tests; `npm run design:capture -- hoy` at 360/411/480 dp.
+- L7 — 2026-12-11, coordinator: T3 by agy (`fe42bf9`), `npm run verify` 57
+  suites / 455 tests; seen on the emulator above "En curso" with correct
+  states for Friday 11 (Monday-Thursday missed, Friday-Sunday upcoming). The
+  independent verifier passed the UI, `setRoutine` on apply (R3-001 closed),
+  the tests and the captures, and found that the streak reads shared Hoy's
+  `Promise.all`: one failing streak read emptied "En curso" and "Recientes"
+  and showed the false empty state. Fixed test-first by the coordinator in
+  `fix(today): keep Hoy's sessions when the week streak fails to load` (three
+  RED tests, then GREEN; verify 57 suites / 458 tests). Advisory left as is:
+  if `addExerciseToSession` fails midway, the routine is not stored on the
+  session; the captures only show "no fui" and "todavía no".
