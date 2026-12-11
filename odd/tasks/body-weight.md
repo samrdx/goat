@@ -62,3 +62,17 @@ where repositories are assembled (`src/data/**`).
   and «El peso debe estar entre 20 y 400 kg.»; a day must be a real calendar
   date; re-recording keeps the id; importing a backup replaces
   `body_weights` (a v1/v2 file leaves it empty), like `saved_routines`.
+- L3 — 2026-12-11, coordinator: the independent verifier passed S2-S5
+  (migration twice on a database built by main's code: previous tables and
+  rows identical; validation leaves the database file hash unchanged; v1/v2
+  from main import, v4 rejected). Native review `review-6c9fe971470f60cc`
+  approved with advisory R1-001, and the verifier found the same: a v3 import
+  stored `day: "hoy"` and `weightKg: 999`, and two weights on one day failed
+  midway leaving the import half applied. Fixed test-first by the coordinator
+  in `7125452`: the import validates every body weight with the same rules as
+  `record()` (and unique days) before deleting anything, so a bad file is
+  rejected with «El respaldo tiene un peso corporal inválido.» and changes
+  nothing (3 RED, then GREEN; verify 58 suites / 491 tests). Left as
+  follow-up, pre-existing: the import is not one transaction and the other
+  tables are not validated; the import warning in Más/Ajustes names only
+  sessions and exercises, not routines and body weights.
