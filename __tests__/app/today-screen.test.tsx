@@ -789,4 +789,19 @@ describe('TodayScreen', () => {
       }
     });
   });
+
+  describe('week streak isolation', () => {
+    for (const which of ['between', 'routines', 'exercises'] as const) {
+      it(`keeps En curso and hides only the bar when the streak ${which} query rejects`, async () => {
+        mockListOpenSessions.mockResolvedValue(openSessions(2));
+        if (which === 'between') mockListSessionsStartedBetween.mockRejectedValue(new Error('x'));
+        if (which === 'routines') mockListRoutines.mockRejectedValue(new Error('x'));
+        if (which === 'exercises') mockListAllExercises.mockRejectedValue(new Error('x'));
+        await render(<TodayScreen />);
+        expect(await screen.findByTestId('today-open-sessions')).toBeOnTheScreen();
+        expect(screen.queryByTestId('streak-bar')).toBeNull();
+        expect(screen.queryByTestId('home-empty-state')).toBeNull();
+      });
+    }
+  });
 });

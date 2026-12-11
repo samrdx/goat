@@ -54,19 +54,31 @@ export function TodayScreen() {
       try {
         const now = new Date();
         const { fromIso, toIso } = localWeekBounds(now);
-        const [openCount, open, finished, weekSessions, savedRoutines, catalogue] =
-          await Promise.all([
-            repositories.session.countOpenSessions(),
-            repositories.session.listOpenSessions(OPEN_VISIBLE),
-            repositories.session.listFinishedSessions(RECENT_VISIBLE),
-            repositories.session.listSessionsStartedBetween(fromIso, toIso),
-            repositories.routine.list(),
-            repositories.exercise.listAll(),
-          ]);
+        // The streak is extra information: if its reads fail, Hoy still shows
+        // the sessions and only the bar is left out.
+        const streakPromise = Promise.all([
+          repositories.session.listSessionsStartedBetween(fromIso, toIso),
+          repositories.routine.list(),
+          repositories.exercise.listAll(),
+        ])
+          .then(([weekSessions, savedRoutines, catalogue]) =>
+            buildWeekStreak({
+              now,
+              sessions: weekSessions,
+              routines: [...CATALOGUE_ROUTINES, ...savedRoutines],
+              exerciseNames: Object.fromEntries(
+                catalogue.map((exercise) => [exercise.id, exercise.name]),
+              ),
+            }),
+          )
+          .catch(() => null);
+        const [openCount, open, finished, streak] = await Promise.all([
+          repositories.session.countOpenSessions(),
+          repositories.session.listOpenSessions(OPEN_VISIBLE),
+          repositories.session.listFinishedSessions(RECENT_VISIBLE),
+          streakPromise,
+        ]);
         if (isCancelled()) return;
-        const exerciseNames = Object.fromEntries(
-          catalogue.map((exercise) => [exercise.id, exercise.name]),
-        );
         setData({
           open,
           openCount,
@@ -74,12 +86,7 @@ export function TodayScreen() {
             .filter((session) => sessionSets(session).length > 0)
             .slice(0, RECENT_VISIBLE),
           lastFinishedId: finished[0]?.id ?? null,
-          streak: buildWeekStreak({
-            now,
-            sessions: weekSessions,
-            routines: [...CATALOGUE_ROUTINES, ...savedRoutines],
-            exerciseNames,
-          }),
+          streak,
         });
       } catch {
         if (!isCancelled()) {
