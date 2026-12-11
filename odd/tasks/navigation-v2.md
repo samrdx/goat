@@ -36,13 +36,45 @@ coordinator on 2026-12-11.
   floating button above the bar vs. a center action inside the bar vs. a
   bottom sheet handle; bar fully floating pill vs. edge-to-edge frosted.
 
+- S5 — Chosen direction (verbatim): "me gusta la pildora flotante pero con
+  esto que agregaste en el frosted-edge", with a screenshot of the C frame
+  "Hoy · bandeja abierta": a sheet titled «Arrancá» listing «Repetir último»
+  (last routine and how long ago), «Rutina guardada» (saved routine names) and
+  «Explorar programas» («Elegí un reparto del catálogo»), each with a chevron,
+  and a full-width lime «Empezar entrenamiento» button at its bottom, above
+  the tab bar. So: direction A's floating glass pill tab bar (Hoy, Explorar,
+  Historial, Medidas, Más; icon + label) plus, on Hoy, the wide lime
+  «Empezar entrenamiento» button above the bar; tapping it opens the «Arrancá»
+  tray of direction C. «Empezar entrenamiento» inside the tray starts an empty
+  session; «Repetir último» repeats the last finished session (hidden when
+  there is none); «Rutina guardada» lists saved routines to start one;
+  «Explorar programas» goes to the Explorar tab.
+- S6 — Tabs: Hoy (today screen without the top CTA), Explorar (the routines
+  hub: catalogue programs and saved routines, starting a routine from there),
+  Historial (unchanged), Medidas (body weight: record today's value, a chart of
+  the evolution and the list; uses `repositories.bodyWeight`; progress photos
+  come later and show an empty «Próximamente» block or nothing), Más (all of
+  today's Ajustes: unit, rest, local base, exercises count, export/import
+  backup, component gallery). Old routes keep working or redirect; no dead
+  ends (`AGENTS.md` §7).
+- S7 — Design rules: tokens only, targets >= 56 dp, bottom safe area, content
+  never hidden behind the floating bar (bottom padding), works on Android,
+  iOS and web (PWA). Active tab: icon in the accent; the small label follows
+  the goat-design rule on lime for small text (resolve it as the skill says).
+- S8 — Proof: tests for the tab bar (five tabs, labels, active state,
+  accessibility role tab), the CTA opening the tray and each tray action, the
+  Medidas screen (record, validation message, chart data, list), Más moving
+  the settings, and navigation from «Explorar programas»; existing tests keep
+  passing or move with their screens; `npm run verify` green; captures of
+  Hoy (closed and open tray), Explorar, Medidas and Más at 360/411/480 dp.
+
 ## Tasks
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S1-S4 | coordinator subagent (`goat-opencode`, branch `design/navigation-v2`) | 2-3 HTML directions under `design/navigation-v2/` following the gentle-design skill | — |
-| T2 | — | owner | Choose a direction (comments allowed) | — |
-| T3 | — | agy + pi + opencode | Build: tabs and routes (opencode), Explorar and Hoy layout (agy), Medidas data for body weight and photos (pi), after the choice | — |
+| T2 | S5 | owner | Choose a direction (comments allowed) | done (L3) |
+| T3 | S5-S8 | coordinator worker on `feat/navigation-v2` (`goat-opencode`, app/** and agy surfaces, authorized) | Build the chosen navigation: floating pill bar with five tabs, Hoy CTA + start tray, Explorar, Medidas (body weight), Más | — |
 
 ## Log
 
@@ -57,3 +89,5 @@ coordinator on 2026-12-11.
   resources. Not shown: an Historial frame, chart range selectors, «Repetir
   último» in A and B. The active tab label uses lime, against the goat-design
   rule of no lime on small text; to settle in the build.
+- L3 — 2026-12-11, owner's choice: see S5. Built on top of the body weight
+  data branch (`feat/body-weight`, merged into `feat/navigation-v2`).
