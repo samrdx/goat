@@ -58,6 +58,8 @@ export interface WorkoutSession {
   startedAt: string;
   finishedAt: string | null;
   notes: string | null;
+  /** The routine last applied to the session; null when none, or for sessions that predate the link. */
+  routineId: string | null;
   exercises: SessionExercise[];
 }
 

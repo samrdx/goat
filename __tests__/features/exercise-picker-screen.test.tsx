@@ -76,6 +76,7 @@ describe('ExercisePickerScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [],
     });
   });
@@ -422,6 +423,7 @@ describe('ExercisePickerScreen', () => {
       startedAt: '2026-01-01T09:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [],
     });
 
@@ -443,6 +445,7 @@ describe('ExercisePickerScreen', () => {
       startedAt: '2026-01-01T09:00:00.000Z',
       finishedAt: '2026-01-01T10:00:00.000Z',
       notes: null,
+      routineId: null,
       exercises: [],
     });
 

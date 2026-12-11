@@ -60,6 +60,16 @@ export interface SessionRepository {
   getLastSetsForExercise(exerciseId: string, limit: number): Promise<WorkoutSet[]>;
   /** Opens a new session cloned from a finished one; exercises only, no sets. */
   repeatSession(sourceSessionId: string): Promise<WorkoutSession>;
+  /**
+   * Stores the routine applied to a session; the last one applied wins and
+   * `null` clears it. An unknown session id rejects and changes nothing.
+   */
+  setRoutine(sessionId: string, routineId: string | null): Promise<void>;
+  /**
+   * Sessions of any state with `fromIso <= startedAt < toIso`, hydrated,
+   * oldest first. Bounds are ISO-8601 UTC strings, compared as text.
+   */
+  listSessionsStartedBetween(fromIso: string, toIso: string): Promise<WorkoutSession[]>;
   /** Renames a session; a blank string clears the name back to the date fallback. */
   renameSession(sessionId: string, name: string): Promise<void>;
   /** Corrects a set of any open session without touching its number or timestamp. */
