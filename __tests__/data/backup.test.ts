@@ -106,7 +106,7 @@ describe('backup', () => {
     await importBackup(target.db, parseBackup(JSON.stringify(backup)));
 
     await expect(createRoutineRepository(target.db).list()).resolves.toEqual([SAVED_ROUTINE]);
-    expect(backup.version).toBe(1);
+    expect(backup.version).toBe(2);
     target.sqlite.close();
   });
 
@@ -144,6 +144,68 @@ describe('backup', () => {
     expect(names).toEqual(['Remo']);
     await expect(createRoutineRepository(target.db).list()).resolves.toEqual([]);
     target.sqlite.close();
+  });
+
+  it('exports the routine of a session and restores it from a v2 file', async () => {
+    const source = await createTestDatabase();
+    const sessionRepository = createSessionRepository(source.db);
+    const started = await sessionRepository.startSession();
+    await sessionRepository.setRoutine(started.id, 'routine_ppl');
+
+    const backup = await buildBackup(source.db);
+    source.sqlite.close();
+    expect(backup.version).toBe(2);
+    expect(backup.tables.sessions).toEqual([
+      expect.objectContaining({ id: started.id, routineId: 'routine_ppl' }),
+    ]);
+
+    const target = await createTestDatabase();
+    await importBackup(target.db, parseBackup(JSON.stringify(backup)));
+
+    await expect(createSessionRepository(target.db).getById(started.id)).resolves.toMatchObject({
+      routineId: 'routine_ppl',
+    });
+    target.sqlite.close();
+  });
+
+  it('imports a version 1 file with sessions and leaves routineId null', async () => {
+    const legacy = JSON.stringify({
+      app: 'goat',
+      version: 1,
+      exportedAt: '2026-10-01T10:00:00.000Z',
+      tables: {
+        exercises: [],
+        sessions: [
+          {
+            id: 'se_old',
+            name: null,
+            startedAt: '2026-10-01T10:00:00.000Z',
+            finishedAt: '2026-10-01T11:00:00.000Z',
+            notes: null,
+          },
+        ],
+        sessionExercises: [],
+        sets: [],
+        personalRecords: [],
+        settings: [],
+      },
+    });
+    const target = await createTestDatabase();
+
+    await expect(importBackup(target.db, parseBackup(legacy))).resolves.toBeUndefined();
+
+    await expect(createSessionRepository(target.db).getById('se_old')).resolves.toMatchObject({
+      id: 'se_old',
+      routineId: null,
+    });
+    target.sqlite.close();
+  });
+
+  it('still accepts version 2 and rejects version 3 with the existing error', () => {
+    expect(() => parseBackup('{"app":"goat","version":2,"tables":{}}')).not.toThrow();
+    expect(() => parseBackup('{"app":"goat","version":3,"tables":{}}')).toThrow(
+      'El respaldo es de una versión más nueva de la app.',
+    );
   });
 
   it('rejects a file that is not a Goat backup', () => {

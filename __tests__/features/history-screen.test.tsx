@@ -112,6 +112,7 @@ describe('HistoryScreen', () => {
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:45:00.000Z',
         notes: null,
+        routineId: null,
         exercises: [
           {
             id: 'se-1',
@@ -206,6 +207,7 @@ describe('HistoryScreen', () => {
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T11:00:00.000Z',
         notes: null,
+        routineId: null,
         exercises: [
           {
             id: 'se-named',
@@ -266,6 +268,7 @@ describe('HistoryScreen', () => {
         // Closed four days later: the old rule reported 96 hours of training.
         finishedAt: '2026-03-14T10:00:00.000Z',
         notes: null,
+        routineId: null,
         exercises: [
           {
             id: 'se-1',
@@ -304,6 +307,7 @@ describe('HistoryScreen', () => {
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:00:20.000Z',
         notes: null,
+        routineId: null,
         exercises: [
           {
             id: 'se-1',
@@ -342,6 +346,7 @@ describe('HistoryScreen', () => {
         startedAt: '2026-03-10T10:00:00.000Z',
         finishedAt: '2026-03-10T10:01:00.000Z',
         notes: null,
+        routineId: null,
         exercises: [],
       },
     ]);
@@ -359,6 +364,7 @@ describe('HistoryScreen', () => {
         startedAt,
         finishedAt: null,
         notes: null,
+        routineId: null,
         exercises: [
           {
             id: `${id}-se`,
@@ -387,6 +393,7 @@ describe('HistoryScreen', () => {
       startedAt: '2026-03-10T10:00:00.000Z',
       finishedAt: '2026-03-10T10:45:00.000Z',
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-done',

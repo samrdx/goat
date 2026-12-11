@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 
 import { type Database, runExclusive } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
@@ -142,6 +142,7 @@ async function hydrateSessions(
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     notes: row.notes,
+    routineId: row.routineId,
     exercises: (exercisesBySession.get(row.id) ?? []).map<SessionExercise>((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
@@ -344,6 +345,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         startedAt: new Date().toISOString(),
         finishedAt: null,
         notes: null,
+        routineId: null,
       };
       await db.insert(sessions).values(row);
       return hydrateSession(db, row);
@@ -468,6 +470,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         startedAt: new Date().toISOString(),
         finishedAt: null,
         notes: null,
+        routineId: null,
       };
 
       await inTransaction(db, async (tx) => {
@@ -502,6 +505,27 @@ export function createSessionRepository(db: Database): SessionRepository {
         .update(sessionExercises)
         .set({ notes: trimmed.length > 0 ? trimmed : null })
         .where(eq(sessionExercises.id, sessionExerciseId));
+    },
+
+    async setRoutine(sessionId, routineId) {
+      const [row] = await db
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(eq(sessions.id, sessionId))
+        .limit(1);
+      if (!row) {
+        throw new Error(`Unknown session: ${sessionId}`);
+      }
+      await db.update(sessions).set({ routineId }).where(eq(sessions.id, sessionId));
+    },
+
+    async listSessionsStartedBetween(fromIso, toIso) {
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(and(gte(sessions.startedAt, fromIso), lt(sessions.startedAt, toIso)))
+        .orderBy(asc(sessions.startedAt));
+      return hydrateSessions(db, rows);
     },
 
     async renameSession(sessionId, name) {

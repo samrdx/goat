@@ -28,6 +28,8 @@ export const sessions = sqliteTable('sessions', {
   startedAt: text('started_at').notNull(),
   finishedAt: text('finished_at'),
   notes: text('notes'),
+  /** The routine last applied to the session, or null. Not a foreign key: a routine can be deleted later. */
+  routineId: text('routine_id'),
 });
 
 export const sessionExercises = sqliteTable(

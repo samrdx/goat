@@ -30,6 +30,7 @@ async function legacyHydrate(
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
     notes: row.notes,
+    routineId: row.routineId,
     exercises: exerciseRows.map((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
@@ -172,6 +173,7 @@ describe('session history hydration', () => {
       startedAt: '2026-10-03T10:00:00.000Z',
       finishedAt: '2026-10-03T11:00:00.000Z',
       notes: null,
+      routineId: null,
       exercises: [],
     });
     expect(list.filter((session) => session.id !== 'se_02')).toHaveLength(3);

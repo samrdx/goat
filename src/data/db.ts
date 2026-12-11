@@ -48,7 +48,8 @@ export const MIGRATIONS: readonly string[] = [
      name TEXT,
      started_at TEXT NOT NULL,
      finished_at TEXT,
-     notes TEXT
+     notes TEXT,
+     routine_id TEXT
    )`,
   `CREATE TABLE IF NOT EXISTS session_exercises (
      id TEXT PRIMARY KEY NOT NULL,
@@ -104,7 +105,10 @@ export const MIGRATIONS: readonly string[] = [
  * is try/catch instead of a `PRAGMA table_info` check because the web proxy
  * does not reliably return rows for pragmas.
  */
-export const COLUMN_MIGRATIONS: readonly string[] = ['ALTER TABLE sessions ADD COLUMN name TEXT'];
+export const COLUMN_MIGRATIONS: readonly string[] = [
+  'ALTER TABLE sessions ADD COLUMN name TEXT',
+  'ALTER TABLE sessions ADD COLUMN routine_id TEXT',
+];
 
 /** Runs every migration. Safe to call on every launch: all statements are idempotent. */
 export async function migrate(db: Database): Promise<void> {
