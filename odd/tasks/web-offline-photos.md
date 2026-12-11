@@ -62,9 +62,9 @@ signal. Owner: `opencode` (terminal in `goat-opencode`, branch
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S2.4, S6 | OC (terminal `opencode`, `goat-opencode`) | Observe the real photo request URLs against the cache keys; normalize only if they differ | — |
-| T2 | S2, S3, S4, S5, S7 | OC | Essentials vs photos precache, background fill with retries, safe activate, `waitUntil` on puts; tests first | — |
-| T3 | S8 | OC + human | Docs for the airplane-mode check; the human runs it on the iPhone after deploy | — |
+| T1 | S2.4, S6 | OC (terminal `opencode`, `goat-opencode`) | Observe the real photo request URLs against the cache keys; normalize only if they differ | `cf90619` |
+| T2 | S2, S3, S4, S5, S7 | OC | Essentials vs photos precache, background fill with retries, safe activate, `waitUntil` on puts; tests first | `bb92e8b` |
+| T3 | S8 | OC + human | Docs for the airplane-mode check; the human runs it on the iPhone after deploy | `9903572` |
 
 Out of scope (separate follow-up for `agy`): a placeholder when a photo fails
 to load and a visible "fotos sin conexión: N de 118" status.
