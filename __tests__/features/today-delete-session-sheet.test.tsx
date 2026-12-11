@@ -15,6 +15,7 @@ function session(
     startedAt: '2026-10-24T10:00:00.000Z',
     finishedAt: null,
     notes: null,
+    routineId: null,
     exercises: Array.from({ length: exerciseCount }, (_, exerciseIndex) => ({
       id: `se-${exerciseIndex}`,
       sessionId: 'open-1',

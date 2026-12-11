@@ -88,6 +88,7 @@ function session(id: string, shape: SessionShape = {}): WorkoutSession {
     startedAt,
     finishedAt: shape.finishedAt ?? null,
     notes: null,
+    routineId: null,
     exercises: (shape.exercises ?? []).map((sets, exerciseIndex) => ({
       id: `${id}-se-${exerciseIndex}`,
       sessionId: id,

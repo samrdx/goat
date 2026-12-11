@@ -18,7 +18,11 @@ import {
  * inside a transaction.
  */
 
-export const BACKUP_VERSION = 1;
+/**
+ * Version 2 adds `sessions.routineId`. A version 1 file has no such key and its
+ * sessions import with a null routine.
+ */
+export const BACKUP_VERSION = 2;
 
 export interface BackupFile {
   app: 'goat';

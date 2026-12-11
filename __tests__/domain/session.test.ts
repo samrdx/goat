@@ -32,6 +32,7 @@ function session(
     startedAt,
     finishedAt,
     notes: null,
+    routineId: null,
     exercises:
       sets.length === 0
         ? []

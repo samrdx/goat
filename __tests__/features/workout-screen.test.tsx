@@ -120,6 +120,7 @@ describe('WorkoutScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -188,6 +189,7 @@ describe('WorkoutScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -250,6 +252,7 @@ describe('WorkoutScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -287,6 +290,7 @@ describe('WorkoutScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -329,6 +333,7 @@ describe('WorkoutScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -370,6 +375,7 @@ describe('WorkoutScreen', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -618,6 +624,7 @@ describe('WorkoutScreen exercise note', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -642,6 +649,7 @@ describe('WorkoutScreen exercise note', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',
@@ -697,6 +705,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
     startedAt: '2026-01-01T09:00:00.000Z',
     finishedAt: null,
     notes: null,
+    routineId: null,
     exercises: [
       {
         id: 'se-2',
@@ -735,6 +744,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
       startedAt: '2026-01-01T10:00:00.000Z',
       finishedAt: null,
       notes: null,
+      routineId: null,
       exercises: [
         {
           id: 'se-1',

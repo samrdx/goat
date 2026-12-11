@@ -112,6 +112,59 @@ describe('migrations', () => {
     sqlite.close();
   });
 
+  it('adds sessions.routine_id to a base created without it, keeping existing rows as null', async () => {
+    const sqlite = new Database(':memory:');
+    const db = drizzle(sqlite, { schema });
+    sqlite.exec(`CREATE TABLE sessions (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT,
+      started_at TEXT NOT NULL,
+      finished_at TEXT,
+      notes TEXT
+    )`);
+    sqlite
+      .prepare('insert into sessions (id, name, started_at) values (?,?,?)')
+      .run('old', 'Pierna', '2026-10-01T10:00:00.000Z');
+
+    await migrate(db);
+    await expect(migrate(db)).resolves.toBeUndefined();
+
+    const columns = sqlite.prepare('pragma table_info(sessions)').all() as {
+      name: string;
+      type: string;
+      notnull: number;
+    }[];
+    expect(columns.find((column) => column.name === 'routine_id')).toMatchObject({
+      type: 'TEXT',
+      notnull: 0,
+    });
+    expect(sqlite.prepare('select id, name, routine_id from sessions').all()).toEqual([
+      { id: 'old', name: 'Pierna', routine_id: null },
+    ]);
+    sqlite.close();
+  });
+
+  it('creates sessions with a nullable routine_id on a brand-new database', async () => {
+    const sqlite = new Database(':memory:');
+    const db = drizzle(sqlite, { schema });
+
+    await migrate(db);
+
+    const columns = sqlite.prepare('pragma table_info(sessions)').all() as {
+      name: string;
+      notnull: number;
+    }[];
+    expect(columns.map((column) => column.name)).toEqual([
+      'id',
+      'name',
+      'started_at',
+      'finished_at',
+      'notes',
+      'routine_id',
+    ]);
+    sqlite.close();
+  });
+
   it('declares every statement as additive CREATE or INDEX', () => {
     for (const statement of MIGRATIONS) {
       expect(statement.trim().toUpperCase()).toMatch(
