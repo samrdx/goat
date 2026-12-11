@@ -425,7 +425,7 @@ describe('HistoryScreen', () => {
 
       await screen.findByTestId('history-open-sessions');
       const order = screen
-        .getAllByTestId(/^history-open-session-(?!menu|time)|^history-session-card-/)
+        .getAllByTestId(/^history-open-session-(?!menu|time|elapsed)|^history-session-card-/)
         .map((node) => node.props.testID);
       expect(order).toEqual([
         'history-open-session-open-b',
@@ -475,6 +475,15 @@ describe('HistoryScreen', () => {
       await render(<HistoryScreen />);
 
       expect(await screen.findByText('1 ejercicio · 1 serie')).toBeOnTheScreen();
+      expect(screen.getByTestId('history-open-session-time-open-a')).toHaveTextContent(
+        'Entrenamiento',
+      );
+      expect(screen.getByTestId('history-open-session-elapsed-open-a')).toHaveTextContent(
+        /^Empezó .*\d{2}:\d{2} · lleva /,
+      );
+      expect(screen.getByTestId('history-open-session-elapsed-open-a')).toHaveStyle({
+        fontVariant: ['tabular-nums'],
+      });
       await user.press(screen.getByTestId('history-open-session-open-a'));
 
       expect(mockPush).toHaveBeenCalledWith('/workout/open-a');
