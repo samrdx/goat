@@ -1,4 +1,5 @@
-import type { RoutineEquipment, RoutineGoal, RoutineLevel } from '@/domain/routine';
+import { normalizeExerciseKey } from '@/domain/exercise-name';
+import type { RoutineEquipment, RoutineGoal, RoutineLevel, SavedRoutine } from '@/domain/routine';
 
 export type ProgramLevel = RoutineLevel;
 export type ProgramGoal = RoutineGoal;
@@ -772,13 +773,10 @@ export const TRAINING_PROGRAMS: readonly TrainingProgram[] = [
   },
 ];
 
-function normalizeExerciseKey(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/\bde\b/g, '')
-    .replace(/\s+/g, ' ');
-}
+/** All catalogue templates shaped as `SavedRoutine` so week-streak matching covers them too. */
+export const CATALOGUE_ROUTINES: readonly SavedRoutine[] = TRAINING_PROGRAMS.flatMap((program) =>
+  program.routines.map((routine) => ({ ...routine, createdAt: '' })),
+);
 
 /** Only the capabilities this function needs, so callers and tests can pass a narrow port. */
 interface RoutineExercisePort {
@@ -788,6 +786,7 @@ interface RoutineExercisePort {
 interface RoutineSessionPort {
   getActiveSession(): Promise<{ id: string } | null>;
   addExerciseToSession(sessionId: string, exerciseId: string): Promise<unknown>;
+  setRoutine(sessionId: string, routineId: string | null): Promise<void>;
 }
 
 export interface RoutinePorts {
@@ -845,6 +844,8 @@ export async function applyRoutineToActiveSession(
       skipped.push(targetName);
     }
   }
+
+  await repositories.session.setRoutine(activeSession.id, routine.id);
 
   return { status: 'applied', added, skipped };
 }

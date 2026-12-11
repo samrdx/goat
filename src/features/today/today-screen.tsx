@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDatabase } from '@/data/provider';
+import { buildWeekStreak, type WeekStreak } from '@/domain/streak';
 import type { WorkoutSession } from '@/domain/types';
 import { sessionVolume } from '@/domain/volume';
 import {
@@ -13,11 +14,13 @@ import {
   sessionSets,
   setCountLabel,
 } from '@/features/history/session-format';
+import { CATALOGUE_ROUTINES } from '@/features/routines/routines-data';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Button, Card } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { DeleteSessionSheet } from './delete-session-sheet';
 import { OpenSessionRow } from './open-session-row';
+import { localWeekBounds, StreakBar } from './streak-bar';
 import { useSessionDeletion } from './use-session-deletion';
 
 /** Open sessions shown in "En curso"; the rest are one tap away in Historial. */
@@ -32,6 +35,8 @@ interface TodayData {
   recent: WorkoutSession[];
   /** Newest finished session, even an empty one: it is what `Repetir último` clones. */
   lastFinishedId: string | null;
+  /** Monday-to-Sunday streak for the current local week; `null` when loading failed. */
+  streak: WeekStreak | null;
 }
 
 export function TodayScreen() {
@@ -47,12 +52,21 @@ export function TodayScreen() {
     async (isCancelled: () => boolean) => {
       if (!repositories) return;
       try {
-        const [openCount, open, finished] = await Promise.all([
-          repositories.session.countOpenSessions(),
-          repositories.session.listOpenSessions(OPEN_VISIBLE),
-          repositories.session.listFinishedSessions(RECENT_VISIBLE),
-        ]);
+        const now = new Date();
+        const { fromIso, toIso } = localWeekBounds(now);
+        const [openCount, open, finished, weekSessions, savedRoutines, catalogue] =
+          await Promise.all([
+            repositories.session.countOpenSessions(),
+            repositories.session.listOpenSessions(OPEN_VISIBLE),
+            repositories.session.listFinishedSessions(RECENT_VISIBLE),
+            repositories.session.listSessionsStartedBetween(fromIso, toIso),
+            repositories.routine.list(),
+            repositories.exercise.listAll(),
+          ]);
         if (isCancelled()) return;
+        const exerciseNames = Object.fromEntries(
+          catalogue.map((exercise) => [exercise.id, exercise.name]),
+        );
         setData({
           open,
           openCount,
@@ -60,9 +74,17 @@ export function TodayScreen() {
             .filter((session) => sessionSets(session).length > 0)
             .slice(0, RECENT_VISIBLE),
           lastFinishedId: finished[0]?.id ?? null,
+          streak: buildWeekStreak({
+            now,
+            sessions: weekSessions,
+            routines: [...CATALOGUE_ROUTINES, ...savedRoutines],
+            exerciseNames,
+          }),
         });
       } catch {
-        if (!isCancelled()) setData({ open: [], openCount: 0, recent: [], lastFinishedId: null });
+        if (!isCancelled()) {
+          setData({ open: [], openCount: 0, recent: [], lastFinishedId: null, streak: null });
+        }
       }
     },
     [repositories],
@@ -159,6 +181,8 @@ export function TodayScreen() {
             testID="home-repeat-session"
           />
         ) : null}
+
+        {data?.streak ? <StreakBar streak={data.streak} /> : null}
 
         {open.length > 0 ? (
           <View style={styles.section} testID="today-open-sessions">

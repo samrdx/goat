@@ -1,6 +1,7 @@
 import { act, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import type { WorkoutSession } from '@/domain/types';
+import type { SavedRoutine } from '@/domain/routine';
+import type { Exercise, WorkoutSession } from '@/domain/types';
 import { size } from '@/ui/theme';
 import TodayScreen from '../../app/(tabs)/index';
 
@@ -24,6 +25,9 @@ const mockListOpenSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockCountOpenSessions = jest.fn<Promise<number>, []>();
 const mockListRecentSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
 const mockListFinishedSessions = jest.fn<Promise<WorkoutSession[]>, [number]>();
+const mockListSessionsStartedBetween = jest.fn<Promise<WorkoutSession[]>, [string, string]>();
+const mockListRoutines = jest.fn<Promise<SavedRoutine[]>, []>();
+const mockListAllExercises = jest.fn<Promise<Exercise[]>, []>();
 const mockStartSession = jest.fn<Promise<WorkoutSession>, []>();
 const mockRepeatSession = jest.fn<Promise<WorkoutSession>, [string]>();
 const mockDeleteSession = jest.fn<Promise<{ deleted: boolean }>, [string]>();
@@ -31,7 +35,7 @@ const mockRenameSession = jest.fn<Promise<void>, [string, string]>();
 
 const mockRepositories = {
   exercise: {
-    listAll: jest.fn(),
+    listAll: mockListAllExercises,
     searchByQuery: jest.fn(),
     listByMuscle: jest.fn(),
     getById: jest.fn(),
@@ -52,10 +56,17 @@ const mockRepositories = {
     completeSession: jest.fn(),
     listRecentSessions: mockListRecentSessions,
     listFinishedSessions: mockListFinishedSessions,
+    listSessionsStartedBetween: mockListSessionsStartedBetween,
+    setRoutine: jest.fn(),
     getLastSetsForExercise: jest.fn(),
     repeatSession: mockRepeatSession,
     updateSet: jest.fn(),
     closeAbandonedSessions: jest.fn(),
+  },
+  routine: {
+    list: mockListRoutines,
+    save: jest.fn(),
+    remove: jest.fn(),
   },
   pr: {
     listByExercise: jest.fn(),
@@ -76,6 +87,7 @@ interface SessionShape {
   name?: string;
   startedAt?: string;
   finishedAt?: string | null;
+  routineId?: string | null;
   /** One entry per exercise: the working sets `[weightKg, reps]` of that exercise. */
   exercises?: [number, number][][];
 }
@@ -88,7 +100,7 @@ function session(id: string, shape: SessionShape = {}): WorkoutSession {
     startedAt,
     finishedAt: shape.finishedAt ?? null,
     notes: null,
-    routineId: null,
+    routineId: shape.routineId ?? null,
     exercises: (shape.exercises ?? []).map((sets, exerciseIndex) => ({
       id: `${id}-se-${exerciseIndex}`,
       sessionId: id,
@@ -129,6 +141,9 @@ describe('TodayScreen', () => {
     jest.clearAllMocks();
     mockListOpenSessions.mockResolvedValue([]);
     mockListRecentSessions.mockResolvedValue([]);
+    mockListSessionsStartedBetween.mockResolvedValue([]);
+    mockListRoutines.mockResolvedValue([]);
+    mockListAllExercises.mockResolvedValue([]);
     mockListFinishedSessions.mockImplementation(async (limit: number) => {
       const rows = await mockListRecentSessions(limit);
       return rows.filter((row) => row.finishedAt !== null).slice(0, limit);
@@ -697,6 +712,81 @@ describe('TodayScreen', () => {
       await waitFor(() => {
         expect(mockRepeatSession).toHaveBeenCalledTimes(2);
       });
+    });
+  });
+
+  describe('week streak bar (S7)', () => {
+    it('loads the current local week and renders StreakBar including catalogue-template completion', async () => {
+      // Fixed local Wednesday 2026-12-09 18:00 -> week Mon Dec 7..Sun Dec 13.
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date(2026, 11, 9, 18, 0, 0, 0));
+
+      try {
+        // Catalogue template `ppl-beg-push` has four exercises.
+        mockListAllExercises.mockResolvedValue([
+          {
+            id: 'ex-0',
+            name: 'Press banca',
+            primaryMuscle: 'chest',
+            equipment: 'barbell',
+            isCustom: false,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'ex-1',
+            name: 'Press inclinado con mancuernas',
+            primaryMuscle: 'chest',
+            equipment: 'dumbbell',
+            isCustom: false,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'ex-2',
+            name: 'Elevaciones laterales',
+            primaryMuscle: 'shoulders',
+            equipment: 'dumbbell',
+            isCustom: false,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'ex-3',
+            name: 'Extensión de tríceps en polea',
+            primaryMuscle: 'triceps',
+            equipment: 'cable',
+            isCustom: false,
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ]);
+        mockListSessionsStartedBetween.mockResolvedValue([
+          // Monday: completed catalogue routine `ppl-beg-push`
+          session('mon', {
+            startedAt: new Date(2026, 11, 7, 19, 0, 0, 0).toISOString(),
+            finishedAt: new Date(2026, 11, 7, 20, 0, 0, 0).toISOString(),
+            routineId: 'ppl-beg-push',
+            exercises: [[[80, 8]], [[30, 10]], [[12, 12]], [[25, 12]]],
+          }),
+          // Wednesday (today): attended without routine
+          session('wed', {
+            startedAt: new Date(2026, 11, 9, 17, 0, 0, 0).toISOString(),
+            exercises: [[[80, 8]]],
+          }),
+        ]);
+
+        await render(<TodayScreen />);
+
+        expect(await screen.findByTestId('streak-bar')).toBeOnTheScreen();
+        expect(mockListSessionsStartedBetween).toHaveBeenCalledWith(
+          new Date(2026, 11, 7, 0, 0, 0, 0).toISOString(),
+          new Date(2026, 11, 14, 0, 0, 0, 0).toISOString(),
+        );
+        expect(screen.getByTestId('streak-bar-count')).toHaveTextContent('2 días esta semana');
+        expect(screen.getByLabelText('Lunes, fuiste y completaste la rutina')).toBeOnTheScreen();
+        expect(screen.getByLabelText('Martes, no fuiste')).toBeOnTheScreen();
+        expect(screen.getByLabelText('Miércoles, fuiste')).toBeOnTheScreen();
+        expect(screen.getByLabelText('Jueves, todavía no')).toBeOnTheScreen();
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });
