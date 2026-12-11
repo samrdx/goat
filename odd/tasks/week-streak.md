@@ -79,7 +79,7 @@ elapsed-time task merges. Written by the coordinator on 2026-12-09.
 |---|---|---|---|---|
 | T1 | S3, S4, S5, S8 | pi (`goat-pi`, Risk: item 1, own commit) | `routine_id` column + migration, `routineId` hydration, `setRoutine`, `listSessionsStartedBetween`, backup v2; tests first | `cfe2b63` |
 | T2 | S6, S8 | pi | Pure week streak and exercise-name normalization in `src/domain/**`; tests first | `40fd5b2` |
-| T3 | S7 | agy (`goat-agy`, after T1-T2 merge and the Hoy elapsed task) | `StreakBar` on Hoy + `setRoutine` when a routine is applied; component tests and design captures | — |
+| T3 | S7, S8 | agy (`goat-agy`, branch `feat/streak-bar`) | `StreakBar` on Hoy + `setRoutine` when a routine is applied + feature switched to the domain `normalizeExerciseKey`; tests first, design captures (see L6) | — |
 
 Allowed surface for pi in T1-T2: the `pi` surface of `AGENTS.md` §2 plus
 `src/data/repositories/session.repository.ts` (the interface in S4). No
@@ -126,3 +126,31 @@ open a PR; report which `S#` each commit covers.
   session showed `attended`; fixed test-first by the coordinator in
   `fix(domain): keep future days upcoming in the week streak`. `npm run
   verify`: 54 suites / 427 tests.
+- L6 — 2026-12-11, coordinator: T1 and T2 merged as #32 (`a96ecaf`) and #33
+  (`1690f75`); the Hoy elapsed-time task merged as #35 (`df95552`). T3 starts
+  on branch `feat/streak-bar` in `goat-agy` from `df95552`. What agy builds on:
+  - `repositories.session.listSessionsStartedBetween(fromIso, toIso)` for the
+    week (from local Monday 00:00 to the next Monday 00:00, as ISO);
+    `repositories.session.setRoutine(sessionId, routineId)`;
+    `repositories.routine.list()` for saved routines;
+    `repositories.exercise.listAll()` to build the `exerciseNames` record
+    (exercise id to name).
+  - `buildWeekStreak({ now, sessions, routines, exerciseNames })` and
+    `weekDays(now)` from `src/domain/streak.ts`; `routines` takes
+    `SavedRoutine[]`. A session can also start from a catalogue template
+    (`RoutineTemplate` in `routines-data.ts`, no `createdAt`): pass saved
+    routines plus the catalogue templates mapped to the same shape, so a
+    template routine can complete too.
+  - `applyRoutineToActiveSession` (`src/features/routines/routines-data.ts:814`)
+    calls `setRoutine(session id, routine.id)` after adding the exercises, and
+    its private `normalizeExerciseKey` is replaced by the domain export
+    `normalizeExerciseKey` from `src/domain/exercise-name.ts` (closes review
+    finding R3-001: one rule, no copy).
+  - The bar loads with the rest of Hoy in `load()` and refreshes on focus, like
+    the other sections. Placement: visible without scrolling at 360 dp, above
+    "En curso"; agy decides the exact spot with the captures.
+  Proof for T3: component tests for the four states, the letters, the counter
+  (`0 días esta semana`, `1 día esta semana`, `3 días esta semana`) and the
+  per-day accessibility labels; a test that applying a routine stores it on
+  the session; Hoy and routines tests still pass; `npm run verify` at or above
+  56 suites / 451 tests; `npm run design:capture -- hoy` at 360/411/480 dp.
