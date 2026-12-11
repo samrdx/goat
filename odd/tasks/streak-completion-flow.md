@@ -39,7 +39,7 @@ coordinator on 2026-12-11.
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S2, S6 | pi (`goat-pi`, branch `fix/repeat-routine`) | `repeatSession` copies `routineId`; repository test first | — |
+| T1 | S2, S6 | pi (`goat-pi`, branch `fix/repeat-routine`) | `repeatSession` copies `routineId`; repository test first | `ae81e37` |
 | T2 | S3, S5, S6 | agy (`goat-agy`, after T1 merges) | End-to-end flow test in Jest and rename from Recientes | — |
 | T3 | S4 | opencode (`goat-opencode`, after the navigation design branch is done) | Maestro flow for the completed streak | — |
 
@@ -64,3 +64,7 @@ open a PR; report which `S#` each commit covers.
   (`b525be9`) keep `routine_id` NULL forever. The catalogue's exercise names
   all match the seed (0 missing), and the web database runs the same
   migration.
+- L4 — 2026-12-11, coordinator: T1 by a pi subagent, committed by the
+  coordinator as `ae81e37`. RED: 2 of 3 failed (repeat gave `routineId` null;
+  the repeated routine day was `attended`), the null-source case already
+  passed. GREEN 3/3; `npm run verify` 58 suites / 464 tests.
