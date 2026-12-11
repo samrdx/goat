@@ -8,6 +8,15 @@
  * build id (BUILD_ID). Until then this source version precaches the shell
  * only, which is a degraded-but-working state.
  *
+ * Two classes of files:
+ * - Essentials (shell, JS chunks, CSS, fonts, wasm, manifest, icons):
+ *   precached at install. If any of them fails, install fails and the browser
+ *   retries on a later load, so a build that cannot start offline never
+ *   activates.
+ * - Exercise photos: filled in the background after activation and on every
+ *   later worker start, with retries and backoff. They never block install,
+ *   and their cache survives deploys because photo URLs carry a content hash.
+ *
  * Strategies:
  * - Navigations: network first, cached shell on failure. Users online get
  *   the fresh build; in airplane mode the precached shell keeps working.
@@ -19,48 +28,145 @@
 const BUILD_ID = '@goat-build-id@';
 const SHELL_CACHE_PREFIX = 'goat-shell-';
 const RUNTIME_CACHE_PREFIX = 'goat-runtime-';
+const PHOTO_CACHE = 'goat-photos';
 const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${BUILD_ID}`;
 const RUNTIME_CACHE = `${RUNTIME_CACHE_PREFIX}${BUILD_ID}`;
 // Replaced by scripts/apply-sw-manifest.mjs inside dist/ after the export.
 const BUILD_FILES = /* @goat-build-files */ [];
 
-async function precacheBuild() {
+const PHOTO_PREFIX = 'assets/assets/exercises/';
+const PHOTO_ATTEMPTS = 3;
+const PHOTO_BACKOFF_MS = [1000, 3000];
+function isPhoto(path) {
+  return path.startsWith(PHOTO_PREFIX);
+}
+
+const ESSENTIAL_FILES = [
+  ...new Set(['index.html', ...BUILD_FILES.filter((file) => !isPhoto(file))]),
+];
+const PHOTO_FILES = BUILD_FILES.filter(isPhoto);
+
+function absoluteUrl(path) {
+  return new URL(path, self.location.href).href;
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function precacheEssentials() {
   const cache = await caches.open(SHELL_CACHE);
-  // Individual puts, not addAll: one missing file must not abort the rest.
+  const failures = [];
+  // Individual adds, not addAll: every failure is collected, then the whole
+  // install is rejected if any essential is missing.
   // Relative to this worker's own location, so the same build works at the
   // domain root and under a hosting subpath (e.g. /goat/ on GitHub Pages).
-  const urls = ['index.html', ...BUILD_FILES];
   await Promise.all(
-    urls.map((path) =>
-      cache.add(new Request(path, { cache: 'reload' })).catch((error) => {
-        console.warn(`[goat-sw] precache miss ${path}:`, error);
-      }),
-    ),
+    ESSENTIAL_FILES.map(async (path) => {
+      try {
+        await cache.add(new Request(path, { cache: 'reload' }));
+      } catch (error) {
+        failures.push(path);
+        console.warn(`[goat-sw] essential precache miss ${path}:`, error);
+      }
+    }),
+  );
+  if (failures.length > 0) {
+    throw new Error(
+      `[goat-sw] ${failures.length} essential file(s) failed to precache: ${failures.join(', ')}`,
+    );
+  }
+}
+
+async function essentialCacheComplete() {
+  const cache = await caches.open(SHELL_CACHE);
+  const cached = new Set((await cache.keys()).map((request) => request.url));
+  return ESSENTIAL_FILES.every((path) => cached.has(absoluteUrl(path)));
+}
+
+async function activateBuild() {
+  // Never delete a previous build's caches until this build can start offline:
+  // a deploy on bad signal must not leave the app with less than it had.
+  if (await essentialCacheComplete()) {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter(
+          (key) =>
+            (key.startsWith(SHELL_CACHE_PREFIX) || key.startsWith(RUNTIME_CACHE_PREFIX)) &&
+            key !== SHELL_CACHE &&
+            key !== RUNTIME_CACHE,
+        )
+        .map((key) => caches.delete(key)),
+    );
+  }
+  await self.clients.claim();
+}
+
+async function fetchPhoto(cache, path) {
+  for (let attempt = 0; attempt < PHOTO_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetch(new Request(path, { cache: 'reload' }));
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      await cache.put(new Request(path), response);
+      return;
+    } catch (error) {
+      if (attempt === PHOTO_ATTEMPTS - 1) {
+        console.warn(`[goat-sw] photo miss ${path}:`, error);
+        return;
+      }
+      await delay(PHOTO_BACKOFF_MS[attempt]);
+    }
+  }
+}
+
+async function prunePhotoCache(cache) {
+  const wanted = new Set(PHOTO_FILES.map(absoluteUrl));
+  const keys = await cache.keys();
+  const current = new Set(keys.map((request) => request.url));
+  // Old photos are removed only once the current list is complete.
+  if (![...wanted].every((url) => current.has(url))) {
+    return;
+  }
+  await Promise.all(
+    keys.filter((request) => !wanted.has(request.url)).map((request) => cache.delete(request)),
   );
 }
 
+async function fillPhotoCache() {
+  if (PHOTO_FILES.length === 0) {
+    return;
+  }
+  const cache = await caches.open(PHOTO_CACHE);
+  await Promise.all(
+    PHOTO_FILES.map(async (path) => {
+      if (await cache.match(new Request(path), { ignoreSearch: true })) {
+        return;
+      }
+      await fetchPhoto(cache, path);
+    }),
+  );
+  await prunePhotoCache(cache);
+}
+
+let photoFill;
+// One fill per worker start: every app open retries the photos still missing.
+function fillPhotosOnce() {
+  if (!photoFill) {
+    photoFill = fillPhotoCache().catch((error) => console.warn('[goat-sw] photo fill:', error));
+  }
+  return photoFill;
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheBuild().then(() => self.skipWaiting()));
+  event.waitUntil(precacheEssentials().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter(
-              (key) =>
-                (key.startsWith(SHELL_CACHE_PREFIX) || key.startsWith(RUNTIME_CACHE_PREFIX)) &&
-                key !== SHELL_CACHE &&
-                key !== RUNTIME_CACHE,
-            )
-            .map((key) => caches.delete(key)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil(activateBuild());
+  event.waitUntil(fillPhotosOnce());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -72,6 +178,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) {
     return;
   }
+
+  event.waitUntil(fillPhotosOnce());
 
   if (request.mode === 'navigate') {
     event.respondWith(
@@ -92,7 +200,9 @@ self.addEventListener('fetch', (event) => {
             return cached ?? response;
           }
           const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(new Request('index.html'), copy));
+          event.waitUntil(
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(new Request('index.html'), copy)),
+          );
           return response;
         })
         .catch(() =>
@@ -105,17 +215,19 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { ignoreSearch: true }).then((cached) => {
       if (cached) {
         return cached;
       }
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
+      return fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)));
+          }
+          return response;
+        })
+        .catch(() => Response.error());
     }),
   );
 });
