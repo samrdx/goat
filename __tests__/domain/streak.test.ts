@@ -156,6 +156,13 @@ describe('buildWeekStreak', () => {
     expect(result.attendedCount).toBe(0);
   });
 
+  it('keeps a future day upcoming and out of the count even when a session is dated there', () => {
+    const result = streak([session('s1', '2026-12-12T13:00:00.000Z', { bench: 3 })]);
+
+    expect(statuses(result)[5]).toBe('upcoming');
+    expect(result.attendedCount).toBe(0);
+  });
+
   it('marks a past day with a session and sets as attended when no routine was applied', () => {
     const result = streak([session('s1', '2026-12-08T13:00:00.000Z', { bench: 3 })]);
 

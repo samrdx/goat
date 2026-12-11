@@ -126,6 +126,11 @@ export function buildWeekStreak(input: WeekStreakInput): WeekStreak {
   }
 
   const days = dates.map<StreakDay>((date) => {
+    // A day after today has not happened yet, whatever a skewed clock or an
+    // imported backup says about it.
+    if (date > today) {
+      return { date, status: 'upcoming' };
+    }
     if (completed.has(date)) {
       return { date, status: 'completed' };
     }
