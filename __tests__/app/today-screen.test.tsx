@@ -184,7 +184,7 @@ describe('TodayScreen', () => {
       expect(screen.queryByText('En curso')).toBeNull();
     });
 
-    it('lists each open session with its start time, exercise count and set count', async () => {
+    it('lists each open session with its title, start + elapsed, exercise count and set count', async () => {
       mockListOpenSessions.mockResolvedValue([
         session('open-b', { exercises: threeSets }),
         session('open-a', { exercises: [[[80, 8]]] }),
@@ -194,10 +194,13 @@ describe('TodayScreen', () => {
       expect(await screen.findByRole('header', { name: 'En curso' })).toBeOnTheScreen();
 
       const rowB = screen.getByTestId('today-open-session-open-b');
-      expect(within(rowB).getByText('2 ejercicios · 3 series')).toBeOnTheScreen();
       expect(within(rowB).getByTestId('today-open-session-time-open-b')).toHaveTextContent(
-        /\d{2}:\d{2}/,
+        'Entrenamiento',
       );
+      expect(within(rowB).getByTestId('today-open-session-elapsed-open-b')).toHaveTextContent(
+        /^Empezó .*\d{2}:\d{2} · lleva /,
+      );
+      expect(within(rowB).getByText('2 ejercicios · 3 series')).toBeOnTheScreen();
 
       const rowA = screen.getByTestId('today-open-session-open-a');
       expect(within(rowA).getByText('1 ejercicio · 1 serie')).toBeOnTheScreen();
@@ -211,6 +214,9 @@ describe('TodayScreen', () => {
         fontVariant: ['tabular-nums'],
       });
       expect(screen.getByTestId('today-open-session-time-open-1')).toHaveStyle({
+        fontVariant: ['tabular-nums'],
+      });
+      expect(screen.getByTestId('today-open-session-elapsed-open-1')).toHaveStyle({
         fontVariant: ['tabular-nums'],
       });
     });
@@ -358,7 +364,10 @@ describe('TodayScreen', () => {
       await render(<TodayScreen />);
 
       expect(await screen.findByText('Día de pecho')).toBeOnTheScreen();
-      expect(screen.queryByText(/^Empezó \d{2}:\d{2}$/)).toBeNull();
+      expect(screen.queryByText('Entrenamiento')).toBeNull();
+      expect(screen.getByTestId('today-open-session-elapsed-open-1')).toHaveTextContent(
+        /^Empezó .*\d{2}:\d{2} · lleva /,
+      );
     });
 
     it('renames through the repository from the row menu', async () => {
