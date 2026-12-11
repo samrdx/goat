@@ -28,6 +28,27 @@ carga:
 - una versión nueva del build reemplaza la caché anterior en la próxima visita
   online con red.
 
+## Probar el modo avión
+
+Las fotos de ejercicios no se precargan con el build: el worker las descarga
+en segundo plano después de activar y reintenta las que falten en cada
+apertura de la app. Por eso la prueba necesita una visita online antes de
+cortar la red:
+
+1. Abrí la app instalada **con red** y dejála en primer plano cerca de un
+   minuto (el worker llena la caché de fotos en segundo plano).
+2. Activá el **modo avión**.
+3. Abrí «Agregar ejercicio»: cada miniatura del catálogo tiene que verse.
+
+La app pide las fotos a free-exercise-db porque `react-native-web` no resuelve
+los assets empaquetados; el worker mapea ese pedido remoto a la foto local ya
+cacheada, así que la misma imagen se sirve sin red. Si alguna miniatura falta,
+abrí la app con red unos segundos y repetí la prueba: las fotos pendientes se
+reintentan en cada apertura hasta completar la lista.
+
+Pendiente: la prueba en el iPhone es una verificación humana después del
+deploy.
+
 ## Build y deploy
 
 - `npm run build:web` exporta el cliente web con `GOAT_BASE_URL=/goat` (lo lee
