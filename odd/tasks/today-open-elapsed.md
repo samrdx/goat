@@ -63,9 +63,9 @@ on 2026-12-08.
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S4, S5, S9 | agy (terminal `agy`, `goat-agy`) | Pure formatters (for example `formatElapsedSince(startedAt, nowMs)` and `formatStartedLabel(startedAt, nowMs)`) next to `src/features/history/session-format.ts`, test-first | — |
-| T2 | S3, S6, S7, S8, S9 | agy | Row with three lines, minute ticker, accessibility label; update Hoy and Historial tests | — |
-| T3 | S9 | agy + human | Design capture at three widths, fix the worst issues; the human looks at it on the emulator or the iPhone | — |
+| T1 | S4, S5, S9 | agy (terminal `agy`, `goat-agy`) | Pure formatters (for example `formatElapsedSince(startedAt, nowMs)` and `formatStartedLabel(startedAt, nowMs)`) next to `src/features/history/session-format.ts`, test-first | `f0099c1` |
+| T2 | S3, S6, S7, S8, S9 | agy | Row with three lines, minute ticker, accessibility label; update Hoy and Historial tests | `a1bb366` |
+| T3 | S9 | agy + human | Design capture at three widths, fix the worst issues; the human looks at it on the emulator or the iPhone | captures ok (0 FAILs, pending human review) |
 
 Allowed surface for this task: the `agy` surface of `AGENTS.md` §2 plus
 `__tests__/app/today-screen.test.tsx`, which asserts the current row text and
