@@ -103,7 +103,7 @@ export function GalleryScreen() {
         <Section title="Set Row">
           <Text style={styles.caption}>pendiente</Text>
           <SetRow setNumber={1} weightKg={rowWeight} reps={rowReps} status="pending" />
-          <Text style={styles.caption}>activa</Text>
+          <Text style={styles.caption}>activa (sin registrar)</Text>
           <SetRow
             setNumber={2}
             weightKg={rowWeight}
@@ -112,7 +112,7 @@ export function GalleryScreen() {
             onPressWeight={() => setEditing('weight')}
             onPressReps={() => setEditing('reps')}
           />
-          <Text style={styles.caption}>completada</Text>
+          <Text style={styles.caption}>completada (registrada)</Text>
           <SetRow setNumber={3} weightKg={120} reps={5} status="completed" />
         </Section>
 

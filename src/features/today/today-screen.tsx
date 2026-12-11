@@ -33,7 +33,7 @@ interface TodayData {
   /** Every open session, for `Ver todas (N)`. */
   openCount: number;
   recent: WorkoutSession[];
-  /** Newest finished session, even an empty one: it is what `Repetir último` clones. */
+  /** Newest session shown in `recent`: it is what `Repetir último` clones. */
   lastFinishedId: string | null;
   /** Monday-to-Sunday streak for the current local week; `null` when loading failed. */
   streak: WeekStreak | null;
@@ -79,13 +79,15 @@ export function TodayScreen() {
           streakPromise,
         ]);
         if (isCancelled()) return;
+        const recent = finished
+          .filter((session) => sessionSets(session).length > 0)
+          .slice(0, RECENT_VISIBLE);
         setData({
           open,
           openCount,
-          recent: finished
-            .filter((session) => sessionSets(session).length > 0)
-            .slice(0, RECENT_VISIBLE),
-          lastFinishedId: finished[0]?.id ?? null,
+          recent,
+          // "Repetir último" clones what "Recientes" lists first, never a hidden empty session.
+          lastFinishedId: recent[0]?.id ?? null,
           streak,
         });
       } catch {

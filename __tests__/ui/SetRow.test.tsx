@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SetRow } from '@/ui/components';
 import { color, font, fontSize, size } from '@/ui/theme';
 
@@ -116,5 +116,33 @@ describe('SetRow', () => {
       color: color.inkSecondary,
       fontVariant: ['tabular-nums'],
     });
+  });
+
+  it('keeps an unlogged row visibly pending: no check glyph, no accent, until it is confirmed', async () => {
+    const { rerender } = await render(
+      <SetRow setNumber={4} weightKg={20} reps={8} status="active" />,
+    );
+
+    for (const status of ['active', 'pending'] as const) {
+      await rerender(<SetRow setNumber={4} weightKg={20} reps={8} status={status} />);
+      const pending = screen.getByRole('checkbox', { name: 'Completar serie 4', checked: false });
+      expect(pending).toHaveStyle({
+        width: size.touchMin,
+        height: size.touchMin,
+        backgroundColor: 'transparent',
+      });
+      expect(pending).not.toHaveStyle({ borderColor: color.accent });
+      expect(within(pending).queryByText('✓')).toBeNull();
+    }
+
+    await rerender(<SetRow setNumber={4} weightKg={20} reps={8} status="completed" />);
+    const logged = screen.getByRole('checkbox', { name: 'Serie 4 completada', checked: true });
+    expect(logged).toHaveStyle({
+      width: size.touchMin,
+      height: size.touchMin,
+      backgroundColor: color.accentSubtle,
+      borderColor: color.accent,
+    });
+    expect(within(logged).getByText('✓')).toHaveStyle({ color: color.accent });
   });
 });

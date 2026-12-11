@@ -676,6 +676,37 @@ describe('TodayScreen', () => {
       expect(mockListRecentSessions).not.toHaveBeenCalled();
     });
 
+    it('repeats the newest session that Recientes shows, never an empty one above it (S6)', async () => {
+      const empty = session('ses-empty', {
+        startedAt: '2026-10-22T10:00:00.000Z',
+        finishedAt: '2026-10-22T10:01:00.000Z',
+      });
+      mockListFinishedSessions.mockResolvedValue([empty, finished]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      const recent = await screen.findByTestId('today-recent-sessions');
+      expect(within(recent).queryByTestId('today-recent-session-ses-empty')).toBeNull();
+      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
+
+      expect(mockRepeatSession).toHaveBeenCalledTimes(1);
+      expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
+    });
+
+    it('offers no Repetir último when Recientes has nothing to show (S6)', async () => {
+      mockListFinishedSessions.mockResolvedValue([
+        session('ses-empty', {
+          startedAt: '2026-10-22T10:00:00.000Z',
+          finishedAt: '2026-10-22T10:01:00.000Z',
+        }),
+      ]);
+      await render(<TodayScreen />);
+
+      await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+      expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+      expect(screen.queryByTestId('today-recent-sessions')).toBeNull();
+    });
+
     it('starts one session when Repetir último is pressed twice in the same frame', async () => {
       mockListFinishedSessions.mockResolvedValue([finished]);
       await render(<TodayScreen />);
