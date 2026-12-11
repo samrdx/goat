@@ -1,0 +1,86 @@
+# Finished sessions disappear: unlogged sets, limits and no warning
+
+Sessions the lifter believed they trained in were finished with zero logged
+sets, so Hoy, Historial and the streak hid them. Data part by `pi` (branch
+`fix/finished-sessions` in `goat-pi`), UI part by `agy` after the streak bar
+merges. Written by the coordinator on 2026-12-11.
+
+## Specs
+
+- S1 — User report (verbatim): "al cerrar una sesion esta no se ve reflejada
+  en el dia de rachas, ademas de esto la vista de historial no esta trayendo
+  las sesiones previas cerradas, al abrir un entrenamiento y no terminar se
+  reflejan en "Hoy" pero al finalizarlas no se muestran en el historial". Seen
+  on the Android emulator. Asked whether they logged sets, the user answered
+  (verbatim): "Sí, registré series y no se guardaron".
+- S2 — Evidence (L2): the emulator database had four finished sessions and
+  zero rows in `sets`; the last one had a routine applied and four exercises.
+  Logging a set by tapping the row's check does save it. An unconfirmed set
+  row shows a prefilled `20 kg × 8 reps` draft and a check icon inside an
+  accent-outlined button, which reads as already done; only tapping it logs
+  the set.
+- S3 — Data (pi): `listFinishedSessions(limit)` and `listRecentSessions(limit)`
+  return only sessions with at least one logged set, filtered in SQL (for
+  example `EXISTS` over `sets` joined to `session_exercises`) so `LIMIT`
+  counts only visible sessions. Empty finished sessions never push older real
+  sessions out of Hoy's "Recientes" (5) or Historial (20). If any caller needs
+  empty sessions, say so in the report instead of breaking it.
+- S4 — Finishing with zero sets (agy). User decision (verbatim, chosen
+  option): "Mantener la regla y avisar al cerrar (Recomendado)": "Al terminar
+  una sesión sin series, un aviso: «Esta sesión no tiene series: no va a
+  aparecer en Historial ni en la racha», con opción de volver a registrar.
+  Historial sigue siendo sólo de entrenamientos reales." Uses the app's alert
+  layer (`src/ui/app-alert.ts` / `app-alert.web.ts`) so it works on web too;
+  "Volver" keeps the session open on the workout screen; confirming finishes
+  it.
+- S5 — Set row state (agy): an unconfirmed set must not look done. The
+  confirm control of an unlogged row is visually distinct from a logged one
+  (for example no check glyph or a muted one until confirmed, a visible
+  "pendiente" state), keeping the 56 dp targets and the `SetRow` rules of
+  `AGENTS.md` §7 and `docs/design-review.md`. Logged and unlogged rows keep
+  their current accessibility labels ("Completar serie N" / "Serie N
+  completada").
+- S6 — Hoy's "Repetir último" uses the same visible list as "Recientes"
+  (`lastFinishedId` today comes from the unfiltered first finished session).
+- S7 — Proof: repository test where one real finished session plus five
+  empty finished ones still returns the real one within `limit 5` (written
+  RED first); UI tests for the zero-set warning (both choices), for the
+  unconfirmed vs confirmed row visuals and for "Repetir último"; `npm run
+  verify` at or above the current `main` count; capture of the workout screen
+  at 360/411/480 dp with unconfirmed and confirmed rows.
+
+## Tasks
+
+| ID | Linked | Route | Work | Commit |
+|---|---|---|---|---|
+| T1 | S3, S7 | pi (`goat-pi`, branch `fix/finished-sessions`) | SQL filter for finished/recent sessions with at least one set; tests first | — |
+| T2 | S4, S5, S6, S7 | agy (`goat-agy`, after `feat/streak-bar` merges) | Zero-set finish warning, unconfirmed row visuals, "Repetir último" source; tests first; captures | — |
+
+Allowed surface for pi in T1: the `pi` surface of `AGENTS.md` §2 plus
+`src/data/repositories/session.repository.ts` (doc comments only if the
+contract wording changes).
+
+Rules: read `AGENTS.md` and this file up to `## Log`; one Conventional Commit
+per task in English with its tests; fill the Commit column; do not push or
+open a PR; report which `S#` each commit covers.
+
+## Log
+
+- L1 — 2026-12-11, user report and answer: see S1.
+- L2 — 2026-12-11, coordinator: copied the emulator database
+  (`files/SQLite/goat.db` with its WAL): `sessions` has `routine_id` (the
+  migration ran), four sessions finished at 20:46-20:47, `select count(*)
+  from sets` = 0. On the emulator, starting a session from a saved routine
+  and tapping "Completar serie 1" stored one set (`count(*)` = 1), so logging
+  works; the unlogged rows show a check icon in an accent-outlined box. An
+  independent verifier reproduced in Jest (in-memory SQLite): a finished
+  session with one set is listed and counted by the streak; with zero sets it
+  is hidden by `history-screen.tsx:49`, `today-screen.tsx:59-61` and
+  `streak.ts` `hasSet`; and five empty finished sessions push a real one out
+  of `listFinishedSessions(5)` because the UI filters after the `LIMIT`. The
+  streak bar branch does not touch any of these data paths (pre-existing on
+  `main`).
+- L3 — 2026-12-11, verifier side note, out of scope: the Metro dev server on
+  `:8081` serves `wa-sqlite.wasm` as `font/ttf` bytes, so the web database
+  does not open in development ("Error de base"); the Pages build is not
+  affected.
