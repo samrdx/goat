@@ -162,6 +162,16 @@ async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSes
   return session;
 }
 
+/**
+ * True for a session with at least one logged set. Applied in SQL so `LIMIT`
+ * counts only sessions the lifter actually trained in.
+ */
+const hasLoggedSet = sql`EXISTS (
+  SELECT 1 FROM ${sets}
+  INNER JOIN ${sessionExercises} ON ${sets.sessionExerciseId} = ${sessionExercises.id}
+  WHERE ${sessionExercises.sessionId} = ${sessions.id}
+)`;
+
 export function createSessionRepository(db: Database): SessionRepository {
   return {
     async getActiveSession() {
@@ -193,7 +203,7 @@ export function createSessionRepository(db: Database): SessionRepository {
       const rows = await db
         .select()
         .from(sessions)
-        .where(isNotNull(sessions.finishedAt))
+        .where(and(isNotNull(sessions.finishedAt), hasLoggedSet))
         .orderBy(desc(sessions.startedAt))
         .limit(limit);
       return hydrateSessions(db, rows);
@@ -414,7 +424,12 @@ export function createSessionRepository(db: Database): SessionRepository {
     },
 
     async listRecentSessions(limit) {
-      const rows = await db.select().from(sessions).orderBy(desc(sessions.startedAt)).limit(limit);
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(hasLoggedSet)
+        .orderBy(desc(sessions.startedAt))
+        .limit(limit);
       return hydrateSessions(db, rows);
     },
 

@@ -65,8 +65,13 @@ describe('kill recovery', () => {
 
   it('does not resurrect a session that was closed before the kill', async () => {
     const first = await open();
+    await seedExercises(first.db);
     const sessions = createSessionRepository(first.db);
+    const [press] = await createExerciseRepository(first.db).searchByQuery('Press banca');
+    if (!press) throw new Error('seed missing');
     const session = await sessions.startSession();
+    const sessionExercise = await sessions.addExerciseToSession(session.id, press.id);
+    await sessions.logSet({ sessionExerciseId: sessionExercise.id, weightKg: 100, reps: 5 });
     await sessions.completeSession(session.id);
     first.sqlite.close();
 
