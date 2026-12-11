@@ -21,7 +21,7 @@ describe('session routine link', () => {
     expect(started.routineId).toBeNull();
     await expect(repository.getById(started.id)).resolves.toMatchObject({ routineId: null });
     await expect(repository.getActiveSession()).resolves.toMatchObject({ routineId: null });
-    await expect(repository.listRecentSessions(5)).resolves.toMatchObject([{ routineId: null }]);
+    await expect(repository.listOpenSessions(5)).resolves.toMatchObject([{ routineId: null }]);
     sqlite.close();
   });
 
@@ -42,7 +42,7 @@ describe('session routine link', () => {
       await expect(repository.listOpenSessions(5)).resolves.toMatchObject([
         { routineId: 'routine_ppl' },
       ]);
-      await expect(repository.listRecentSessions(5)).resolves.toMatchObject([
+      await expect(repository.listSessionsStartedBetween('0000', '9999')).resolves.toMatchObject([
         { routineId: 'routine_ppl' },
       ]);
       sqlite.close();
@@ -51,7 +51,17 @@ describe('session routine link', () => {
     it('keeps the routine on finished sessions and lets the last applied one win', async () => {
       const { db, sqlite } = await createTestDatabase();
       const repository = createSessionRepository(db);
+      await db.insert(exercises).values({
+        id: 'ex1',
+        name: 'Press banca',
+        primaryMuscle: 'chest',
+        equipment: 'barbell',
+        isCustom: false,
+        createdAt: '2026-10-01T09:00:00.000Z',
+      });
       const started = await repository.startSession();
+      const link = await repository.addExerciseToSession(started.id, 'ex1');
+      await repository.logSet({ sessionExerciseId: link.id, weightKg: 80, reps: 5 });
 
       await repository.setRoutine(started.id, 'routine_a');
       await repository.setRoutine(started.id, 'routine_b');

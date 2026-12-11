@@ -45,8 +45,11 @@ async function legacyHydrate(
 }
 
 async function legacyListRecentSessions(db: Database, limit: number): Promise<WorkoutSession[]> {
-  const rows = await db.select().from(sessions).orderBy(desc(sessions.startedAt)).limit(limit);
-  return Promise.all(rows.map((row) => legacyHydrate(db, row)));
+  const rows = await db.select().from(sessions).orderBy(desc(sessions.startedAt));
+  const hydrated = await Promise.all(rows.map((row) => legacyHydrate(db, row)));
+  return hydrated
+    .filter((session) => session.exercises.some((exercise) => exercise.sets.length > 0))
+    .slice(0, limit);
 }
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -164,7 +167,10 @@ describe('session history hydration', () => {
     const { db, sqlite } = await createTestDatabase();
     await seedHistory(db, 4, ['se_02']);
 
-    const list = await createSessionRepository(db).listRecentSessions(4);
+    const list = await createSessionRepository(db).listSessionsStartedBetween(
+      '2026-10-01T00:00:00.000Z',
+      '2026-11-01T00:00:00.000Z',
+    );
 
     const empty = list.find((session) => session.id === 'se_02');
     expect(empty).toEqual({
@@ -230,7 +236,12 @@ describe('session history hydration', () => {
 
     await createSessionRepository(db).listRecentSessions(20);
 
-    const setQueries = trace.reads().filter((statement) => /from\s+"sets"/i.test(statement));
+    // The list query itself probes `sets` in an EXISTS; only the hydration read is checked here.
+    const setQueries = trace
+      .reads()
+      .filter(
+        (statement) => /from\s+"sets"/i.test(statement) && !/from\s+"sessions"/i.test(statement),
+      );
     expect(setQueries.length).toBeGreaterThan(0);
     for (const statement of setQueries) {
       expect(statement).toMatch(/where\s+"sets"\."session_exercise_id"\s+in\s*\(/i);

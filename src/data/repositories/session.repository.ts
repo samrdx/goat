@@ -31,7 +31,10 @@ export interface SessionRepository {
   getById(sessionId: string): Promise<WorkoutSession | null>;
   /** Open sessions only, newest first, at most `limit`. */
   listOpenSessions(limit: number): Promise<WorkoutSession[]>;
-  /** Finished sessions only, newest first, at most `limit`. */
+  /**
+   * Finished sessions with at least one logged set, newest first, at most
+   * `limit`. Sessions finished with no sets are skipped before the limit.
+   */
   listFinishedSessions(limit: number): Promise<WorkoutSession[]>;
   /** How many sessions are open, without reading them. */
   countOpenSessions(): Promise<number>;
@@ -53,6 +56,7 @@ export interface SessionRepository {
   logSet(input: LogSetInput): Promise<WorkoutSet>;
   deleteSet(setId: string): Promise<void>;
   completeSession(sessionId: string): Promise<WorkoutSession>;
+  /** Sessions (open or finished) with at least one logged set, newest first, at most `limit`. */
   listRecentSessions(limit: number): Promise<WorkoutSession[]>;
   /** Pins a lifter note to one exercise of a session; blank clears it. */
   setSessionExerciseNote(sessionExerciseId: string, note: string): Promise<void>;

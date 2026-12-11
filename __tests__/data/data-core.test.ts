@@ -88,8 +88,11 @@ describe('session repository', () => {
   });
 
   it('closes a session and reports it with its finish time', async () => {
-    const { session, sqlite } = await withRepos();
+    const { exercise, session, sqlite } = await withRepos();
+    const press = await pressBanca(exercise);
     const created = await session.startSession();
+    const link = await session.addExerciseToSession(created.id, press.id);
+    await session.logSet({ sessionExerciseId: link.id, weightKg: 100, reps: 5 });
     const closed = await session.completeSession(created.id);
 
     expect(closed.finishedAt).not.toBeNull();
@@ -197,7 +200,8 @@ describe('repeat session', () => {
     expect(stillOpen?.finishedAt).toBeNull();
     expect(stillOpen?.exercises.map((exerciseRow) => exerciseRow.id)).toEqual([activeExercise.id]);
     expect(stillOpen?.exercises[0]?.sets).toEqual([activeSet]);
-    expect(await session.listRecentSessions(10)).toHaveLength(3);
+    // The repeated session is open and has no sets yet, so it is not listed.
+    expect(await session.listRecentSessions(10)).toHaveLength(2);
     sqlite.close();
   });
 
@@ -220,7 +224,8 @@ describe('repeat session', () => {
     await expect(session.repeatSession(open.id)).rejects.toThrow(/open/i);
 
     expect((await session.getActiveSession())?.id).toBe(open.id);
-    expect(await session.listRecentSessions(10)).toHaveLength(1);
+    expect(await session.listOpenSessions(10)).toHaveLength(1);
+    expect(await session.listRecentSessions(10)).toEqual([]);
     sqlite.close();
   });
 });

@@ -64,6 +64,61 @@ describe('listFinishedSessions (S1)', () => {
   });
 });
 
+describe('empty sessions never crowd out real ones (S3)', () => {
+  /** Starts a session at `minute` past T0 and finishes it without logging a set. */
+  async function emptyFinished(repos: Repos, minute: number) {
+    jest.setSystemTime(T0 + minute * MINUTE);
+    const created = await repos.session.startSession();
+    await repos.session.addExerciseToSession(created.id, repos.press.id);
+    await repos.session.completeSession(created.id);
+    return created.id;
+  }
+
+  it('listFinishedSessions(5) still returns the real session after five newer empty ones', async () => {
+    const repos = await withRepos();
+    const real = await sessionWith(repos, 0, 100);
+    await repos.session.completeSession(real.id);
+    for (let minute = 10; minute < 15; minute += 1) {
+      await emptyFinished(repos, minute);
+    }
+
+    const finished = await repos.session.listFinishedSessions(5);
+
+    expect(finished.map((row) => row.id)).toEqual([real.id]);
+    expect(finished[0]?.exercises[0]?.sets[0]?.weightKg).toBe(100);
+  });
+
+  it('listRecentSessions(5) still returns the real session after five newer empty ones', async () => {
+    const repos = await withRepos();
+    const real = await sessionWith(repos, 0, 100);
+    await repos.session.completeSession(real.id);
+    for (let minute = 10; minute < 15; minute += 1) {
+      await emptyFinished(repos, minute);
+    }
+
+    const recent = await repos.session.listRecentSessions(5);
+
+    expect(recent.map((row) => row.id)).toEqual([real.id]);
+  });
+
+  it('counts a set in any exercise of the session and ignores sets of other sessions', async () => {
+    const repos = await withRepos();
+    jest.setSystemTime(T0);
+    const first = await repos.session.startSession();
+    const emptyExercise = await repos.session.addExerciseToSession(first.id, repos.press.id);
+    const loggedExercise = await repos.session.addExerciseToSession(first.id, repos.press.id);
+    await repos.session.logSet({ sessionExerciseId: loggedExercise.id, weightKg: 90, reps: 5 });
+    expect(emptyExercise.id).not.toBe(loggedExercise.id);
+    await repos.session.completeSession(first.id);
+    const empty = await emptyFinished(repos, 10);
+
+    const ids = (await repos.session.listFinishedSessions(5)).map((row) => row.id);
+
+    expect(ids).toEqual([first.id]);
+    expect(ids).not.toContain(empty);
+  });
+});
+
 describe('rollback never masks the original error (S4)', () => {
   it('reports the cause when SQLite already rolled back by itself', async () => {
     const repos = await withRepos();
