@@ -47,3 +47,13 @@ coordinator on 2026-12-11.
 ## Log
 
 - L1 — 2026-12-11, user request and decisions: see S1-S2.
+- L2 — 2026-12-11, coordinator: T1 done by a design subagent in
+  `design/navigation-v2/` (01-floating-pill, 02-center-action,
+  03-frosted-edge, design.json): A floating glass pill with a wide lime CTA
+  above it on Hoy only; B a raised circular lime action in the center of the
+  bar on every tab (label «Empezar»); C an edge-to-edge bar with a handle tray
+  above it holding the CTA on every tab (open state offers Repetir último,
+  Rutina guardada, Explorar programas). All targets >= 56 px, no external
+  resources. Not shown: an Historial frame, chart range selectors, «Repetir
+  último» in A and B. The active tab label uses lime, against the goat-design
+  rule of no lime on small text; to settle in the build.

@@ -1,0 +1,10 @@
+{
+  "title": "Goat · Navegación v2",
+  "brief": "Barra inferior flotante estilo Apple con cinco pestañas (Hoy, Explorar, Historial, Medidas, Más) y el botón «Empezar entrenamiento» abajo, al alcance del pulgar. Tres direcciones sobre tokens de Goat, a 390×844, con Hoy, Explorar, Medidas y Más.",
+  "feature": "odd/tasks/navigation-v2.md",
+  "artboards": [
+    { "file": "01-floating-pill.html", "title": "Píldora flotante + botón sobre la barra", "tradeoff": "CTA ancho y obvio sobre la barra, pero sólo en Hoy: en las demás pestañas el inicio no está a un toque; la zona del pulgar queda libre", "width": 1720, "height": 1180 },
+    { "file": "02-center-action.html", "title": "Acción central dentro de la barra", "tradeoff": "Entrenar siempre a un toque en toda pestaña y barra compacta; seis blancos de 56 px sin aire y rótulo corto «Empezar»", "width": 1720, "height": 1180 },
+    { "file": "03-frosted-edge.html", "title": "Barra translúcida a ras + bandeja de inicio", "tradeoff": "Más cercana a iOS y con opciones de inicio (repetir último, rutina guardada) a un gesto, pero suma unos 186 px de cromo fijo", "width": 2142, "height": 1220 }
+  ]
+}

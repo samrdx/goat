@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goat · Navegación v2 · Píldora flotante + botón sobre la barra</title>
+<style>
+:root{--bg:#0A0B0D;--surface:#131519;--surface-raised:#1B1E24;--border:#2A2E36;--ink:#F2F5F8;--ink-secondary:#98A1AD;--ink-muted:#6B7480;--accent:#C6FF00;--accent-pressed:#A8DB00;--accent-subtle:#1E2A00;--danger:#FF4D4D;--warning:#FFB020;--success:#3DDC84;
+--sp-xxs:4px;--sp-xs:8px;--sp-sm:12px;--sp-md:16px;--sp-lg:20px;--sp-xl:24px;--sp-xxl:32px;--sp-xxxl:48px;--sp-huge:64px;
+--r-sm:10px;--r-md:14px;--r-lg:20px;--r-pill:999px;--touch:56px;
+--display:"Barlow Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue Condensed",system-ui,sans-serif;
+--body:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:24px;padding:var(--sp-xxl) var(--sp-xxl) var(--sp-xxxl);min-width:max-content}
+.page-h{max-width:1100px;margin-bottom:var(--sp-xl)}
+.page-h .kick{color:var(--ink-secondary);font-size:13px;line-height:18px;text-transform:uppercase;letter-spacing:.08em}
+.page-h h1{font-family:var(--display);font-size:44px;line-height:48px;text-transform:uppercase;margin:var(--sp-xxs) 0 var(--sp-xs)}
+.page-h p{color:var(--ink-secondary);font-size:15px;line-height:20px;max-width:760px;margin-bottom:var(--sp-xs)}
+.page-h p b{color:var(--ink);font-weight:600}
+.tools{display:flex;gap:var(--sp-md);align-items:center;margin-top:var(--sp-md);color:var(--ink-secondary);font-size:13px;line-height:18px}
+.tools input{width:20px;height:20px;accent-color:var(--accent)}
+.row{display:flex;gap:var(--sp-xxl);align-items:flex-start}
+figure{flex:none}
+figcaption{color:var(--ink-secondary);font-size:13px;line-height:18px;margin-bottom:var(--sp-xs);text-transform:uppercase;letter-spacing:.08em}
+figcaption b{color:var(--ink);font-weight:600}
+.frame{position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;background:var(--bg);border:1px solid var(--border);isolation:isolate}
+.scroll{position:absolute;inset:0;overflow:hidden;padding:62px var(--sp-lg) var(--pb);display:flex;flex-direction:column;gap:var(--sp-lg)}
+.status{position:absolute;top:0;left:0;right:0;height:47px;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:0 var(--sp-xxl) 0 var(--sp-xxl);font-size:15px;font-weight:600;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 0%,transparent))}
+.status .island{position:absolute;left:50%;top:11px;width:120px;height:34px;margin-left:-60px;border-radius:var(--r-pill);background:#000;border:1px solid var(--border)}
+.status .sys{display:flex;gap:6px;align-items:center}
+.home-ind{position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:var(--r-pill);background:var(--ink);opacity:.9;z-index:50}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.brand{font-family:var(--display);font-weight:700;font-size:56px;line-height:60px;color:var(--accent);letter-spacing:1px}
+.title{font-family:var(--display);font-weight:700;font-size:44px;line-height:48px;text-transform:uppercase}
+.sec{display:flex;flex-direction:column;gap:var(--sp-xs)}
+.sec-row{display:flex;align-items:center;justify-content:space-between;min-height:var(--sp-xl)}
+.sec-row .sec-t{margin:0}
+.sec-t{font-family:var(--display);font-weight:700;font-size:22px;line-height:28px;text-transform:uppercase}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-md)}
+.meta{color:var(--ink-secondary);font-size:13px;line-height:18px;display:block}
+.note{color:var(--ink-muted);font-size:13px;line-height:18px}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+a,button{color:inherit;font:inherit;text-decoration:none;cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body.hits [data-hit]{outline:1px dashed var(--warning);outline-offset:-1px}
+/* streak */
+.streak{display:flex;flex-direction:column;gap:var(--sp-sm);padding:var(--sp-sm) var(--sp-md)}
+.streak-count{font-size:13px;line-height:18px;font-weight:500}
+.days{display:flex;justify-content:space-between}
+.day{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--sp-xs)}
+.day-l{color:var(--ink-secondary);font-size:13px;line-height:18px;font-weight:500}
+.dot{width:20px;height:20px;border-radius:var(--r-pill);display:grid;place-items:center}
+.dot.completed{background:var(--accent)}
+.dot.attended{border:2px solid var(--ink)}.dot.attended i{width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.dot.missed{border:2px solid var(--ink-muted)}
+.dot.upcoming i{width:4px;height:4px;border-radius:50%;background:var(--ink-muted)}
+.legend{display:flex;gap:var(--sp-md);color:var(--ink-secondary);font-size:11px;line-height:14px}
+.legend span{display:flex;align-items:center;gap:var(--sp-xxs)}
+.dot-s{width:12px;height:12px;border-radius:50%;display:inline-grid;place-items:center}
+.dot-s.completed{background:var(--accent)}.dot-s.attended{border:2px solid var(--ink)}.dot-s.attended i{width:4px;height:4px;background:var(--ink);border-radius:50%}.dot-s.missed{border:2px solid var(--ink-muted)}
+/* hoy rows */
+.open{display:flex;background:var(--surface-raised);border:1px solid var(--border);border-left:2px solid var(--accent);border-radius:var(--r-md);min-height:var(--touch)}
+.open-main{flex:1;padding:var(--sp-sm) var(--sp-md);display:flex;flex-direction:column;gap:2px;min-height:var(--touch)}
+.open-t{font-weight:600;font-size:17px;line-height:24px}
+.open-e{color:var(--ink);font-size:13px;line-height:18px}
+.open-main .meta{display:block}
+.open-menu{width:var(--touch);min-height:var(--touch);font-size:24px;color:var(--ink-secondary);display:grid;place-items:center}
+.rec{display:flex;flex-direction:column;gap:var(--sp-xxs);justify-content:center;min-height:var(--touch);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:var(--sp-md)}
+.rec-h{display:flex;justify-content:space-between;align-items:baseline}
+.rec-t{font-weight:600;font-size:17px;line-height:24px;display:block}
+.rec-d{color:var(--ink-secondary);font-size:13px;line-height:18px}
+/* controls */
+.btn-sec{min-height:var(--touch);display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-xs);padding:0 var(--sp-md);border:1px solid var(--border);border-radius:var(--r-md);font-weight:500;font-size:17px}
+.btn-sec.wide{width:100%}
+.btn-sec:active,.card:active,.rec:active{background:var(--surface-raised)}
+.link{min-height:var(--touch);display:inline-flex;align-items:center;gap:var(--sp-xxs);padding:0 var(--sp-xs);font-weight:500;font-size:15px;color:var(--ink)}
+.routine{display:flex;flex-direction:column;gap:var(--sp-sm)}
+.routine-b{display:flex;flex-direction:column;gap:var(--sp-xxs)}
+.chips{display:flex;gap:var(--sp-xs);margin:0 calc(var(--sp-lg) * -1);padding:0 var(--sp-lg);overflow:hidden}
+.chip{min-height:var(--touch);display:inline-flex;align-items:center;gap:var(--sp-xxs);padding:0 var(--sp-md);border-radius:var(--r-pill);border:1px solid var(--border);background:var(--surface);font-size:15px;font-weight:500;flex:none}
+.prog{display:flex;align-items:center;gap:var(--sp-md);min-height:var(--touch)}
+.prog>.ic{color:var(--ink-muted);flex:none}
+.badge{width:64px;height:64px;flex:none;border-radius:var(--r-sm);background:var(--surface-raised);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.badge b{font-family:var(--display);font-weight:700;font-size:15px;line-height:18px;letter-spacing:.04em}
+.prog-b{flex:1;display:flex;flex-direction:column;gap:2px}
+.src{color:var(--ink-muted);font-size:11px;line-height:14px}
+/* medidas */
+.weight{display:flex;flex-direction:column;gap:var(--sp-xs)}
+.bigrow{display:flex;justify-content:space-between;align-items:flex-end}
+.delta{text-align:right}
+.lrow{display:flex;align-items:center;gap:var(--sp-md);min-height:64px;padding:var(--sp-xs) 0}
+.lrow>.ic:last-child{color:var(--ink-muted);flex:none}
+.big{font-family:var(--display);font-weight:700;font-size:56px;line-height:60px}
+.big small{font-family:var(--body);font-size:17px;font-weight:500;color:var(--ink-secondary)}
+.chart{width:100%;height:auto;margin-top:var(--sp-xs)}
+.ax{fill:var(--ink-secondary);font-size:11px;font-variant-numeric:tabular-nums;font-family:var(--body)}
+.range{display:flex;gap:var(--sp-xs)}
+.seg{flex:1;min-height:var(--touch);border-radius:var(--r-sm);border:1px solid var(--border);font-size:15px;font-weight:500;color:var(--ink-secondary)}
+.seg.on{background:var(--surface-raised);color:var(--ink);border-left:2px solid var(--accent)}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-xs)}
+.ph{aspect-ratio:1;border-radius:var(--r-sm);background:var(--surface-raised);border:1px solid var(--border);position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-xxs)}
+.ph svg{width:100%;height:100%;opacity:.55}
+.ph-c{position:absolute;left:0;right:0;bottom:0;padding:var(--sp-xxs) var(--sp-xs);font-size:11px;line-height:14px;color:var(--ink);background:color-mix(in srgb,var(--bg) 78%,transparent)}
+.ph.add{background:var(--surface);border:1px dashed var(--ink-muted);color:var(--ink);font-size:13px}
+.ph.add svg{width:24px;height:24px;opacity:1}
+/* mas */
+.list{padding:0 var(--sp-md);border-radius:var(--r-lg)}
+.list hr{border:0;height:1px;background:var(--border)}
+.srow{min-height:var(--touch);display:flex;align-items:center;justify-content:space-between;padding:var(--sp-xs) 0}
+.srow-l small{display:block;color:var(--ink-secondary);font-size:13px;line-height:18px}
+.srow-v{color:var(--ink-secondary);font-weight:600}
+.stepper{display:flex;align-items:center;gap:var(--sp-xs)}
+.stepper button{width:var(--touch);height:var(--touch);border-radius:var(--r-md);border:1px solid var(--border);display:grid;place-items:center}
+.stepper span{min-width:44px;text-align:center;font-weight:600}
+.link-row{display:flex;align-items:center;gap:var(--sp-md);min-height:var(--touch);border-radius:var(--r-lg)}
+.link-row>.ic:last-child{color:var(--ink-muted);flex:none}
+.lr-i{width:40px;height:40px;border-radius:var(--r-sm);background:var(--surface-raised);display:grid;place-items:center;flex:none}
+.lr-b{flex:1;display:flex;flex-direction:column}
+/* tab items (shared) */
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:var(--touch);min-width:var(--touch);color:var(--ink-secondary);font-size:11px;line-height:14px;font-weight:500;position:relative}
+.tab[aria-current=page]{color:var(--accent)}
+.glass{background:color-mix(in srgb,var(--surface) 70%,transparent);-webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5)}
+.cta{display:flex;align-items:center;justify-content:center;gap:var(--sp-xs);min-height:var(--touch);border-radius:var(--r-md);background:var(--accent);color:var(--bg);font-weight:600;font-size:17px;line-height:24px}
+.cta:active{background:var(--accent-pressed)}
+@media (prefers-reduced-motion:no-preference){.cta,.btn-sec,.card,.rec{transition:background-color 160ms}}
+
+.bar{position:absolute;left:16px;right:16px;bottom:28px;height:68px;padding:5px;border-radius:var(--r-pill);display:grid;grid-template-columns:repeat(5,1fr);z-index:20;border:1px solid color-mix(in srgb,var(--border) 85%,transparent);box-shadow:0 12px 32px color-mix(in srgb,#000 55%,transparent)}
+.bar .tab{border-radius:var(--r-pill)}
+.bar .tab[aria-current=page]{background:var(--surface-raised)}
+.cta-float{position:absolute;left:16px;right:16px;bottom:108px;z-index:20;box-shadow:0 8px 24px color-mix(in srgb,#000 55%,transparent)}
+</style></head>
+<body>
+<header class="page-h"><p class="kick">Dirección A</p><h1>Píldora flotante + botón sobre la barra</h1><p><b>Decisión:</b> la barra es una píldora de cristal despegada de los bordes y el CTA «Empezar entrenamiento» es un botón ancho propio que flota <b>justo arriba</b> de la barra, sólo en Hoy.</p><p><b>Costo:</b> en Explorar, Medidas y Más el entrenamiento ya no está a un toque (hay que volver a Hoy o iniciar una rutina desde Explorar); a cambio, esas pantallas tienen la zona del pulgar libre para su propia acción.</p>
+<label class="tools"><input type="checkbox" id="hits" onchange="document.body.classList.toggle('hits',this.checked)">Mostrar zonas táctiles (mínimo 56 px)</label></header>
+<div class="row"><figure><figcaption><b>Hoy</b> · 390 × 844</figcaption>
+  <div class="frame" id="hoy" style="--pb:184px" role="group" aria-label="Pantalla Hoy">
+    <main class="scroll"><h2 class="brand">GOAT</h2>
+  <section class="card streak" aria-label="Racha semanal">
+    <p class="streak-count num">3 días esta semana</p>
+    <div class="days"><div class="day" role="img" aria-label="Lunes, fuiste y completaste la rutina"><span class="day-l">L</span><span class="dot completed"><i></i></span></div><div class="day" role="img" aria-label="Martes, fuiste"><span class="day-l">M</span><span class="dot attended"><i></i></span></div><div class="day" role="img" aria-label="Miércoles, no fuiste"><span class="day-l">X</span><span class="dot missed"><i></i></span></div><div class="day" role="img" aria-label="Jueves, fuiste y completaste la rutina"><span class="day-l">J</span><span class="dot completed"><i></i></span></div><div class="day" role="img" aria-label="Viernes, todavía no"><span class="day-l">V</span><span class="dot upcoming"><i></i></span></div><div class="day" role="img" aria-label="Sábado, todavía no"><span class="day-l">S</span><span class="dot upcoming"><i></i></span></div><div class="day" role="img" aria-label="Domingo, todavía no"><span class="day-l">D</span><span class="dot upcoming"><i></i></span></div></div>
+    <div class="legend" aria-hidden="true"><span><b class="dot-s completed"></b>Completa</span><span><b class="dot-s attended"><i></i></b>Fui</span><span><b class="dot-s missed"></b>No fui</span></div>
+  </section>
+  <section class="sec" aria-labelledby="h-curso"><h3 class="sec-t" id="h-curso">En curso</h3>
+    <div class="open"><a class="open-main" href="#" data-hit><span class="open-t">Empuje pesado</span><span class="open-e num">Hoy 18:05 · hace 25 min</span><span class="meta num">3 ejercicios · 4 series</span></a><button class="open-menu" data-hit aria-label="Opciones del entrenamiento de las 18:05">⋯</button></div>
+  </section>
+  <section class="sec" aria-labelledby="h-rec"><h3 class="sec-t" id="h-rec">Recientes</h3>
+    <a class="rec" href="#" data-hit><span class="rec-h"><span class="rec-t">Pierna completa</span><span class="rec-d num">1 h 12 min</span></span><span class="meta num">18 series · 6.420 kg</span></a><a class="rec" href="#" data-hit><span class="rec-h"><span class="rec-t">Tirón hipertrofia</span><span class="rec-d num">54 min</span></span><span class="meta num">16 series · 4.180 kg</span></a><a class="rec" href="#" data-hit><span class="rec-h"><span class="rec-t">Full Body A</span><span class="rec-d num">48 min</span></span><span class="meta num">15 series · 5.050 kg</span></a><a class="rec" href="#" data-hit><span class="rec-h"><span class="rec-t">Sesión del 6 dic</span><span class="rec-d num">39 min</span></span><span class="meta num">12 series · 3.360 kg</span></a>
+  </section></main>
+    <div class="status" aria-hidden="true"><span class="time">9:41</span><span class="island"></span><span class="sys"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div><div class="home-ind" aria-hidden="true"></div>
+    <button class="cta cta-float" data-hit aria-label="Empezar entrenamiento"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Empezar entrenamiento</button><nav class="bar glass" aria-label="Navegación principal"><a class="tab" href="#hoy" data-hit aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hoy</span></a><a class="tab" href="#explorar" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explorar</span></a><a class="tab" href="#historial" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Historial</span></a><a class="tab" href="#medidas" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a4.5 4.5 0 0 1 7 0"/><path d="M12 13l2-2.5"/></svg><span>Medidas</span></a><a class="tab" href="#mas" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg><span>Más</span></a></nav>
+  </div></figure>
+<figure><figcaption><b>Explorar</b> · 390 × 844</figcaption>
+  <div class="frame" id="explorar" style="--pb:120px" role="group" aria-label="Pantalla Explorar">
+    <main class="scroll"><h2 class="title">Explorar</h2>
+  <section class="sec" aria-labelledby="e-mis"><div class="sec-row"><h3 class="sec-t" id="e-mis">Mis rutinas</h3><button class="link" data-hit><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg>Nueva rutina</button></div>
+    <div class="card routine"><div class="routine-b"><span class="rec-t">Torso A</span><span class="meta clamp2">Press banca, Remo con barra, Press militar de pie y 2 más · 5 ejercicios</span></div><button class="btn-sec" data-hit aria-label="Iniciar rutina guardada Torso A"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Iniciar rutina</button></div><div class="card routine"><div class="routine-b"><span class="rec-t">Full Body A</span><span class="meta clamp2">Sentadilla trasera, Press banca, Remo con barra · 3 ejercicios</span></div><button class="btn-sec" data-hit aria-label="Iniciar rutina guardada Full Body A"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Iniciar rutina</button></div>
+  </section>
+  <section class="sec" aria-labelledby="e-prog"><h3 class="sec-t" id="e-prog">Programas</h3>
+    <div class="chips" role="group" aria-label="Filtros"><button class="chip" data-hit><span>Nivel</span><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(90deg)"><path d="M9 6l6 6-6 6"/></svg></button><button class="chip" data-hit><span>Objetivo</span><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(90deg)"><path d="M9 6l6 6-6 6"/></svg></button><button class="chip" data-hit><span>Equipamiento</span><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:rotate(90deg)"><path d="M9 6l6 6-6 6"/></svg></button></div>
+    <a class="card prog" href="#" data-hit><span class="badge"><b>PUSH PULL</b><b>LEGS</b></span><span class="prog-b"><span class="rec-t">Empuje / Tirón / Pierna Principiante (Gimnasio)</span><span class="meta">Principiante · Hipertrofia · Gimnasio · 3 días</span><span class="src">Reparto propio (Goat)</span></span><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6l6 6-6 6"/></svg></a><a class="card prog" href="#" data-hit><span class="badge"><b>FULL</b><b>BODY</b></span><span class="prog-b"><span class="rec-t">Cuerpo Completo Intermedio (Gimnasio)</span><span class="meta">Intermedio · Hipertrofia · Gimnasio · 3 días</span><span class="src">Reparto propio (Goat)</span></span><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6l6 6-6 6"/></svg></a><a class="card prog" href="#" data-hit><span class="badge"><b>TORSO</b><b>PIERNA</b></span><span class="prog-b"><span class="rec-t">Torso / Pierna Fuerza (Gimnasio)</span><span class="meta">Intermedio · Fuerza · Gimnasio · 4 días</span><span class="src">Reparto propio (Goat)</span></span><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6l6 6-6 6"/></svg></a>
+  </section></main>
+    <div class="status" aria-hidden="true"><span class="time">9:41</span><span class="island"></span><span class="sys"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div><div class="home-ind" aria-hidden="true"></div>
+    <nav class="bar glass" aria-label="Navegación principal"><a class="tab" href="#hoy" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hoy</span></a><a class="tab" href="#explorar" data-hit aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explorar</span></a><a class="tab" href="#historial" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Historial</span></a><a class="tab" href="#medidas" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a4.5 4.5 0 0 1 7 0"/><path d="M12 13l2-2.5"/></svg><span>Medidas</span></a><a class="tab" href="#mas" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg><span>Más</span></a></nav>
+  </div></figure>
+<figure><figcaption><b>Medidas</b> · 390 × 844</figcaption>
+  <div class="frame" id="medidas" style="--pb:120px" role="group" aria-label="Pantalla Medidas">
+    <main class="scroll"><h2 class="title">Medidas</h2>
+  <section class="card weight" aria-labelledby="m-peso"><div class="sec-row"><h3 class="sec-t" id="m-peso">Peso corporal</h3><button class="link" data-hit><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg>Registrar hoy</button></div>
+    <div class="bigrow"><p class="big num">82,4 <small>kg</small></p><p class="meta num delta">−0,9 kg en 30 días<br>Hoy, 11 dic</p></div>
+    <svg class="chart" viewBox="0 0 296 104" role="img" aria-label="Gráfico de peso corporal de los últimos 30 días: de 83,3 kg a 82,4 kg">
+    <line x1="0" x2="296" y1="18" y2="18" stroke="var(--border)" stroke-width="1"/><text x="296" y="14" text-anchor="end" class="ax">84</text><line x1="0" x2="296" y1="50" y2="50" stroke="var(--border)" stroke-width="1"/><text x="296" y="46" text-anchor="end" class="ax">83</text><line x1="0" x2="296" y1="82" y2="82" stroke="var(--border)" stroke-width="1"/><text x="296" y="78" text-anchor="end" class="ax">82</text>
+    <path d="M16.0 40.4 L35.7 34.0 L55.4 43.6 L75.1 40.4 L94.8 50.0 L114.5 46.8 L134.2 53.2 L153.8 56.4 L173.5 53.2 L193.2 62.8 L212.9 59.6 L232.6 66.0 L252.3 62.8 L272.0 69.2 L272 82 L16 82 Z" fill="var(--surface-raised)" opacity=".7"/>
+    <path d="M16.0 40.4 L35.7 34.0 L55.4 43.6 L75.1 40.4 L94.8 50.0 L114.5 46.8 L134.2 53.2 L153.8 56.4 L173.5 53.2 L193.2 62.8 L212.9 59.6 L232.6 66.0 L252.3 62.8 L272.0 69.2" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="272" cy="69.19999999999982" r="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+    <text x="16" y="100" class="ax">13 nov</text><text x="272" y="100" text-anchor="end" class="ax">11 dic</text>
+  </svg>
+  </section>
+  <section class="sec" aria-labelledby="m-fotos"><div class="sec-row"><h3 class="sec-t" id="m-fotos">Fotos de progreso</h3><span class="meta num">6 fotos</span></div>
+    <div class="photos"><button class="ph add" data-hit aria-label="Agregar foto de progreso"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Agregar foto</span></button>
+    <a class="ph" href="#" data-hit aria-label="Foto Frente · 2 dic"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="26" r="9" fill="var(--ink-muted)"/><path d="M14 74c0-16 11-26 26-26s26 10 26 26z" fill="var(--ink-muted)"/></svg><span class="ph-c num">Frente · 2 dic</span></a><a class="ph" href="#" data-hit aria-label="Foto Perfil · 2 dic"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="26" r="9" fill="var(--ink-muted)"/><path d="M14 74c0-16 11-26 26-26s26 10 26 26z" fill="var(--ink-muted)"/></svg><span class="ph-c num">Perfil · 2 dic</span></a><a class="ph" href="#" data-hit aria-label="Foto Frente · 4 nov"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="26" r="9" fill="var(--ink-muted)"/><path d="M14 74c0-16 11-26 26-26s26 10 26 26z" fill="var(--ink-muted)"/></svg><span class="ph-c num">Frente · 4 nov</span></a><a class="ph" href="#" data-hit aria-label="Foto Perfil · 4 nov"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="26" r="9" fill="var(--ink-muted)"/><path d="M14 74c0-16 11-26 26-26s26 10 26 26z" fill="var(--ink-muted)"/></svg><span class="ph-c num">Perfil · 4 nov</span></a><a class="ph" href="#" data-hit aria-label="Foto Frente · 7 oct"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="26" r="9" fill="var(--ink-muted)"/><path d="M14 74c0-16 11-26 26-26s26 10 26 26z" fill="var(--ink-muted)"/></svg><span class="ph-c num">Frente · 7 oct</span></a></div>
+    <p class="note">Las fotos se guardan en el teléfono, nunca en la nube.</p>
+  </section></main>
+    <div class="status" aria-hidden="true"><span class="time">9:41</span><span class="island"></span><span class="sys"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div><div class="home-ind" aria-hidden="true"></div>
+    <nav class="bar glass" aria-label="Navegación principal"><a class="tab" href="#hoy" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hoy</span></a><a class="tab" href="#explorar" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explorar</span></a><a class="tab" href="#historial" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Historial</span></a><a class="tab" href="#medidas" data-hit aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a4.5 4.5 0 0 1 7 0"/><path d="M12 13l2-2.5"/></svg><span>Medidas</span></a><a class="tab" href="#mas" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg><span>Más</span></a></nav>
+  </div></figure>
+<figure><figcaption><b>Más</b> · 390 × 844</figcaption>
+  <div class="frame" id="mas" style="--pb:120px" role="group" aria-label="Pantalla Más">
+    <main class="scroll"><h2 class="title">Más</h2>
+  <section class="sec" aria-labelledby="a-aj"><h3 class="sec-t" id="a-aj">Ajustes</h3>
+    <div class="card list">
+      <div class="srow"><span class="srow-l">Unidad</span><span class="srow-v num">kg</span></div><hr>
+      <div class="srow"><span class="srow-l">Descanso<small>Entre series</small></span><div class="stepper" role="group" aria-label="Descanso entre series en segundos"><button data-hit aria-label="Menos"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M5 12h14"/></svg></button><span class="num">90 s</span><button data-hit aria-label="Más"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 5v14M5 12h14"/></svg></button></div></div><hr>
+      <div class="srow"><span class="srow-l">Base local</span><span class="srow-v">lista</span></div><hr>
+      <div class="srow"><span class="srow-l">Ejercicios</span><span class="srow-v num">214</span></div>
+    </div>
+  </section>
+  <section class="sec" aria-labelledby="a-res"><h3 class="sec-t" id="a-res">Respaldo y herramientas</h3>
+    <div class="card list"><a class="lrow" href="#" data-hit><span class="lr-i"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg></span><span class="lr-b"><span class="rec-t">Exportar respaldo</span><span class="meta">Archivo JSON con todo tu historial</span></span><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6l6 6-6 6"/></svg></a><hr><a class="lrow" href="#" data-hit><span class="lr-i"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 20h16"/></svg></span><span class="lr-b"><span class="rec-t">Importar respaldo</span><span class="meta">Reemplaza el historial actual</span></span><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6l6 6-6 6"/></svg></a><hr><a class="lrow" href="#" data-hit><span class="lr-i"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></span><span class="lr-b"><span class="rec-t">Galería de componentes</span><span class="meta">Design system en el dispositivo</span></span><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6l6 6-6 6"/></svg></a></div>
+    <p class="note">La app guarda siempre en kilogramos, en el teléfono, sin conexión.</p>
+  </section></main>
+    <div class="status" aria-hidden="true"><span class="time">9:41</span><span class="island"></span><span class="sys"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="2" height="4" rx="1" fill="currentColor" opacity=".5"/></svg></span></div><div class="home-ind" aria-hidden="true"></div>
+    <nav class="bar glass" aria-label="Navegación principal"><a class="tab" href="#hoy" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Hoy</span></a><a class="tab" href="#explorar" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Explorar</span></a><a class="tab" href="#historial" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Historial</span></a><a class="tab" href="#medidas" data-hit ><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 10a4.5 4.5 0 0 1 7 0"/><path d="M12 13l2-2.5"/></svg><span>Medidas</span></a><a class="tab" href="#mas" data-hit aria-current="page"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg><span>Más</span></a></nav>
+  </div></figure></div>
+</body></html>
