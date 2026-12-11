@@ -41,6 +41,7 @@ function createPorts(catalogue: Exercise[], activeSessionId: string | null) {
         ),
       ),
       addExerciseToSession: jest.fn(() => Promise.resolve()),
+      setRoutine: jest.fn(() => Promise.resolve()),
     },
   };
 }
@@ -64,6 +65,8 @@ describe('applyRoutineToActiveSession', () => {
       'session-1',
       'ex-incline',
     );
+    expect(ports.session.setRoutine).toHaveBeenCalledTimes(1);
+    expect(ports.session.setRoutine).toHaveBeenCalledWith('session-1', ROUTINE.id);
   });
 
   it('never starts a session when there is none active', async () => {
@@ -73,6 +76,7 @@ describe('applyRoutineToActiveSession', () => {
 
     expect(result).toEqual({ status: 'no-active-session', added: 0, skipped: [] });
     expect(ports.session.addExerciseToSession).not.toHaveBeenCalled();
+    expect(ports.session.setRoutine).not.toHaveBeenCalled();
   });
 
   it('does not match a substring of a longer catalogue name', async () => {
@@ -134,6 +138,7 @@ describe('applyRoutineToActiveSession', () => {
       skipped: ['Press inclinado con mancuernas'],
     });
     expect(ports.session.addExerciseToSession).toHaveBeenCalledWith('session-2', 'ex-bench');
+    expect(ports.session.setRoutine).toHaveBeenCalledWith('session-2', ROUTINE.id);
     expect(ports.session.getActiveSession).not.toHaveBeenCalled();
   });
 });
