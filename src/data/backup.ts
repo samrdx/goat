@@ -10,6 +10,7 @@ import {
   sets,
   settings,
 } from '@/data/schema';
+import { isValidBodyWeightKg, isValidDay } from '@/domain/body-weight';
 
 /**
  * Whole-database backup.
@@ -96,6 +97,25 @@ export function parseBackup(raw: string): BackupFile {
   return parsed;
 }
 
+function assertValidBodyWeights(rows: readonly unknown[]): void {
+  const days = new Set<string>();
+  for (const row of rows) {
+    const candidate = row as { day?: unknown; weightKg?: unknown };
+    const day = candidate.day;
+    const weightKg = candidate.weightKg;
+    if (
+      typeof day !== 'string' ||
+      !isValidDay(day) ||
+      typeof weightKg !== 'number' ||
+      !isValidBodyWeightKg(weightKg) ||
+      days.has(day)
+    ) {
+      throw new Error('El respaldo tiene un peso corporal inválido.');
+    }
+    days.add(day);
+  }
+}
+
 /**
  * Replaces the database contents with the backup.
  *
@@ -110,6 +130,9 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   const savedRoutineRows = tables.savedRoutines ?? [];
   // Additive since version 3: an older file simply has no body weights.
   const bodyWeightRows = tables.bodyWeights ?? [];
+  // Same rules as recording a weight by hand, checked before anything is
+  // deleted so a bad file leaves the current data untouched.
+  assertValidBodyWeights(bodyWeightRows);
 
   // Children first, then parents, to respect foreign keys.
   await db.delete(personalRecords);
