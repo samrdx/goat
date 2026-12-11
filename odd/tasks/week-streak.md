@@ -77,8 +77,8 @@ elapsed-time task merges. Written by the coordinator on 2026-12-09.
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S3, S4, S5, S8 | pi (`goat-pi`, Risk: item 1, own commit) | `routine_id` column + migration, `routineId` hydration, `setRoutine`, `listSessionsStartedBetween`, backup v2; tests first | — |
-| T2 | S6, S8 | pi | Pure week streak and exercise-name normalization in `src/domain/**`; tests first | — |
+| T1 | S3, S4, S5, S8 | pi (`goat-pi`, Risk: item 1, own commit) | `routine_id` column + migration, `routineId` hydration, `setRoutine`, `listSessionsStartedBetween`, backup v2; tests first | `cfe2b63` |
+| T2 | S6, S8 | pi | Pure week streak and exercise-name normalization in `src/domain/**`; tests first | `40fd5b2` |
 | T3 | S7 | agy (`goat-agy`, after T1-T2 merge and the Hoy elapsed task) | `StreakBar` on Hoy + `setRoutine` when a routine is applied; component tests and design captures | — |
 
 Allowed surface for pi in T1-T2: the `pi` surface of `AGENTS.md` §2 plus
@@ -102,3 +102,16 @@ open a PR; report which `S#` each commit covers.
   `drizzle/` folder). Research marks "streak flames" and celebration modals as
   rejected, so the bar stays factual.
 - L3 — 2026-12-09, user decisions: see S2.
+- L4 — 2026-12-09, coordinator: T1 (`cfe2b63`, +362/−5) and T2 (`40fd5b2`,
+  +494) were written by a pi subagent and committed by the coordinator,
+  because the subagent may not commit. Making `routineId` required broke 26
+  `WorkoutSession` fixtures outside pi's surface; the coordinator authorized
+  only adding `routineId: null` to nine test files under `__tests__/app` and
+  `__tests__/features` (inside T1). `npm run verify`: 54 suites / 426 tests.
+  Interpretations by pi, accepted for review: `buildWeekStreak({ now,
+  timeZone?, sessions, routines, exerciseNames })` takes an exercise-id-to-name
+  record because sessions only carry exercise ids (agy builds it from the
+  catalogue); a routine with no exercises counts as completed when the session
+  has a set; warm-up sets count; the domain name normalization pins the same
+  rule as the private `normalizeExerciseKey` by examples, not by a parity
+  test.
