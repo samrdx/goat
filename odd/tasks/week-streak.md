@@ -115,3 +115,14 @@ open a PR; report which `S#` each commit covers.
   has a set; warm-up sets count; the domain name normalization pins the same
   rule as the private `normalizeExerciseKey` by examples, not by a parity
   test.
+- L5 — 2026-12-09, coordinator: the independent verifier passed S3-S6 and S8
+  (migration run three times on a base built by `bc3ea6b`'s code: rows
+  unchanged plus `routine_id` null; `setRoutine` on an unknown id leaves the
+  file byte-identical; v1/v2/v3 import behavior; T1 alone typechecks and
+  passes). Native review `review-4c6d7aa8cabe8afa` approved with one advisory,
+  R3-001: the domain `normalizeExerciseKey` copy has no parity test with the
+  private one in `routines-data.ts`. T3 closes it by switching the feature to
+  the domain function. The verifier also found that a future day holding a
+  session showed `attended`; fixed test-first by the coordinator in
+  `fix(domain): keep future days upcoming in the week streak`. `npm run
+  verify`: 54 suites / 427 tests.
