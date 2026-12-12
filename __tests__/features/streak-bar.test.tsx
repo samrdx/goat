@@ -23,6 +23,38 @@ function makeStreak(statuses: WeekStreak['days'][number]['status'][]): WeekStrea
   return { days, attendedCount };
 }
 
+type Json = { type: string; props: Record<string, unknown>; children?: Json[] | null };
+
+/** react-native-svg hands native a processed colour: {type: 0, payload: 0xAARRGGBB}. */
+function argb(hex: string): { type: number; payload: number } {
+  return { type: 0, payload: (0xff000000 | Number.parseInt(hex.slice(1), 16)) >>> 0 };
+}
+
+/** Paint of the single flame path drawn under the element with this testID. */
+function flame(testID: string): { fill: unknown; stroke: unknown } {
+  const find = (node: Json | null, id: string): Json | null => {
+    if (!node || typeof node !== 'object') return null;
+    if (node.props?.testID === id) return node;
+    for (const child of node.children ?? []) {
+      const hit = find(child as Json, id);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const path = (node: Json): Json | null => {
+    if (node.type === 'RNSVGPath') return node;
+    for (const child of node.children ?? []) {
+      const hit = path(child as Json);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const root = find(screen.toJSON() as unknown as Json, testID);
+  const shape = root ? path(root) : null;
+  if (!shape) throw new Error(`no flame path under ${testID}`);
+  return { fill: shape.props.fill ?? 'none', stroke: shape.props.stroke };
+}
+
 describe('StreakBar', () => {
   it('renders the seven Monday-to-Sunday letters, all four token states, and per-day accessibility labels', async () => {
     const streak = makeStreak([
@@ -49,18 +81,65 @@ describe('StreakBar', () => {
     expect(screen.getByLabelText('Sábado, todavía no')).toBeOnTheScreen();
     expect(screen.getByLabelText('Domingo, todavía no')).toBeOnTheScreen();
 
-    expect(screen.getByTestId('streak-bar-dot-0-completed')).toHaveStyle({
-      backgroundColor: color.accent,
-    });
-    expect(screen.getByTestId('streak-bar-dot-1-missed')).toHaveStyle({
-      borderColor: color.inkMuted,
-    });
-    expect(screen.getByTestId('streak-bar-dot-2-attended')).toHaveStyle({
-      borderColor: color.ink,
-    });
     expect(screen.getByTestId('streak-bar-dot-3-upcoming')).toHaveStyle({
       backgroundColor: color.inkMuted,
     });
+  });
+
+  it('draws a flame per day state in tokens: filled accent, outlined accent, muted outline, and the dot for upcoming', async () => {
+    await render(
+      <StreakBar
+        streak={makeStreak([
+          'completed',
+          'attended',
+          'missed',
+          'upcoming',
+          'upcoming',
+          'upcoming',
+          'upcoming',
+        ])}
+      />,
+    );
+
+    expect(flame('streak-bar-flame-0-completed')).toEqual({
+      fill: argb(color.accent),
+      stroke: argb(color.accent),
+    });
+    expect(flame('streak-bar-flame-1-attended')).toEqual({
+      fill: 'none',
+      stroke: argb(color.accent),
+    });
+    expect(flame('streak-bar-flame-2-missed')).toEqual({
+      fill: 'none',
+      stroke: argb(color.inkMuted),
+    });
+    // Upcoming days keep the small dot and never get a flame.
+    expect(screen.getByTestId('streak-bar-dot-3-upcoming')).toBeOnTheScreen();
+    expect(screen.queryByTestId('streak-bar-flame-3-upcoming')).toBeNull();
+    // The old circles are gone for the three played states.
+    expect(screen.queryByTestId('streak-bar-dot-0-completed')).toBeNull();
+    expect(screen.queryByTestId('streak-bar-dot-1-attended')).toBeNull();
+    expect(screen.queryByTestId('streak-bar-dot-2-missed')).toBeNull();
+  });
+
+  it('shows the same three flames in the legend with their Spanish labels', async () => {
+    await render(<StreakBar streak={makeStreak([])} />);
+
+    expect(flame('streak-bar-legend-completed')).toEqual({
+      fill: argb(color.accent),
+      stroke: argb(color.accent),
+    });
+    expect(flame('streak-bar-legend-attended')).toEqual({
+      fill: 'none',
+      stroke: argb(color.accent),
+    });
+    expect(flame('streak-bar-legend-missed')).toEqual({
+      fill: 'none',
+      stroke: argb(color.inkMuted),
+    });
+    expect(screen.getByText('Completa', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByText('Fui', { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.getByText('No fui', { includeHiddenElements: true })).toBeOnTheScreen();
   });
 
   it('formats the sober weekly counter with tabular-nums for 0, 1 and 3 days', async () => {

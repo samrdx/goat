@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { BodyWeight } from '@/domain/body-weight';
 import { MeasuresScreen } from '@/features/measures/measures-screen';
 import { size } from '@/ui/theme';
@@ -178,5 +179,28 @@ describe('MeasuresScreen', () => {
 
     expect(screen.getByRole('header', { name: 'Fotos de progreso' })).toBeOnTheScreen();
     expect(screen.getByTestId('measures-photos-soon')).toHaveTextContent(/Próximamente/);
+  });
+
+  it('keeps the weight input and the full-label button inside the card (S4)', async () => {
+    await renderScreen();
+
+    const input = StyleSheet.flatten(screen.getByTestId('measures-input').props.style);
+    // A web <input> has an intrinsic minimum width; without minWidth 0 it pushes the button out.
+    expect(input.flex).toBe(1);
+    expect(input.minWidth).toBe(0);
+    expect(input.minHeight).toBe(size.touchMin);
+    // Short enough to stay readable in the narrowest input (320 dp).
+    expect(screen.getByTestId('measures-input')).toHaveProp('placeholder', '82,4');
+
+    const slot = StyleSheet.flatten(screen.getByTestId('measures-record-slot').props.style);
+    expect(slot.flexShrink).toBe(0);
+
+    const row = StyleSheet.flatten(screen.getByTestId('measures-record-row').props.style);
+    expect(row.flexDirection).toBe('row');
+
+    const button = StyleSheet.flatten(screen.getByTestId('measures-record').props.style);
+    expect(button.minHeight).toBe(size.touchMin);
+    expect(screen.getByTestId('measures-record')).toHaveAccessibleName('Registrar hoy');
+    expect(screen.getByText('Registrar hoy')).not.toHaveProp('numberOfLines');
   });
 });

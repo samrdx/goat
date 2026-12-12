@@ -375,6 +375,48 @@ describe('HistoryScreen', () => {
     expect(await screen.findByTestId('history-empty-state')).toBeOnTheScreen();
     expect(screen.queryByTestId('history-session-card-session-empty')).not.toBeOnTheScreen();
   });
+  describe('records', () => {
+    function record(id: string, kind: PersonalRecord['kind'], value: number): PersonalRecord {
+      return {
+        id,
+        exerciseId: 'ex-bench',
+        kind,
+        value,
+        setId: `${id}-set`,
+        achievedAt: '2026-03-10T10:10:00.000Z',
+      };
+    }
+
+    it('opens the exercise detail when a record row is pressed', async () => {
+      mockListRecentSessions.mockResolvedValue([]);
+      mockListRecentPrs.mockResolvedValue([
+        record('pr-weight', 'max_weight', 20),
+        record('pr-1rm', 'best_1rm_estimate', 23.3),
+        record('pr-reps', 'max_reps_at_weight', 12),
+      ]);
+      const user = userEvent.setup();
+
+      await render(<HistoryScreen />);
+
+      const row = await screen.findByRole('button', { name: 'Ver Press de banca, récord 20 kg' });
+      expect(row).toHaveProp('testID', 'history-record-pr-weight');
+      expect(row).toHaveStyle({ minHeight: size.touchMin });
+      expect(
+        screen.getByRole('button', { name: 'Ver Press de banca, récord 23.3 kg est.' }),
+      ).toHaveProp('testID', 'history-record-pr-1rm');
+      expect(screen.getByRole('button', { name: 'Ver Press de banca, récord 12 reps' })).toHaveProp(
+        'testID',
+        'history-record-pr-reps',
+      );
+      expect(mockPush).not.toHaveBeenCalled();
+
+      await user.press(row);
+
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/exercise/ex-bench');
+    });
+  });
+
   describe('open sessions', () => {
     function openSession(id: string, startedAt: string, setCount = 3): WorkoutSession {
       return {
