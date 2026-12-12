@@ -43,8 +43,8 @@ Written by the coordinator on 2026-12-11.
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S1, S5 | coordinator worker (repro) + owner of the cause | Reproduce on the web build, find the cause, fix test-first | — |
-| T2 | S2, S3, S4, S5 | agy (`goat-agy`, branch `fix/iphone-feedback`) | Fire icons, records open the exercise, Medidas row fits | — |
+| T1 | S1, S5 | coordinator worker (repro) + owner of the cause | Reproduce on the web build, find the cause, fix test-first | not reproduced (L3) |
+| T2 | S2, S3, S4, S5 | agy (`goat-agy`, branch `fix/iphone-feedback`) | Fire icons, records open the exercise, Medidas row fits | `7ce53a5` |
 
 ## Log
 
@@ -56,3 +56,24 @@ Written by the coordinator on 2026-12-11.
   keep `routine_id` NULL (applied on a build before #36, or repeated before
   #38), which shows «Fui» for that day. The web path has not been exercised
   end to end yet.
+- L3 — 2026-12-11, coordinator: S1 did not reproduce on the web build of
+  `d7aa670` served under `/goat/` in Chromium at 390×844 (fresh context per
+  path, 0 console or page errors): a saved routine from the tray, a catalogue
+  day from Explorar and «Repetir último» all ended as «<Día>, fuiste y
+  completaste la rutina», survived two reloads, and the exported backups
+  carry the `routineId`. The owner's Friday sessions most likely kept
+  `routine_id` NULL because they were created on an earlier build (before #36
+  for apply, before #38 for «Repetir último») or started empty with
+  exercises added by hand; those stay «Fui». No code change for S1. S4
+  reproduced (the input's intrinsic width with `min-width: auto` pushed the
+  button 40-200 px past the card at 480-320 px) and is fixed in T2.
+- L4 — 2026-12-11, coordinator: T2 by an agy subagent, committed as
+  `7ce53a5`: `FlameIcon` (SVG, tokens) for completed (filled accent),
+  attended (outlined accent) and missed (outlined `inkMuted`), upcoming keeps
+  the dot, legend uses the flames; Récords rows open `/exercise/<id>` with
+  «Ver <ejercicio>, récord <valor>»; Medidas input `minWidth: 0` and the
+  button in a `flexShrink: 0` slot (placeholder shortened to «82,4» so it fits
+  at 320 px). Checked in Chromium at 320/390/480: button inside the card,
+  56 px tall, no horizontal scroll. RED observed for each rule.
+  `npm run verify` 67 suites / 582 tests (after refreshing the stale
+  gitignored `.expo/types/router.d.ts`).
