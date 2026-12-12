@@ -24,6 +24,12 @@ import {
 const SESSION_LIMIT = 20;
 const RECORD_LIMIT = 5;
 
+function recordValueLabel(record: PersonalRecord): string {
+  if (record.kind === 'best_1rm_estimate') return `${record.value.toFixed(1)} kg est.`;
+  if (record.kind === 'max_weight') return `${record.value} kg`;
+  return `${record.value} reps`;
+}
+
 export function HistoryScreen() {
   const { status, repositories } = useDatabase();
   const metrics = useFloatingBarMetrics();
@@ -276,20 +282,28 @@ export function HistoryScreen() {
             <Text style={styles.sectionTitle} accessibilityRole="header">
               Récords
             </Text>
-            {records.map((record) => (
-              <View key={record.id} style={styles.recordRow}>
-                <Text style={styles.recordName} numberOfLines={1}>
-                  {names[record.exerciseId] ?? record.exerciseId}
-                </Text>
-                <Text style={styles.recordValue}>
-                  {record.kind === 'best_1rm_estimate'
-                    ? `${record.value.toFixed(1)} kg est.`
-                    : record.kind === 'max_weight'
-                      ? `${record.value} kg`
-                      : `${record.value} reps`}
-                </Text>
-              </View>
-            ))}
+            {records.map((record) => {
+              const exerciseName = names[record.exerciseId] ?? record.exerciseId;
+              const value = recordValueLabel(record);
+              return (
+                <Pressable
+                  key={record.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ver ${exerciseName}, récord ${value}`}
+                  testID={`history-record-${record.id}`}
+                  onPress={() => router.push(`/exercise/${record.exerciseId}`)}
+                  style={({ pressed }) => [
+                    styles.recordRow,
+                    pressed ? styles.recordRowPressed : null,
+                  ]}
+                >
+                  <Text style={styles.recordName} numberOfLines={1}>
+                    {exerciseName}
+                  </Text>
+                  <Text style={styles.recordValue}>{value}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
       </ScrollView>
@@ -430,7 +444,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   recordRow: {
-    minHeight: space.xxxl,
+    minHeight: size.touchMin,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -441,6 +455,7 @@ const styles = StyleSheet.create({
     borderWidth: size.hairline,
     borderColor: color.border,
   },
+  recordRowPressed: { backgroundColor: color.surfaceRaised },
   recordName: {
     flex: 1,
     fontFamily: font.body,

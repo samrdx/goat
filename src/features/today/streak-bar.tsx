@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { type StreakStatus, type WeekStreak, weekDays } from '@/domain/streak';
 import { countLabel } from '@/features/history/session-format';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { FlameIcon } from './flame-icon';
 
 const DAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'] as const;
 const DAY_NAMES = [
@@ -75,17 +76,15 @@ export function StreakBar({ streak }: StreakBarProps) {
         importantForAccessibility="no-hide-descendants"
       >
         <View style={styles.legendItem}>
-          <View style={styles.legendCompleted} />
+          <FlameIcon state="completed" size={space.md} testID="streak-bar-legend-completed" />
           <Text style={styles.legendLabel}>Completa</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={styles.legendAttended}>
-            <View style={styles.legendAttendedCore} />
-          </View>
+          <FlameIcon state="attended" size={space.md} testID="streak-bar-legend-attended" />
           <Text style={styles.legendLabel}>Fui</Text>
         </View>
         <View style={styles.legendItem}>
-          <View style={styles.legendMissed} />
+          <FlameIcon state="missed" size={space.md} testID="streak-bar-legend-missed" />
           <Text style={styles.legendLabel}>No fui</Text>
         </View>
       </View>
@@ -94,21 +93,12 @@ export function StreakBar({ streak }: StreakBarProps) {
 }
 
 function DayDot({ status, index }: { status: StreakStatus; index: number }) {
-  const testID = `streak-bar-dot-${index}-${status}`;
-  if (status === 'completed') {
-    return <View style={styles.dotCompleted} testID={testID} />;
+  if (status === 'upcoming') {
+    return <View style={styles.dotUpcoming} testID={`streak-bar-dot-${index}-upcoming`} />;
   }
-  if (status === 'attended') {
-    return (
-      <View style={styles.dotAttended} testID={testID}>
-        <View style={styles.dotAttendedCore} />
-      </View>
-    );
-  }
-  if (status === 'missed') {
-    return <View style={styles.dotMissed} testID={testID} />;
-  }
-  return <View style={styles.dotUpcoming} testID={testID} />;
+  return (
+    <FlameIcon state={status} size={size.icon} testID={`streak-bar-flame-${index}-${status}`} />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -144,38 +134,10 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
   },
   dotSlot: {
-    width: space.lg,
-    height: space.lg,
+    width: size.icon,
+    height: size.icon,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  dotCompleted: {
-    width: space.lg,
-    height: space.lg,
-    borderRadius: radius.pill,
-    backgroundColor: color.accent,
-  },
-  dotAttended: {
-    width: space.lg,
-    height: space.lg,
-    borderRadius: radius.pill,
-    borderWidth: size.activeBar,
-    borderColor: color.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dotAttendedCore: {
-    width: space.xs,
-    height: space.xs,
-    borderRadius: radius.pill,
-    backgroundColor: color.ink,
-  },
-  dotMissed: {
-    width: space.lg,
-    height: space.lg,
-    borderRadius: radius.pill,
-    borderWidth: size.activeBar,
-    borderColor: color.inkMuted,
   },
   dotUpcoming: {
     width: space.xxs,
@@ -192,34 +154,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xxs,
-  },
-  legendCompleted: {
-    width: space.sm,
-    height: space.sm,
-    borderRadius: radius.pill,
-    backgroundColor: color.accent,
-  },
-  legendAttended: {
-    width: space.sm,
-    height: space.sm,
-    borderRadius: radius.pill,
-    borderWidth: size.activeBar,
-    borderColor: color.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  legendAttendedCore: {
-    width: space.xxs,
-    height: space.xxs,
-    borderRadius: radius.pill,
-    backgroundColor: color.ink,
-  },
-  legendMissed: {
-    width: space.sm,
-    height: space.sm,
-    borderRadius: radius.pill,
-    borderWidth: size.activeBar,
-    borderColor: color.inkMuted,
   },
   legendLabel: {
     fontFamily: font.body,
