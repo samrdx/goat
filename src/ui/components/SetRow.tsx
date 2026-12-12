@@ -113,18 +113,7 @@ export function SetRow({
               : styles.checkButtonPending,
         ]}
       >
-        <Text
-          style={[
-            styles.checkIcon,
-            isCompleted
-              ? styles.checkIconCompleted
-              : isActive
-                ? styles.checkIconActive
-                : styles.checkIconPending,
-          ]}
-        >
-          ✓
-        </Text>
+        {isCompleted ? <Text style={styles.checkIcon}>✓</Text> : null}
       </Pressable>
     </View>
   );
@@ -200,13 +189,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // An unlogged row is an empty box: no check and no accent until the set is stored.
   checkButtonPending: {
     backgroundColor: 'transparent',
     borderColor: color.border,
   },
   checkButtonActive: {
     backgroundColor: 'transparent',
-    borderColor: color.accent,
+    borderColor: color.inkSecondary,
   },
   checkButtonCompleted: {
     backgroundColor: color.accentSubtle,
@@ -216,14 +206,6 @@ const styles = StyleSheet.create({
     fontFamily: font.bodySemibold,
     fontSize: size.icon,
     lineHeight: lineHeight.headline,
-  },
-  checkIconPending: {
-    color: color.inkSecondary,
-  },
-  checkIconActive: {
-    color: color.ink,
-  },
-  checkIconCompleted: {
     color: color.accent,
   },
 });

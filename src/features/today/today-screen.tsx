@@ -40,7 +40,7 @@ interface TodayData {
   /** Every open session, for `Ver todas (N)`. */
   openCount: number;
   recent: WorkoutSession[];
-  /** Newest finished session, even an empty one: it is what `Repetir último` clones. */
+  /** Newest session shown in `recent`: it is what `Repetir último` clones. */
   lastFinished: WorkoutSession | null;
   /** Saved routines, for the «Rutina guardada» option of the start tray. */
   savedRoutines: SavedRoutine[];
@@ -94,13 +94,15 @@ export function TodayScreen() {
           savedPromise,
         ]);
         if (isCancelled()) return;
+        const recent = finished
+          .filter((session) => sessionSets(session).length > 0)
+          .slice(0, RECENT_VISIBLE);
         setData({
           open,
           openCount,
-          recent: finished
-            .filter((session) => sessionSets(session).length > 0)
-            .slice(0, RECENT_VISIBLE),
-          lastFinished: finished[0] ?? null,
+          recent,
+          // "Repetir último" clones what "Recientes" lists first, never a hidden empty session.
+          lastFinished: recent[0] ?? null,
           savedRoutines,
           streak,
         });

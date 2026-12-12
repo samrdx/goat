@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDatabase } from '@/data/provider';
+import { normalizeExerciseKey } from '@/domain/exercise-name';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
 import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
 import {
   applyRoutineToActiveSession,
+  CATALOGUE_ROUTINES,
   type RoutineTemplate,
 } from '@/features/routines/routines-data';
 import { RoutinesHub } from '@/features/routines/routines-hub';
@@ -216,6 +218,52 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Quitar', style: 'destructive', onPress: () => void removeExercise(exercise) },
+      ],
+    );
+  };
+
+  /**
+   * Names of the session routine's exercises that have no logged set, in routine
+   * order. Empty when the session has no routine, the routine no longer exists or
+   * cannot be read: a lookup failure must never keep the lifter from finishing.
+   */
+  const routineExercisesWithoutSets = async (current: WorkoutSession): Promise<string[]> => {
+    if (!repositories || current.routineId === null) return [];
+    try {
+      const saved = await repositories.routine.list();
+      const routine = [...CATALOGUE_ROUTINES, ...saved].find(
+        (candidate) => candidate.id === current.routineId,
+      );
+      if (!routine) return [];
+      const trained = new Set<string>();
+      for (const exercise of current.exercises) {
+        const name = names[exercise.exerciseId];
+        if (exercise.sets.length > 0 && name !== undefined) {
+          trained.add(normalizeExerciseKey(name));
+        }
+      }
+      return routine.exerciseNames.filter((name) => !trained.has(normalizeExerciseKey(name)));
+    } catch {
+      return [];
+    }
+  };
+
+  const requestFinish = async () => {
+    if (!session) return;
+    const hasSets = session.exercises.some((exercise) => exercise.sets.length > 0);
+    const missing = hasSets ? await routineExercisesWithoutSets(session) : [];
+    if (hasSets && missing.length === 0) {
+      await finish();
+      return;
+    }
+    appAlert.alert(
+      'Terminar entrenamiento',
+      hasSets
+        ? `Te faltan series en:\n${missing.map((name) => `· ${name}`).join('\n')}`
+        : 'Esta sesión no tiene series: no va a aparecer en Historial ni en la racha',
+      [
+        { text: 'Volver a registrar', style: 'cancel' },
+        { text: 'Terminar igual', onPress: () => void finish() },
       ],
     );
   };
@@ -512,7 +560,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         />
         <Button
           label="Terminar entrenamiento"
-          onPress={() => void finish()}
+          onPress={() => void requestFinish()}
           variant="primary"
           testID="workout-finish"
         />
