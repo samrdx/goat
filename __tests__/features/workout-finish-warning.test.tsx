@@ -93,6 +93,7 @@ function sessionWith(
       exerciseId,
       position,
       notes: null,
+      timedSets: [],
       sets: logged.includes(exerciseId) ? [loggedSet(`se-${exerciseId}`)] : [],
     })),
   };

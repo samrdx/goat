@@ -22,6 +22,7 @@ function session(
       exerciseId: `ex-${exerciseIndex}`,
       position: exerciseIndex,
       notes: null,
+      timedSets: [],
       sets: Array.from(
         {
           length: Array.isArray(setsPerExercise)

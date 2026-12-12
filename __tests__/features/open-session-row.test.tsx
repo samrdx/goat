@@ -28,6 +28,7 @@ function makeSession(overrides: Partial<WorkoutSession> = {}): WorkoutSession {
       exerciseId: `ex-${exIndex}`,
       position: exIndex,
       notes: null,
+      timedSets: [],
       sets: Array.from({ length: 3 }, (_, setIndex) => ({
         id: `set-${exIndex}-${setIndex}`,
         sessionExerciseId: `se-${exIndex}`,

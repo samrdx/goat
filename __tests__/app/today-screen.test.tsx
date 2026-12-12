@@ -109,6 +109,7 @@ function session(id: string, shape: SessionShape = {}): WorkoutSession {
       exerciseId: `ex-${exerciseIndex}`,
       position: exerciseIndex,
       notes: null,
+      timedSets: [],
       sets: sets.map(([weightKg, reps], setIndex) => ({
         id: `${id}-set-${exerciseIndex}-${setIndex}`,
         sessionExerciseId: `${id}-se-${exerciseIndex}`,

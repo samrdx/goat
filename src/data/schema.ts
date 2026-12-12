@@ -69,6 +69,31 @@ export const sets = sqliteTable(
   ],
 );
 
+/**
+ * Timed sets (duration, optional rounds) with no weight or reps.
+ *
+ * A separate table instead of relaxing `sets.weight_kg` / `sets.reps`: those
+ * columns are NOT NULL, SQLite cannot drop that in place, and a rebuild of the
+ * table every record and history screen depends on is not worth the risk. This
+ * way `sets` is never touched and nothing that reads it can see a timed set.
+ */
+export const timedSets = sqliteTable(
+  'timed_sets',
+  {
+    id: text('id').primaryKey(),
+    sessionExerciseId: text('session_exercise_id')
+      .notNull()
+      .references(() => sessionExercises.id, { onDelete: 'cascade' }),
+    setNumber: integer('set_number').notNull(),
+    durationSeconds: integer('duration_seconds').notNull(),
+    rounds: integer('rounds'),
+    /** The routine's timed block this set finished, or null. */
+    blockName: text('block_name'),
+    completedAt: text('completed_at').notNull(),
+  },
+  (table) => [index('timed_sets_session_exercise_idx').on(table.sessionExerciseId)],
+);
+
 export const personalRecords = sqliteTable(
   'personal_records',
   {
@@ -107,6 +132,23 @@ export const savedRoutines = sqliteTable('saved_routines', {
   equipment: text('equipment').notNull(),
   exerciseNames: text('exercise_names').notNull(),
   createdAt: text('created_at').notNull(),
+  /**
+   * JSON array of `RoutineExerciseTarget`. Nullable and added later: rows saved
+   * before targets existed hold null and read as "no targets".
+   */
+  targets: text('targets'),
+  /** JSON array of `TimedBlock`, nullable for the same reason as `targets`. */
+  timedBlocks: text('timed_blocks'),
+});
+
+/**
+ * The weekly plan: one routine id per weekday (1 = Monday ... 7 = Sunday).
+ * `routine_id` is not a foreign key: it may name a catalogue program as well as
+ * a saved routine, and a deleted routine must not block anything.
+ */
+export const weeklyPlan = sqliteTable('weekly_plan', {
+  weekday: integer('weekday').primaryKey(),
+  routineId: text('routine_id').notNull(),
 });
 
 /**

@@ -139,6 +139,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-warmup',
@@ -234,6 +235,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-1',
             position: 1,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-named',
@@ -295,6 +297,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-1',
@@ -334,6 +337,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-1',
@@ -391,6 +395,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: Array.from({ length: setCount }, (_, index) => ({
               id: `${id}-set-${index}`,
               sessionExerciseId: `${id}-se`,
@@ -420,6 +425,7 @@ describe('HistoryScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [
             {
               id: 'set-done',

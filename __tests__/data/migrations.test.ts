@@ -4,6 +4,36 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { MIGRATIONS, migrate } from '@/data/db';
 import * as schema from '@/data/schema';
 
+/** The schema `main` shipped before the weekly plan, kept literal so the upgrade is tested on it. */
+const MAIN_SCHEMA = `
+CREATE TABLE exercises (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, primary_muscle TEXT NOT NULL, equipment TEXT NOT NULL, is_custom INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE UNIQUE INDEX exercises_name_unique ON exercises (name);
+CREATE TABLE sessions (id TEXT PRIMARY KEY NOT NULL, name TEXT, started_at TEXT NOT NULL, finished_at TEXT, notes TEXT, routine_id TEXT);
+CREATE TABLE session_exercises (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE, exercise_id TEXT NOT NULL REFERENCES exercises (id) ON DELETE RESTRICT, position INTEGER NOT NULL, notes TEXT);
+CREATE INDEX session_exercises_session_idx ON session_exercises (session_id);
+CREATE TABLE sets (id TEXT PRIMARY KEY NOT NULL, session_exercise_id TEXT NOT NULL REFERENCES session_exercises (id) ON DELETE CASCADE, set_number INTEGER NOT NULL, weight_kg REAL NOT NULL, reps INTEGER NOT NULL, rir INTEGER, is_warmup INTEGER NOT NULL DEFAULT 0, completed_at TEXT NOT NULL);
+CREATE INDEX sets_session_exercise_idx ON sets (session_exercise_id);
+CREATE INDEX sets_completed_at_idx ON sets (completed_at);
+CREATE TABLE personal_records (id TEXT PRIMARY KEY NOT NULL, exercise_id TEXT NOT NULL REFERENCES exercises (id) ON DELETE CASCADE, kind TEXT NOT NULL, value REAL NOT NULL, set_id TEXT NOT NULL REFERENCES sets (id) ON DELETE CASCADE, achieved_at TEXT NOT NULL);
+CREATE UNIQUE INDEX personal_records_exercise_kind_unique ON personal_records (exercise_id, kind);
+CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+CREATE TABLE saved_routines (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, subtitle TEXT NOT NULL, level TEXT NOT NULL, goal TEXT NOT NULL, equipment TEXT NOT NULL, exercise_names TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE body_weights (id TEXT PRIMARY KEY NOT NULL, day TEXT NOT NULL, weight_kg REAL NOT NULL, recorded_at TEXT NOT NULL);
+CREATE UNIQUE INDEX body_weights_day_unique ON body_weights (day);
+`;
+
+const MAIN_ROWS = `
+INSERT INTO exercises VALUES ('ex1', 'Press banca', 'chest', 'barbell', 0, '2026-10-24T10:00:00.000Z');
+INSERT INTO sessions VALUES ('se1', 'Torso', '2026-12-01T10:00:00.000Z', '2026-12-01T11:00:00.000Z', 'nota', 'routine_1');
+INSERT INTO session_exercises VALUES ('sx1', 'se1', 'ex1', 1, NULL);
+INSERT INTO sets VALUES ('st1', 'sx1', 1, 100, 5, 2, 0, '2026-12-01T10:10:00.000Z');
+INSERT INTO sets VALUES ('st2', 'sx1', 2, 60, 12, NULL, 1, '2026-12-01T10:20:00.000Z');
+INSERT INTO personal_records VALUES ('pr1', 'ex1', 'max_weight', 100, 'st1', '2026-12-01T10:10:00.000Z');
+INSERT INTO settings VALUES ('restSeconds', '90');
+INSERT INTO saved_routines VALUES ('routine_1', 'Torso', '4 días', 'beginner', 'general', 'gym', '["Press banca"]', '2026-10-30T10:00:00.000Z');
+INSERT INTO body_weights VALUES ('bw1', '2026-12-01', 80.5, '2026-12-01T08:00:00.000Z');
+`;
+
 function tableNames(sqlite: Database.Database): string[] {
   const rows = sqlite
     .prepare("select name from sqlite_master where type = 'table' order by name")
@@ -53,7 +83,7 @@ describe('migrations', () => {
     sqlite.close();
   });
 
-  it('creates saved_routines with eight NOT NULL text columns keyed by id', async () => {
+  it('creates saved_routines with eight NOT NULL text columns keyed by id plus two nullable program columns', async () => {
     const sqlite = new Database(':memory:');
     const db = drizzle(sqlite, { schema });
 
@@ -74,10 +104,13 @@ describe('migrations', () => {
       'equipment',
       'exercise_names',
       'created_at',
+      'targets',
+      'timed_blocks',
     ]);
     for (const column of columns) {
+      const optional = column.name === 'targets' || column.name === 'timed_blocks';
       expect(column.type).toBe('TEXT');
-      expect(column.notnull).toBe(1);
+      expect(column.notnull).toBe(optional ? 0 : 1);
       expect(column.pk).toBe(column.name === 'id' ? 1 : 0);
     }
     sqlite.close();
@@ -214,6 +247,97 @@ describe('migrations', () => {
       { id: 'a', day: '2026-12-11', weight_kg: 80 },
     ]);
     expect(sqlite.prepare('select count(*) as total from exercises').get()).toEqual({ total: 1 });
+    sqlite.close();
+  });
+
+  it('creates timed_sets and weekly_plan on a brand-new database', async () => {
+    const sqlite = new Database(':memory:');
+    const db = drizzle(sqlite, { schema });
+
+    await migrate(db);
+
+    const shape = (table: string) =>
+      (
+        sqlite.prepare(`pragma table_info(${table})`).all() as {
+          name: string;
+          type: string;
+          notnull: number;
+          pk: number;
+        }[]
+      ).map((column) => [column.name, column.type, column.notnull, column.pk]);
+    expect(shape('timed_sets')).toEqual([
+      ['id', 'TEXT', 1, 1],
+      ['session_exercise_id', 'TEXT', 1, 0],
+      ['set_number', 'INTEGER', 1, 0],
+      ['duration_seconds', 'INTEGER', 1, 0],
+      ['rounds', 'INTEGER', 0, 0],
+      ['block_name', 'TEXT', 0, 0],
+      ['completed_at', 'TEXT', 1, 0],
+    ]);
+    expect(shape('weekly_plan')).toEqual([
+      ['weekday', 'INTEGER', 1, 1],
+      ['routine_id', 'TEXT', 1, 0],
+    ]);
+    sqlite.close();
+  });
+
+  it('upgrades a database created by main without losing or changing any row, twice', async () => {
+    const sqlite = new Database(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    const db = drizzle(sqlite, { schema });
+    sqlite.exec(MAIN_SCHEMA);
+    sqlite.exec(MAIN_ROWS);
+    const mainTables = [
+      'exercises',
+      'sessions',
+      'session_exercises',
+      'sets',
+      'personal_records',
+      'settings',
+      'body_weights',
+    ];
+    const snapshot = () =>
+      mainTables.map((table) => sqlite.prepare(`select * from ${table} order by 1`).all());
+    const before = snapshot();
+    const routinesBefore = sqlite
+      .prepare(
+        'select id, name, subtitle, level, goal, equipment, exercise_names, created_at from saved_routines',
+      )
+      .all();
+    expect(before.every((rows) => rows.length > 0)).toBe(true);
+
+    await migrate(db);
+    await migrate(db);
+
+    expect(snapshot()).toEqual(before);
+    expect(
+      sqlite
+        .prepare(
+          'select id, name, subtitle, level, goal, equipment, exercise_names, created_at from saved_routines',
+        )
+        .all(),
+    ).toEqual(routinesBefore);
+    expect(sqlite.prepare('select targets, timed_blocks from saved_routines').all()).toEqual([
+      { targets: null, timed_blocks: null },
+    ]);
+    expect(tableNames(sqlite)).toEqual(expect.arrayContaining(['timed_sets', 'weekly_plan']));
+    expect(sqlite.prepare('select count(*) as total from timed_sets').get()).toEqual({ total: 0 });
+    // The sets table itself is untouched: weight and reps stay NOT NULL.
+    const setColumns = sqlite.prepare('pragma table_info(sets)').all() as {
+      name: string;
+      notnull: number;
+    }[];
+    expect(setColumns.map((column) => [column.name, column.notnull])).toEqual([
+      ['id', 1],
+      ['session_exercise_id', 1],
+      ['set_number', 1],
+      ['weight_kg', 1],
+      ['reps', 1],
+      ['rir', 0],
+      ['is_warmup', 1],
+      ['completed_at', 1],
+    ]);
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
     sqlite.close();
   });
 

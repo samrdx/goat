@@ -46,6 +46,7 @@ function session(
       exerciseId,
       position: index + 1,
       notes: null,
+      timedSets: [],
       sets: Array.from({ length: setCount }, (_, setIndex) => ({
         id: `${id}-${exerciseId}-${setIndex + 1}`,
         sessionExerciseId: `${id}-${exerciseId}`,

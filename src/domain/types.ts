@@ -42,6 +42,24 @@ export interface WorkoutSet {
   completedAt: string;
 }
 
+/**
+ * A set measured in time (treadmill, plank, HIIT block) instead of weight and
+ * reps. It lives beside `WorkoutSet`, never inside it, so personal records,
+ * volume and last-set suggestions can only ever see weighted sets.
+ */
+export interface TimedSet {
+  id: string;
+  sessionExerciseId: string;
+  setNumber: number;
+  /** Whole seconds, at least 1. */
+  durationSeconds: number;
+  /** Rounds done in the timer, or null when it was a single effort. */
+  rounds: number | null;
+  /** The routine's timed block this set finished, or null. */
+  blockName: string | null;
+  completedAt: string;
+}
+
 export interface SessionExercise {
   id: string;
   sessionId: string;
@@ -49,6 +67,8 @@ export interface SessionExercise {
   position: number;
   notes: string | null;
   sets: WorkoutSet[];
+  /** Timed sets of this exercise, in the order logged; empty when none. */
+  timedSets: TimedSet[];
 }
 
 export interface WorkoutSession {

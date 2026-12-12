@@ -68,6 +68,7 @@ const finished: WorkoutSession = {
       exerciseId: 'ex-bench',
       position: 0,
       notes: null,
+      timedSets: [],
       sets: [
         set('set-warmup', 'se-bench', 1, 60, 5, '2026-03-10T10:05:00.000Z', true),
         set('set-b1', 'se-bench', 2, 100, 5, '2026-03-10T10:10:00.000Z'),
@@ -80,6 +81,7 @@ const finished: WorkoutSession = {
       exerciseId: 'ex-row',
       position: 1,
       notes: null,
+      timedSets: [],
       sets: [set('set-r1', 'se-row', 1, 80, 8, '2026-03-10T10:45:00.000Z')],
     },
   ],
