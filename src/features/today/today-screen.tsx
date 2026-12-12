@@ -267,27 +267,40 @@ export function TodayScreen() {
               const volume = Math.round(sessionVolume(sessionSets(session)));
               const title = session.name ?? `Sesión del ${date}`;
               return (
-                <Pressable
-                  key={session.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${title}, ${exerciseCountLabel(session)}, ${sets}, ${volume} kg`}
-                  testID={`today-recent-session-${session.id}`}
-                  onPress={() => router.push(`/session/${session.id}`)}
-                  style={({ pressed }) => [styles.recent, pressed ? styles.recentPressed : null]}
-                >
-                  <View style={styles.recentHeader}>
-                    <Text
-                      style={styles.recentDate}
-                      testID={`today-recent-session-date-${session.id}`}
-                    >
-                      {title}
+                <View key={session.id} style={styles.recentRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${title}, ${exerciseCountLabel(session)}, ${sets}, ${volume} kg`}
+                    testID={`today-recent-session-${session.id}`}
+                    onPress={() => router.push(`/session/${session.id}`)}
+                    style={({ pressed }) => [styles.recent, pressed ? styles.recentPressed : null]}
+                  >
+                    <View style={styles.recentHeader}>
+                      <Text
+                        style={styles.recentDate}
+                        testID={`today-recent-session-date-${session.id}`}
+                      >
+                        {title}
+                      </Text>
+                      <Text style={styles.recentDuration}>{formatSessionDuration(session)}</Text>
+                    </View>
+                    <Text style={styles.recentMeta}>
+                      {sets} · {volume} kg
                     </Text>
-                    <Text style={styles.recentDuration}>{formatSessionDuration(session)}</Text>
-                  </View>
-                  <Text style={styles.recentMeta}>
-                    {sets} · {volume} kg
-                  </Text>
-                </Pressable>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Opciones de ${title}`}
+                    testID={`today-recent-session-menu-${session.id}`}
+                    onPress={() => deletion.request(session)}
+                    style={({ pressed }) => [
+                      styles.recentMenu,
+                      pressed ? styles.recentPressed : null,
+                    ]}
+                  >
+                    <Text style={styles.recentMenuGlyph}>⋯</Text>
+                  </Pressable>
+                </View>
               );
             })}
           </View>
@@ -417,17 +430,35 @@ const styles = StyleSheet.create({
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
-  recent: {
-    minHeight: size.touchMin,
-    justifyContent: 'center',
+  recentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: color.surface,
     borderRadius: radius.md,
     borderWidth: size.hairline,
     borderColor: color.border,
-    padding: space.md,
+  },
+  recent: {
+    flex: 1,
+    minHeight: size.touchMin,
+    justifyContent: 'center',
+    paddingVertical: space.md,
+    paddingLeft: space.md,
     gap: space.xxs,
   },
   recentPressed: { backgroundColor: color.surfaceRaised },
+  recentMenu: {
+    width: size.touchMin,
+    height: size.touchMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recentMenuGlyph: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
+    color: color.ink,
+  },
   recentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   recentDate: {
     fontFamily: font.bodySemibold,

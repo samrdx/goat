@@ -554,6 +554,109 @@ describe('TodayScreen', () => {
       expect(mockPush).toHaveBeenCalledWith('/session/fin-2');
     });
 
+    describe('renaming a finished session from Recientes (S5)', () => {
+      const named = session('fin-3', {
+        name: 'Pierna completa',
+        startedAt: '2026-10-17T10:00:00.000Z',
+        finishedAt: '2026-10-17T11:00:00.000Z',
+        exercises: threeSets,
+      });
+
+      it('gives each recent row a 56dp ⋯ control with a Spanish label', async () => {
+        mockListRecentSessions.mockResolvedValue([...recents, named]);
+        await render(<TodayScreen />);
+
+        const menu = await screen.findByTestId('today-recent-session-menu-fin-1');
+        expect(menu).toHaveStyle({ width: size.touchMin, height: size.touchMin });
+        expect(menu).toHaveAccessibleName(/^Opciones de Sesión del /);
+        expect(screen.getByTestId('today-recent-session-menu-fin-3')).toHaveAccessibleName(
+          'Opciones de Pierna completa',
+        );
+      });
+
+      it('renames through the repository and Recientes shows the new name', async () => {
+        mockListRecentSessions
+          .mockResolvedValueOnce(recents)
+          .mockResolvedValue([
+            recents[0] as WorkoutSession,
+            { ...(recents[1] as WorkoutSession), name: 'Pierna y empuje' },
+          ]);
+        const user = userEvent.setup();
+        await render(<TodayScreen />);
+
+        await user.press(await screen.findByTestId('today-recent-session-menu-fin-2'));
+        await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+        const input = screen.getByLabelText('Nombre del entrenamiento');
+        expect(input).toHaveProp('value', '');
+        await user.type(input, 'Pierna y empuje');
+        await user.press(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+        await waitFor(() => {
+          expect(mockRenameSession).toHaveBeenCalledWith('fin-2', 'Pierna y empuje');
+        });
+        expect(mockRenameSession).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+          expect(screen.getByTestId('today-recent-session-date-fin-2')).toHaveTextContent(
+            'Pierna y empuje',
+          );
+        });
+        expect(screen.queryByTestId('delete-session-sheet')).toBeNull();
+        expect(mockPush).not.toHaveBeenCalled();
+      });
+
+      it('pre-fills an existing name and leaves other rows alone', async () => {
+        mockListRecentSessions.mockResolvedValue([...recents, named]);
+        const user = userEvent.setup();
+        await render(<TodayScreen />);
+
+        await user.press(await screen.findByTestId('today-recent-session-menu-fin-3'));
+        await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+        const input = screen.getByLabelText('Nombre del entrenamiento');
+        expect(input).toHaveProp('value', 'Pierna completa');
+        await user.clear(input);
+        await user.press(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+        // The repository trims and clears a blank name back to the date fallback.
+        await waitFor(() => {
+          expect(mockRenameSession).toHaveBeenCalledWith('fin-3', '');
+        });
+        expect(mockRenameSession).toHaveBeenCalledTimes(1);
+      });
+
+      it('renames nothing when the lifter cancels', async () => {
+        mockListRecentSessions.mockResolvedValue(recents);
+        const user = userEvent.setup();
+        await render(<TodayScreen />);
+
+        await user.press(await screen.findByTestId('today-recent-session-menu-fin-1'));
+        await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+        await user.type(screen.getByLabelText('Nombre del entrenamiento'), 'Otro');
+        await user.press(screen.getByRole('button', { name: 'Cancelar' }));
+
+        expect(mockRenameSession).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('delete-session-sheet')).toBeNull();
+      });
+
+      it('tells the lifter when the rename fails', async () => {
+        mockListRecentSessions.mockResolvedValue(recents);
+        mockRenameSession.mockRejectedValueOnce(new Error('db closed'));
+        const user = userEvent.setup();
+        await render(<TodayScreen />);
+
+        await user.press(await screen.findByTestId('today-recent-session-menu-fin-1'));
+        await user.press(screen.getByRole('button', { name: 'Renombrar entrenamiento' }));
+        await user.type(screen.getByLabelText('Nombre del entrenamiento'), 'Otro');
+        await user.press(screen.getByRole('button', { name: 'Guardar nombre' }));
+
+        await waitFor(() => {
+          expect(Alert.alert).toHaveBeenCalledWith(
+            'No se pudo renombrar el entrenamiento',
+            'Volvé a intentarlo.',
+          );
+        });
+      });
+    });
+
     it('shows only the five newest finished sessions, skipping the open ones', async () => {
       mockListOpenSessions.mockResolvedValue([session('open-1', { exercises: threeSets })]);
       mockListRecentSessions.mockResolvedValue([
