@@ -12,6 +12,7 @@ export {
   SearchIcon,
   type SearchIconProps,
 } from './exercise-icons';
+export { FloatingTabBar, type FloatingTabBarProps } from './FloatingTabBar';
 export { PRBadge, type PRBadgeProps } from './PRBadge';
 export { formatRestSeconds, RestTimer, type RestTimerProps } from './RestTimer';
 export { SetRow, type SetRowProps, type SetRowStatus } from './SetRow';

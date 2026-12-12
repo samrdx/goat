@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { Exercise, PersonalRecord, WorkoutSession } from '@/domain/types';
 import { HistoryScreen } from '@/features/history/history-screen';
+import { floatingBarMetrics } from '@/ui/floating-bar';
 import { color, size } from '@/ui/theme';
 
 const mockPush = jest.fn();
@@ -93,6 +96,22 @@ describe('HistoryScreen', () => {
       const list = mockListOpenSessions.getMockImplementation();
       return list ? (await list(Number.MAX_SAFE_INTEGER)).length : 0;
     });
+  });
+
+  it('pads the content above the floating tab bar', async () => {
+    mockListRecentSessions.mockResolvedValue([]);
+
+    await render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, left: 0, right: 0, bottom: 34 }}>
+        <HistoryScreen />
+      </SafeAreaInsetsContext.Provider>,
+    );
+
+    await screen.findByTestId('history-empty-state');
+    const content = StyleSheet.flatten(
+      screen.getByTestId('history-scroll').props.contentContainerStyle,
+    );
+    expect(content.paddingBottom).toBeGreaterThanOrEqual(floatingBarMetrics(34).contentInset);
   });
 
   it('renders empty state when there are no finished sessions', async () => {

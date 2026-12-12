@@ -31,6 +31,11 @@ export const color = {
   /** Accent at low opacity for tints. Pre-computed, not rgba(), so it is testable. */
   accentSubtle: '#1E2A00',
 
+  /** Translucent `surface` for the floating tab bar: content shows through, blur adds depth on web/iOS. */
+  glass: 'rgba(19, 21, 25, 0.88)',
+  /** Translucent `bg` behind an open tray, so the screen stays visible but quiet. */
+  scrim: 'rgba(10, 11, 13, 0.72)',
+
   danger: '#FF4D4D',
   warning: '#FFB020',
   success: '#3DDC84',
@@ -94,6 +99,10 @@ export const size = {
   /** Set row height. Deliberately large: it is tapped hundreds of times a week. */
   setRow: 64,
   tabBar: 84,
+  /** Floating pill tab bar: 4pt padding + 64pt items, so every tab keeps a 56pt+ target. */
+  floatingBar: 72,
+  /** Blur radius behind glass surfaces (web and iOS); a no-op where unsupported. */
+  glassBlur: 24,
   icon: 24,
   /** 1px hairline for dividers and outlined controls. A token, not arithmetic. */
   hairline: 1,

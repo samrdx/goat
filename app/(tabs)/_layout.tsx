@@ -1,59 +1,28 @@
 import { Tabs } from 'expo-router';
-import type { ColorValue } from 'react-native';
 
-import { HistoryTabIcon, HomeTabIcon, SettingsTabIcon } from '@/ui/components/tab-icons';
-import { color, font, fontSize, size, space } from '@/ui/theme';
+import { FloatingTabBar } from '@/ui/components/FloatingTabBar';
+import { color } from '@/ui/theme';
 
-type IconComponent = (props: { color: string; size: number }) => React.JSX.Element;
-
-function renderIcon(Icon: IconComponent) {
-  return ({ color: tint, size: iconSize }: { color: ColorValue; size: number }) => (
-    <Icon color={(tint as string) ?? color.inkSecondary} size={iconSize} />
-  );
-}
-
+/**
+ * Five tabs under a floating pill bar. The bar is absolutely positioned, so
+ * every screen pads its own bottom with `useFloatingBarMetrics`. `settings`
+ * is the old Ajustes route: hidden from the bar, it redirects to `more`.
+ */
 export default function TabsLayout() {
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: color.accent,
-        tabBarInactiveTintColor: color.inkSecondary,
-        tabBarStyle: {
-          backgroundColor: color.surface,
-          borderTopColor: color.border,
-          borderTopWidth: size.hairline,
-          height: size.tabBar,
-          paddingTop: space.xs,
-        },
-        tabBarLabelStyle: { fontFamily: font.bodyMedium, fontSize: fontSize.micro },
         sceneStyle: { backgroundColor: color.bg },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Hoy',
-          tabBarButtonTestID: 'tab-home',
-          tabBarIcon: renderIcon(HomeTabIcon),
-        }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          title: 'Historial',
-          tabBarButtonTestID: 'tab-history',
-          tabBarIcon: renderIcon(HistoryTabIcon),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: 'Ajustes',
-          tabBarButtonTestID: 'tab-settings',
-          tabBarIcon: renderIcon(SettingsTabIcon),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Hoy' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explorar' }} />
+      <Tabs.Screen name="history" options={{ title: 'Historial' }} />
+      <Tabs.Screen name="measures" options={{ title: 'Medidas' }} />
+      <Tabs.Screen name="more" options={{ title: 'Más' }} />
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -11,6 +11,7 @@ import { OpenSessionRow } from '@/features/today/open-session-row';
 import { useSessionDeletion } from '@/features/today/use-session-deletion';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
 import { Card } from '@/ui/components';
+import { useFloatingBarMetrics } from '@/ui/floating-bar';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import {
   exerciseCountLabel,
@@ -25,6 +26,7 @@ const RECORD_LIMIT = 5;
 
 export function HistoryScreen() {
   const { status, repositories } = useDatabase();
+  const metrics = useFloatingBarMetrics();
   const [openSessions, setOpenSessions] = useState<WorkoutSession[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [records, setRecords] = useState<PersonalRecord[]>([]);
@@ -132,7 +134,10 @@ export function HistoryScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="history-scroll"
+        contentContainerStyle={[styles.content, { paddingBottom: metrics.contentInset + space.lg }]}
+      >
         <Text style={styles.title} accessibilityRole="header">
           Historial
         </Text>

@@ -1,0 +1,121 @@
+appId: com.samrdx.goat
+name: streak — finish a saved routine with a set on every exercise and see the day completed
+---
+# Guards the path behind the week streak: a routine started from the workout
+# screen, one set logged on every routine exercise, finished, and Hoy marking
+# today as "fuiste y completaste la rutina". State is cleared so the flow owns
+# the saved routine it uses and every run starts from an empty SQLite file.
+#
+# Run it on its own (npm run e2e only runs core-loop.yaml):
+#   adb reverse tcp:8081 tcp:8081 && maestro test .maestro/streak-completed.yaml
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      text: "Empezar entrenamiento"
+    timeout: 180000
+- takeScreenshot: streak-01-hoy
+
+# 1. Save a routine from Explorar: three catalogue exercises, so there is
+#    something to complete on each of them.
+- tapOn:
+    id: "tab-explore"
+- extendedWaitUntil:
+    visible:
+      id: "routines-new-routine"
+    timeout: 30000
+- tapOn:
+    id: "routines-new-routine"
+- extendedWaitUntil:
+    visible:
+      id: "new-routine-modal"
+    timeout: 20000
+- tapOn:
+    id: "new-routine-exercise-Press banca"
+- tapOn:
+    id: "new-routine-exercise-Sentadilla trasera"
+- tapOn:
+    id: "new-routine-exercise-Remo con barra"
+- tapOn:
+    id: "new-routine-name-input"
+- inputText: "Rutina E2E"
+- hideKeyboard
+- tapOn:
+    id: "new-routine-save"
+- extendedWaitUntil:
+    visible:
+      text: "Iniciar rutina guardada Rutina E2E"
+    timeout: 20000
+- takeScreenshot: streak-02-routine-saved
+
+# 2. Hoy → «Empezar entrenamiento» → tray → empty session → saved routine.
+- tapOn:
+    id: "tab-home"
+- extendedWaitUntil:
+    visible:
+      id: "home-start-session"
+    timeout: 30000
+- tapOn:
+    id: "home-start-session"
+- tapOn:
+    id: "start-tray-start"
+- extendedWaitUntil:
+    visible:
+      text: "Sin ejercicios todavía."
+    timeout: 30000
+- tapOn:
+    text: "Iniciar rutina guardada Rutina E2E"
+- extendedWaitUntil:
+    visible:
+      text: "Completar serie 1"
+    timeout: 30000
+- takeScreenshot: streak-03-routine-applied
+
+# 3. One tap on set 1 of each of the three exercises. A completed row reads
+#    "Serie 1 completada", so the next "Completar serie 1" is the next exercise.
+- tapOn:
+    text: "Completar serie 1"
+- extendedWaitUntil:
+    visible:
+      id: "rest-timer-countdown"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: "Completar serie 1"
+    timeout: 20000
+- tapOn:
+    text: "Completar serie 1"
+- scrollUntilVisible:
+    element:
+      text: "Completar serie 1"
+    timeout: 20000
+- tapOn:
+    text: "Completar serie 1"
+- extendedWaitUntil:
+    visible:
+      text: "Serie 1 completada"
+    timeout: 20000
+- takeScreenshot: streak-04-all-sets-done
+
+# 4. Every routine exercise has a set, so finishing shows no warning.
+- scrollUntilVisible:
+    element:
+      text: "Terminar entrenamiento"
+    timeout: 20000
+- tapOn:
+    text: "Terminar entrenamiento"
+- extendedWaitUntil:
+    visible:
+      id: "streak-bar"
+    timeout: 30000
+
+# 5. Today's day label says the routine was completed. The label starts with
+#    the Spanish weekday name; JavaScript Date.getDay() counts Sunday as 0.
+- evalScript: ${output.today = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][new Date().getDay()]}
+- extendedWaitUntil:
+    visible:
+      text: "${output.today}, fuiste y completaste la rutina"
+    timeout: 20000
+- assertVisible: ".*completaste la rutina.*"
+- assertVisible: "1 día esta semana"
+- takeScreenshot: streak-05-hoy-completed
