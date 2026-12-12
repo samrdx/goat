@@ -305,3 +305,55 @@ describe('backup', () => {
     );
   });
 });
+
+describe('backup body weight validation on import', () => {
+  async function seeded() {
+    const target = await createTestDatabase();
+    await createBodyWeightRepository(target.db).record('2026-12-01', 80);
+    const backup = await buildBackup(target.db);
+    return { ...target, backup };
+  }
+
+  for (const [label, row] of [
+    [
+      'a malformed day',
+      { id: 'x', day: 'hoy', weightKg: 80, recordedAt: '2026-12-02T10:00:00.000Z' },
+    ],
+    [
+      'a weight out of range',
+      { id: 'x', day: '2026-12-02', weightKg: 999, recordedAt: '2026-12-02T10:00:00.000Z' },
+    ],
+  ] as const) {
+    it(`rejects a v3 file with ${label} and changes nothing`, async () => {
+      const { db, sqlite, backup } = await seeded();
+      const bad = { ...backup, tables: { ...backup.tables, bodyWeights: [row] } };
+
+      await expect(importBackup(db, bad)).rejects.toThrow(
+        'El respaldo tiene un peso corporal inválido.',
+      );
+      expect(await createBodyWeightRepository(db).listBetween('2000-01-01', '2999-12-31')).toEqual(
+        (backup.tables.bodyWeights ?? []).map((w) =>
+          expect.objectContaining({ day: (w as { day: string }).day }),
+        ),
+      );
+      sqlite.close();
+    });
+  }
+
+  it('rejects a v3 file with two weights on the same day and changes nothing', async () => {
+    const { db, sqlite, backup } = await seeded();
+    const twice = [
+      { id: 'a', day: '2026-12-03', weightKg: 81, recordedAt: '2026-12-03T10:00:00.000Z' },
+      { id: 'b', day: '2026-12-03', weightKg: 82, recordedAt: '2026-12-03T11:00:00.000Z' },
+    ];
+    const bad = { ...backup, tables: { ...backup.tables, bodyWeights: twice } };
+
+    await expect(importBackup(db, bad)).rejects.toThrow(
+      'El respaldo tiene un peso corporal inválido.',
+    );
+    expect(await createBodyWeightRepository(db).latest()).toEqual(
+      expect.objectContaining({ day: '2026-12-01', weightKg: 80 }),
+    );
+    sqlite.close();
+  });
+});
