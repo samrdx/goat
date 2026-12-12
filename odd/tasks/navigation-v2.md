@@ -74,7 +74,7 @@ coordinator on 2026-12-11.
 |---|---|---|---|---|
 | T1 | S1-S4 | coordinator subagent (`goat-opencode`, branch `design/navigation-v2`) | 2-3 HTML directions under `design/navigation-v2/` following the gentle-design skill | — |
 | T2 | S5 | owner | Choose a direction (comments allowed) | done (L3) |
-| T3 | S5-S8 | coordinator worker on `feat/navigation-v2` (`goat-opencode`, app/** and agy surfaces, authorized) | Build the chosen navigation: floating pill bar with five tabs, Hoy CTA + start tray, Explorar, Medidas (body weight), Más | — |
+| T3 | S5-S8 | coordinator worker on `feat/navigation-v2` (`goat-opencode`, app/** and agy surfaces, authorized) | Build the chosen navigation: floating pill bar with five tabs, Hoy CTA + start tray, Explorar, Medidas (body weight), Más | `d52b389` |
 
 ## Log
 
@@ -91,3 +91,15 @@ coordinator on 2026-12-11.
   rule of no lime on small text; to settle in the build.
 - L3 — 2026-12-11, owner's choice: see S5. Built on top of the body weight
   data branch (`feat/body-weight`, merged into `feat/navigation-v2`).
+- L4 — 2026-12-11, coordinator: T3 built by a coordinator subagent, committed
+  as `d52b389`. RED observed for the tab bar, Medidas, Más/redirect, Explorar
+  and the Hoy tray (8 moved Hoy tests failed first); `formatTimeAgo` and the
+  tabs layout test were written together with the code. The active tab label
+  stays in `ink` with the icon in lime (goat-design rule on small lime
+  text). Native has a translucent fill instead of blur (no `expo-blur`
+  dependency); web uses `backdropFilter`. «Rutina guardada» with no saved
+  routines goes to Explorar. Medidas has no delete yet; photos show
+  «Próximamente». The coordinator excluded `design/navigation-v2` from Biome
+  (throwaway artboards), updated `.maestro/core-loop.yaml` for the tray and
+  the tab testIDs in `docs/testing-strategy.md`. `npm run verify` 64 suites
+  / 554 tests. Captures pending: they run on the integration build.
