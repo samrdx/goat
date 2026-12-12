@@ -1,9 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { useDatabase } from '@/data/provider';
+import type { SavedRoutine } from '@/domain/routine';
 import { buildWeekStreak, type WeekStreak } from '@/domain/streak';
 import type { WorkoutSession } from '@/domain/types';
 import { sessionVolume } from '@/domain/volume';
@@ -11,15 +13,20 @@ import {
   exerciseCountLabel,
   formatSessionDate,
   formatSessionDuration,
+  formatTimeAgo,
   sessionSets,
   setCountLabel,
 } from '@/features/history/session-format';
 import { CATALOGUE_ROUTINES } from '@/features/routines/routines-data';
+import { useStartRoutine } from '@/features/routines/use-start-routine';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
-import { Button, Card } from '@/ui/components';
+import { Card } from '@/ui/components';
+import { useFloatingBarMetrics } from '@/ui/floating-bar';
+import { decorativeSvg } from '@/ui/svg-a11y';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { DeleteSessionSheet } from './delete-session-sheet';
 import { OpenSessionRow } from './open-session-row';
+import { StartTray } from './start-tray';
 import { localWeekBounds, StreakBar } from './streak-bar';
 import { useSessionDeletion } from './use-session-deletion';
 
@@ -34,7 +41,9 @@ interface TodayData {
   openCount: number;
   recent: WorkoutSession[];
   /** Newest finished session, even an empty one: it is what `Repetir último` clones. */
-  lastFinishedId: string | null;
+  lastFinished: WorkoutSession | null;
+  /** Saved routines, for the «Rutina guardada» option of the start tray. */
+  savedRoutines: SavedRoutine[];
   /** Monday-to-Sunday streak for the current local week; `null` when loading failed. */
   streak: WeekStreak | null;
 }
@@ -45,6 +54,9 @@ export function TodayScreen() {
   // State alone only blocks the next render; the ref blocks a second press in the same frame.
   const startingRef = useRef(false);
   const [repeating, setRepeating] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(false);
+  const metrics = useFloatingBarMetrics();
+  const startRoutine = useStartRoutine();
   // State alone only blocks the next render; the ref blocks a second press in the same frame.
   const repeatingRef = useRef(false);
 
@@ -72,11 +84,14 @@ export function TodayScreen() {
             }),
           )
           .catch(() => null);
-        const [openCount, open, finished, streak] = await Promise.all([
+        // Extra too: without them the tray only loses «Rutina guardada» entries.
+        const savedPromise = repositories.routine.list().catch((): SavedRoutine[] => []);
+        const [openCount, open, finished, streak, savedRoutines] = await Promise.all([
           repositories.session.countOpenSessions(),
           repositories.session.listOpenSessions(OPEN_VISIBLE),
           repositories.session.listFinishedSessions(RECENT_VISIBLE),
           streakPromise,
+          savedPromise,
         ]);
         if (isCancelled()) return;
         setData({
@@ -85,12 +100,20 @@ export function TodayScreen() {
           recent: finished
             .filter((session) => sessionSets(session).length > 0)
             .slice(0, RECENT_VISIBLE),
-          lastFinishedId: finished[0]?.id ?? null,
+          lastFinished: finished[0] ?? null,
+          savedRoutines,
           streak,
         });
       } catch {
         if (!isCancelled()) {
-          setData({ open: [], openCount: 0, recent: [], lastFinishedId: null, streak: null });
+          setData({
+            open: [],
+            openCount: 0,
+            recent: [],
+            lastFinished: null,
+            savedRoutines: [],
+            streak: null,
+          });
         }
       }
     },
@@ -106,6 +129,23 @@ export function TodayScreen() {
       };
     }, [load]),
   );
+
+  // Leaving Hoy (another tab, a pushed route) must not bring the tray back open.
+  useFocusEffect(
+    useCallback(() => {
+      return () => setTrayOpen(false);
+    }, []),
+  );
+
+  // Android back closes the tray first instead of leaving the app.
+  useEffect(() => {
+    if (!trayOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setTrayOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [trayOpen]);
 
   const reload = useCallback(() => {
     void load(() => false);
@@ -125,6 +165,7 @@ export function TodayScreen() {
   };
 
   const start = async () => {
+    setTrayOpen(false);
     if (!repositories || startingRef.current) return;
     startingRef.current = true;
     try {
@@ -136,11 +177,12 @@ export function TodayScreen() {
   };
 
   const repeatLast = async () => {
-    if (!repositories || !data?.lastFinishedId || repeatingRef.current) return;
+    setTrayOpen(false);
+    if (!repositories || !data?.lastFinished || repeatingRef.current) return;
     repeatingRef.current = true;
     setRepeating(true);
     try {
-      const session = await repositories.session.repeatSession(data.lastFinishedId);
+      const session = await repositories.session.repeatSession(data.lastFinished.id);
       router.push(`/workout/${session.id}`);
     } catch {
       appAlert.alert('No se pudo repetir el entrenamiento', 'Volvé a intentarlo.');
@@ -161,33 +203,26 @@ export function TodayScreen() {
   const openCount = data?.openCount ?? 0;
   const recent = data?.recent ?? [];
   const hasAnySession = open.length > 0 || recent.length > 0;
+  const lastFinished = data?.lastFinished ?? null;
+  const ctaBottom = metrics.barTop + space.sm;
+
+  const goExplore = () => {
+    setTrayOpen(false);
+    router.navigate('/explore');
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        testID="today-scroll"
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: ctaBottom + size.touchMin + space.md },
+        ]}
+      >
         <Text style={styles.brand} accessibilityRole="header" testID="home-brand">
           GOAT
         </Text>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Empezar entrenamiento"
-          testID="home-start-session"
-          onPress={() => void start()}
-          style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]}
-        >
-          <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
-        </Pressable>
-
-        {data?.lastFinishedId ? (
-          <Button
-            label="Repetir último"
-            onPress={() => void repeatLast()}
-            variant="secondary"
-            disabled={repeating}
-            testID="home-repeat-session"
-          />
-        ) : null}
 
         {data?.streak ? <StreakBar streak={data.streak} /> : null}
 
@@ -269,6 +304,55 @@ export function TodayScreen() {
         </Text>
       </ScrollView>
 
+      {trayOpen ? (
+        <StartTray
+          bottom={ctaBottom}
+          lastSession={
+            lastFinished
+              ? {
+                  title:
+                    lastFinished.name ?? `Sesión del ${formatSessionDate(lastFinished.startedAt)}`,
+                  ago: formatTimeAgo(lastFinished.finishedAt ?? lastFinished.startedAt),
+                }
+              : null
+          }
+          repeatBusy={repeating}
+          savedRoutines={data?.savedRoutines ?? []}
+          onClose={() => setTrayOpen(false)}
+          onStartEmpty={() => void start()}
+          onRepeatLast={() => void repeatLast()}
+          onStartRoutine={(routine) => {
+            setTrayOpen(false);
+            void startRoutine(routine);
+          }}
+          onExplore={goExplore}
+        />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Empezar entrenamiento"
+          accessibilityHint="Abre las opciones para arrancar"
+          testID="home-start-session"
+          onPress={() => setTrayOpen(true)}
+          style={({ pressed }) => [
+            styles.primary,
+            { bottom: ctaBottom },
+            pressed && styles.primaryPressed,
+          ]}
+        >
+          <Svg
+            width={size.icon}
+            height={size.icon}
+            viewBox="0 0 24 24"
+            fill={color.bg}
+            {...decorativeSvg}
+          >
+            <Path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
+          </Svg>
+          <Text style={styles.primaryLabel}>Empezar entrenamiento</Text>
+        </Pressable>
+      )}
+
       <DeleteSessionSheet
         session={deletion.pending}
         onConfirm={() => void deletion.confirm()}
@@ -291,7 +375,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   primary: {
+    position: 'absolute',
+    left: space.md,
+    right: space.md,
     minHeight: size.touchMin,
+    flexDirection: 'row',
+    gap: space.xs,
     borderRadius: radius.md,
     backgroundColor: color.accent,
     alignItems: 'center',

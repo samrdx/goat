@@ -1,8 +1,10 @@
 import { act, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { SavedRoutine } from '@/domain/routine';
 import type { Exercise, WorkoutSession } from '@/domain/types';
-import { size } from '@/ui/theme';
+import { floatingBarMetrics } from '@/ui/floating-bar';
+import { color, size, space } from '@/ui/theme';
 import TodayScreen from '../../app/(tabs)/index';
 
 const mockPush = jest.fn();
@@ -136,6 +138,14 @@ function openSessions(count: number): WorkoutSession[] {
   );
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** Hoy's wide button opens the «Arrancá» tray; the tray then offers every way to start. */
+async function openTray(user: User) {
+  await user.press(await screen.findByTestId('home-start-session'));
+  return screen.getByTestId('start-tray');
+}
+
 describe('TodayScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -169,7 +179,8 @@ describe('TodayScreen', () => {
       const user = userEvent.setup();
       await render(<TodayScreen />);
 
-      await user.press(await screen.findByRole('button', { name: 'Empezar entrenamiento' }));
+      await openTray(user);
+      await user.press(screen.getByRole('button', { name: 'Empezar entrenamiento' }));
 
       expect(mockStartSession).toHaveBeenCalledTimes(1);
       expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
@@ -183,6 +194,7 @@ describe('TodayScreen', () => {
       await screen.findByTestId('today-open-sessions');
       expect(screen.queryByRole('button', { name: 'Continuar entrenamiento' })).toBeNull();
 
+      await openTray(user);
       await user.press(screen.getByRole('button', { name: 'Empezar entrenamiento' }));
 
       expect(mockStartSession).toHaveBeenCalledTimes(1);
@@ -480,7 +492,8 @@ describe('TodayScreen', () => {
         }),
       );
       await render(<TodayScreen />);
-      const start = await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+      await openTray(userEvent.setup());
+      const start = screen.getByRole('button', { name: 'Empezar entrenamiento' });
 
       // Both presses land before React re-renders: only a ref can tell them apart.
       await act(async () => {
@@ -630,7 +643,9 @@ describe('TodayScreen', () => {
       const user = userEvent.setup();
       await render(<TodayScreen />);
 
-      await user.press(await screen.findByRole('button', { name: 'Repetir último' }));
+      await screen.findByTestId('today-recent-sessions');
+      await openTray(user);
+      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
 
       expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
       expect(mockStartSession).not.toHaveBeenCalled();
@@ -643,7 +658,8 @@ describe('TodayScreen', () => {
       const user = userEvent.setup();
       await render(<TodayScreen />);
 
-      await screen.findByTestId('today-open-sessions');
+      await screen.findByTestId('today-recent-sessions');
+      await openTray(user);
       await user.press(screen.getByRole('button', { name: 'Repetir último' }));
 
       expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
@@ -653,7 +669,7 @@ describe('TodayScreen', () => {
     it('is hidden when nothing has been finished', async () => {
       await render(<TodayScreen />);
 
-      await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+      await openTray(userEvent.setup());
       expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
     });
   });
@@ -680,7 +696,9 @@ describe('TodayScreen', () => {
       mockListFinishedSessions.mockResolvedValue([finished]);
       await render(<TodayScreen />);
 
-      const button = await screen.findByRole('button', { name: 'Repetir último' });
+      await screen.findByTestId('today-recent-sessions');
+      await openTray(userEvent.setup());
+      const button = screen.getByRole('button', { name: 'Repetir último' });
       await act(async () => {
         button.props.onClick();
         button.props.onClick();
@@ -698,7 +716,9 @@ describe('TodayScreen', () => {
       await render(<TodayScreen />);
 
       const user = userEvent.setup();
-      await user.press(await screen.findByRole('button', { name: 'Repetir último' }));
+      await screen.findByTestId('today-recent-sessions');
+      await openTray(user);
+      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
 
       await waitFor(() => {
         expect(Alert.alert).toHaveBeenCalledWith(
@@ -708,6 +728,8 @@ describe('TodayScreen', () => {
       });
       expect(mockPush).not.toHaveBeenCalled();
 
+      // A failed repeat closes the tray; opening it again offers the same action.
+      await openTray(user);
       await user.press(screen.getByRole('button', { name: 'Repetir último' }));
       await waitFor(() => {
         expect(mockRepeatSession).toHaveBeenCalledTimes(2);
@@ -803,5 +825,214 @@ describe('TodayScreen', () => {
         expect(screen.queryByTestId('home-empty-state')).toBeNull();
       });
     }
+  });
+
+  describe('Empezar entrenamiento button and the Arrancá tray (S5)', () => {
+    const finished = session('ses-finished', {
+      name: 'Pierna completa',
+      startedAt: '2026-10-20T10:00:00.000Z',
+      finishedAt: '2026-10-20T11:00:00.000Z',
+      exercises: threeSets,
+    });
+    const saved = (id: string, name: string, exerciseNames: string[]): SavedRoutine => ({
+      id,
+      name,
+      subtitle: `${exerciseNames.length} ejercicios`,
+      exerciseNames,
+      level: 'intermediate',
+      goal: 'hypertrophy',
+      equipment: 'gym',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    });
+
+    it('puts a wide lime button above the tab bar, not at the top of the content', async () => {
+      await render(
+        <SafeAreaInsetsContext.Provider value={{ top: 0, left: 0, right: 0, bottom: 34 }}>
+          <TodayScreen />
+        </SafeAreaInsetsContext.Provider>,
+      );
+
+      const cta = await screen.findByRole('button', { name: 'Empezar entrenamiento' });
+      expect(cta).toHaveStyle({
+        position: 'absolute',
+        left: space.md,
+        right: space.md,
+        bottom: floatingBarMetrics(34).barTop + space.sm,
+        minHeight: size.touchMin,
+        backgroundColor: color.accent,
+      });
+      expect(
+        within(screen.getByTestId('today-scroll')).queryByTestId('home-start-session'),
+      ).toBeNull();
+    });
+
+    it('keeps the content above the button and the bar', async () => {
+      await render(
+        <SafeAreaInsetsContext.Provider value={{ top: 0, left: 0, right: 0, bottom: 34 }}>
+          <TodayScreen />
+        </SafeAreaInsetsContext.Provider>,
+      );
+
+      await screen.findByTestId('home-start-session');
+      const content = StyleSheet.flatten(
+        screen.getByTestId('today-scroll').props.contentContainerStyle,
+      );
+      expect(content.paddingBottom).toBeGreaterThanOrEqual(
+        floatingBarMetrics(34).barTop + space.sm + size.touchMin,
+      );
+    });
+
+    it('opens the tray from the button: Arrancá, with the button giving way to the tray one', async () => {
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      expect(screen.queryByTestId('start-tray')).toBeNull();
+      await openTray(user);
+
+      expect(screen.getByRole('header', { name: 'Arrancá' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Explorar programas' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Rutina guardada' })).toBeOnTheScreen();
+      expect(screen.getAllByRole('button', { name: 'Empezar entrenamiento' })).toHaveLength(1);
+      expect(screen.getByTestId('start-tray-start')).toBeOnTheScreen();
+      expect(mockStartSession).not.toHaveBeenCalled();
+    });
+
+    it('closes from the scrim and from Cerrar without starting anything', async () => {
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await openTray(user);
+      await user.press(screen.getByRole('button', { name: 'Cerrar' }));
+      expect(screen.queryByTestId('start-tray')).toBeNull();
+
+      await openTray(user);
+      // The modal tray hides the scrim from screen readers on purpose: Cerrar is their way out.
+      await user.press(screen.getByTestId('start-tray-scrim', { includeHiddenElements: true }));
+      expect(screen.queryByTestId('start-tray')).toBeNull();
+      expect(screen.getByTestId('home-start-session')).toBeOnTheScreen();
+      expect(mockStartSession).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('keeps every tray action at 56dp or more', async () => {
+      mockListRecentSessions.mockResolvedValue([finished]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-recent-sessions');
+      await openTray(user);
+      for (const name of [
+        'Repetir último',
+        'Rutina guardada',
+        'Explorar programas',
+        'Empezar entrenamiento',
+        'Cerrar',
+      ]) {
+        const style = StyleSheet.flatten(screen.getByRole('button', { name }).props.style);
+        expect(style.minHeight).toBeGreaterThanOrEqual(size.touchMin);
+      }
+    });
+
+    it('starts an empty session from Empezar entrenamiento inside the tray', async () => {
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await openTray(user);
+      await user.press(screen.getByTestId('start-tray-start'));
+
+      expect(mockStartSession).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
+    });
+
+    it('describes the last session on Repetir último and repeats it', async () => {
+      mockListRecentSessions.mockResolvedValue([finished]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await screen.findByTestId('today-recent-sessions');
+      await openTray(user);
+
+      expect(screen.getByTestId('start-tray-repeat-meta')).toHaveTextContent(
+        /^Pierna completa · hace \d+ días?$/,
+      );
+      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
+
+      expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
+      expect(mockPush).toHaveBeenCalledWith('/workout/ses-repeat');
+    });
+
+    it('lists the saved routine names on Rutina guardada and starts the chosen one', async () => {
+      mockListRoutines.mockResolvedValue([
+        saved('r-torso', 'Torso A', ['Press banca']),
+        saved('r-full', 'Full Body A', ['Sentadilla trasera']),
+        saved('r-leg', 'Pierna B', ['Prensa 45']),
+      ]);
+      mockListAllExercises.mockResolvedValue([{ id: 'ex-bench', name: 'Press banca' } as Exercise]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await openTray(user);
+      await waitFor(() => {
+        expect(screen.getByTestId('start-tray-saved-meta')).toHaveTextContent(
+          'Torso A · Full Body A · +1',
+        );
+      });
+      await user.press(screen.getByRole('button', { name: 'Rutina guardada' }));
+
+      expect(screen.getByRole('header', { name: 'Rutina guardada' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Iniciar Full Body A' })).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Iniciar Pierna B' })).toBeOnTheScreen();
+      await user.press(screen.getByRole('button', { name: 'Iniciar Torso A' }));
+
+      await waitFor(() => {
+        expect(mockPush).toHaveBeenCalledWith('/workout/ses-new');
+      });
+      expect(mockStartSession).toHaveBeenCalledTimes(1);
+      expect(mockRepositories.session.addExerciseToSession).toHaveBeenCalledWith(
+        'ses-new',
+        'ex-bench',
+      );
+      expect(mockRepositories.session.setRoutine).toHaveBeenCalledWith('ses-new', 'r-torso');
+    });
+
+    it('goes back from the saved routines to the tray options', async () => {
+      mockListRoutines.mockResolvedValue([saved('r-torso', 'Torso A', ['Press banca'])]);
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await openTray(user);
+      await user.press(screen.getByRole('button', { name: 'Rutina guardada' }));
+      await user.press(screen.getByRole('button', { name: 'Volver' }));
+
+      expect(screen.getByRole('header', { name: 'Arrancá' })).toBeOnTheScreen();
+      expect(screen.getByTestId('start-tray-start')).toBeOnTheScreen();
+    });
+
+    it('sends Rutina guardada to Explorar when there is none, instead of an empty list', async () => {
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await openTray(user);
+      expect(screen.getByTestId('start-tray-saved-meta')).toHaveTextContent(
+        'Todavía no guardaste ninguna',
+      );
+      await user.press(screen.getByRole('button', { name: 'Rutina guardada' }));
+
+      expect(mockNavigate).toHaveBeenCalledWith('/explore');
+      expect(screen.queryByTestId('start-tray')).toBeNull();
+    });
+
+    it('opens the Explorar tab from Explorar programas', async () => {
+      const user = userEvent.setup();
+      await render(<TodayScreen />);
+
+      await openTray(user);
+      expect(screen.getByText('Elegí un reparto del catálogo')).toBeOnTheScreen();
+      await user.press(screen.getByRole('button', { name: 'Explorar programas' }));
+
+      expect(mockNavigate).toHaveBeenCalledWith('/explore');
+      expect(screen.queryByTestId('start-tray')).toBeNull();
+      expect(mockStartSession).not.toHaveBeenCalled();
+    });
   });
 });

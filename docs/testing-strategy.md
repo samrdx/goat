@@ -47,7 +47,7 @@ change: update the tests in the same commit, never in a follow-up.
 | Today — brand header | `home-brand` | header |
 | Today — primary CTA | `home-start-session` | button |
 | Today — empty state | `home-empty-state` | text |
-| Tabs — navigation | `tab-home`, `tab-history`, `tab-settings` | tab |
+| Tabs — navigation | `tab-home`, `tab-explore`, `tab-history`, `tab-measures`, `tab-more` | tab |
 | History — empty state | `history-empty-state` | text |
 | Settings — unit row | `settings-unit` | text |
 | Settings — rest timer row | `settings-rest-timer` | text |

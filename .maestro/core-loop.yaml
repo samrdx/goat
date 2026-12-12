@@ -14,6 +14,8 @@ name: core loop — log a set, finish the workout, see it in history
 
 - tapOn:
     id: "home-start-session"
+- tapOn:
+    id: "start-tray-start"
 - extendedWaitUntil:
     visible:
       text: "Entrenamiento"

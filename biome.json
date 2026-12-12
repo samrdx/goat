@@ -13,7 +13,8 @@
       "!.dsh-bundles",
       "!artifacts",
       "!android",
-      "!ios"
+      "!ios",
+      "!design/navigation-v2"
     ]
   },
   "overrides": [

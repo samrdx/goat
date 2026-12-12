@@ -2,6 +2,7 @@ import {
   formatElapsedSince,
   formatElapsedSinceAccessible,
   formatStartedLabel,
+  formatTimeAgo,
   msUntilNextMinuteTick,
 } from '@/features/history/session-format';
 
@@ -118,5 +119,31 @@ describe('msUntilNextMinuteTick', () => {
     expect(msUntilNextMinuteTick(startedAt, startMs + 59 * SEC + 999)).toBe(1);
     expect(msUntilNextMinuteTick(startedAt, startMs + 1 * MIN)).toBe(60_000);
     expect(msUntilNextMinuteTick(startedAt, startMs - 10 * SEC)).toBe(10_000);
+  });
+});
+
+describe('formatTimeAgo', () => {
+  const at = '2026-12-08T18:05:00.000Z';
+  const atMs = Date.parse(at);
+
+  it('says "hace menos de 1 min" under a minute and for a future instant', () => {
+    expect(formatTimeAgo(at, atMs + 59 * SEC)).toBe('hace menos de 1 min');
+    expect(formatTimeAgo(at, atMs - 5 * MIN)).toBe('hace menos de 1 min');
+  });
+
+  it('counts minutes under an hour and hours under a day', () => {
+    expect(formatTimeAgo(at, atMs + 1 * MIN)).toBe('hace 1 min');
+    expect(formatTimeAgo(at, atMs + 59 * MIN)).toBe('hace 59 min');
+    expect(formatTimeAgo(at, atMs + 1 * HOUR)).toBe('hace 1 h');
+    expect(formatTimeAgo(at, atMs + 23 * HOUR + 59 * MIN)).toBe('hace 23 h');
+  });
+
+  it('counts whole days from 24 hours on, singular for one', () => {
+    expect(formatTimeAgo(at, atMs + 1 * DAY)).toBe('hace 1 día');
+    expect(formatTimeAgo(at, atMs + 2 * DAY + 5 * HOUR)).toBe('hace 2 días');
+  });
+
+  it('falls back to an empty string for an unreadable date', () => {
+    expect(formatTimeAgo('nope', atMs)).toBe('');
   });
 });

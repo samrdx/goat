@@ -128,3 +128,19 @@ export function msUntilNextMinuteTick(startedAt: string, nowMs: number = Date.no
   const remainder = ((elapsedMs % MS_PER_MINUTE) + MS_PER_MINUTE) % MS_PER_MINUTE;
   return MS_PER_MINUTE - remainder;
 }
+
+/** `hace 2 días`: how long ago `iso` was, for the last-session hint in the start tray. */
+export function formatTimeAgo(iso: string, nowMs: number = Date.now()): string {
+  const thenMs = Date.parse(iso);
+  if (Number.isNaN(thenMs)) return '';
+  const diffMs = nowMs - thenMs;
+  if (diffMs < MS_PER_MINUTE) return 'hace menos de 1 min';
+
+  const minutes = Math.floor(diffMs / MS_PER_MINUTE);
+  if (minutes < 60) return `hace ${minutes} min`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+
+  return `hace ${countLabel(Math.floor(diffMs / MS_PER_DAY), 'día', 'días')}`;
+}
