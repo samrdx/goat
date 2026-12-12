@@ -1,0 +1,124 @@
+# Weekly plan L–V with targets, supersets, alternatives and timed intervals
+
+The owner's Monday–Friday plan becomes a program in Goat, with Hoy proposing
+the day's routine, prepared target sets, supersets, alternatives and an
+interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
+`feat/weekly-plan` in `goat-pi`), then UI by `agy`, routes and E2E by
+`opencode`. Written by the coordinator on 2026-12-12.
+
+## Specs
+
+- S1 — User request (verbatim): "me gustaria implementar estas rutinas a
+  nuestra app, quiero también que los ejercicios se pueda agregar tiempo de
+  hiit o en caminadora asi podemos medir este tiempo. despues de armar el plan
+  para integrar esto dime que nos queda por terminar, como las fotos de
+  progreso."
+- S2 — The plan (verbatim from the owner, kept as the program content):
+  - Lunes — Torso A (Énfasis Empuje y Espalda): Press de banca plano (barra o
+    mancuernas) 4 x 6-8; Dominadas (o jalón al pecho) 4 x 8-10; Press militar
+    con mancuernas 3 x 8-10; Remo con barra o en polea baja 3 x 10-12; Curl
+    de bíceps con barra superserie con Fondos en paralelas (o extensión en
+    polea) 3 x 10-12 c/u. Finisher HIIT (8 min): 4 rondas de: 40 seg
+    Kettlebell Swings + 20 seg descanso + 40 seg Mountain Climbers
+    (escaladores) + 20 seg descanso.
+  - Martes — Pierna A (Énfasis Cuádriceps): Sentadilla libre (o prensa de
+    piernas) 4 x 6-8; Peso muerto rumano (mancuernas o barra) 3 x 8-10;
+    Zancadas (Lunges) caminando 3 x 10 por pierna; Extensión de cuádriceps en
+    máquina 3 x 12-15; Elevación de talones (gemelos) de pie 4 x 12-15. Core:
+    Plancha abdominal con peso (o RKC Plank) 3 x 45 seg; Elevación de piernas
+    colgado (o en silla romana) 3 x 12-15.
+  - Miércoles — HIIT Metabólico + Hombro Lateral y Brazos (Día sin carga
+    axial pesada para recuperar el sistema nervioso): Elevaciones laterales
+    con mancuernas 4 x 12-15; Face pulls en polea (salud de hombro) 3 x 15;
+    Curl martillo con mancuernas superserie con Press francés 3 x 12 c/u.
+    Circuito Bootcamp (15-18 min): 4 rondas (45 seg trabajo / 15 seg
+    descanso): 1. Burpees (sin impacto excesivo si hay fatiga) 2. Battle Ropes
+    (cuerdas) o Jumping Jacks 3. Kettlebell Goblet Squats (peso
+    ligero/moderado) 4. Push-ups (flexiones).
+  - Jueves — Torso B (Énfasis Tracción y Hipertrofia): Remo con mancuerna a
+    una mano (o remo T) 4 x 8-10; Press inclinado con mancuernas 4 x 8-10;
+    Jalón al pecho agarre neutro/estrecho 3 x 10-12; Aperturas en polea o
+    máquina (Peck Deck) 3 x 12-15; Curl inclinado con mancuernas superserie
+    con Patada de tríceps en polea 3 x 12 c/u. Core: Rueda abdominal (o
+    rollouts con barra) 3 x 10-12; Crunch en polea alta 3 x 15.
+  - Viernes — Pierna B (Énfasis Cadena Posterior): Peso muerto convencional
+    (o con barra hexagonal) 4 x 5-6; Sentadilla búlgara (o Goblet Squat
+    pesado) 3 x 8-10 por pierna; Curl femoral tumbado o sentado 4 x 10-12; Hip
+    Thrust (empuje de cadera) 3 x 10-12; Gemelos sentado 4 x 15. Finisher en
+    Caminadora (10 min): Sprints en inclinación: Inclinación 8-10%, 30 seg a
+    ritmo fuerte (sin llegar al descontrol) + 30 seg caminando suave (10
+    rondas).
+- S3 — Owner decisions (verbatim, chosen options):
+  - "Programa propio + plan semanal (Recomendado)": "Un programa «Mi plan
+    L–V» con sus 5 días, y Hoy te propone la rutina del día según el día de
+    la semana (lunes → Torso A…). Podés cambiarla igual." Preview: "Hoy ·
+    Lunes / Toca: Torso A (Empuje y Espalda) / [Empezar Torso A] / Bandeja
+    Arrancá → también Repetir último, Rutina guardada…".
+  - "Guardarlos y que «Completa» exija todas las series": "Igual que arriba,
+    pero el día sólo queda completo si hacés todas las series objetivo." (the
+    prepared rows: "Al empezar Torso A ya aparecen 4 filas en Press de banca
+    con el objetivo «6–8 reps»; registrás el peso y las reps reales.")
+  - "Temporizador de intervalos en la app (Recomendado)": "Configurás rondas
+    y trabajo/descanso (ej. 4 × 40 s / 20 s); la app cuenta con vibración y
+    aviso, y al terminar guarda la duración total y las rondas. Sirve también
+    para la plancha (45 s)." Preview: "FINISHER HIIT / Ronda 2/4 · TRABAJO /
+    00:27 / Kettlebell Swings → sigue Mountain Climbers / [Pausa] [Saltar]".
+  - "Superserie agrupada + alternativa elegible (Recomendado)": "Los dos
+    ejercicios de la superserie aparecen unidos y se alternan; en las
+    alternativas elegís cuál hiciste y cuenta igual para «Completa»."
+- S4 — Data model (pi): a routine exercise carries its target (sets count,
+  reps range or seconds per set, "por pierna" flag), an optional superset
+  group and optional alternative exercise names; a routine can carry timed
+  blocks (rounds, ordered work intervals with exercise and seconds, rest
+  seconds); a logged set can be a timed set (duration in seconds, optional
+  rounds) without weight or reps, and history/PRs/volume ignore it cleanly; a
+  weekly plan maps weekday → routine id. All changes are additive or a safe
+  table rebuild with tests on a database created by `main`; backup v4 keeps
+  importing v1–v3.
+- S5 — Catalogue (pi): every exercise of S2 exists by exact name or explicit
+  alias (missing ones appended at the end of the seed, which reaches existing
+  databases on start); timed exercises are marked as such; photos mapped
+  where free-exercise-db has them.
+- S6 — «Completa» (pi + agy): a day is completed when a session started from
+  a routine has every target set logged for every routine exercise (an
+  alternative counts for its exercise, a superset counts per exercise), and
+  every timed block of the routine was finished with the timer.
+- S7 — UI (agy): Hoy shows «Toca: <rutina del día>» with a start button for
+  the weekday's routine (changeable); starting a routine prepares the target
+  rows with their target shown («6–8 reps», «45 s»); supersets are grouped;
+  alternatives are chosen in place; an interval timer screen runs rounds of
+  work/rest with haptics and a sound/notification, pause and skip, and saves
+  the duration and rounds as timed sets. Respect `AGENTS.md` §7 (the set row
+  is full; targets go in the exercise header or a second line).
+- S8 — Proof: tests first for every rule; migration and backup tests on a
+  database created by `main`; flow tests for a full Monday (strength +
+  superset + alternative + HIIT finisher) reaching «Completa» and for a
+  partial day staying «Fui»; Maestro flow; `npm run verify` green; captures.
+
+## Tasks
+
+| ID | Linked | Route | Work | Commit |
+|---|---|---|---|---|
+| T1 | S4, S8 | pi (`goat-pi`, Risk: item 1, own commit) | Targets, supersets, alternatives, timed blocks and timed sets, weekly plan; migrations + backup v4; tests first | — |
+| T2 | S5, S8 | pi | Catalogue additions and aliases for every S2 exercise; timed kind | — |
+| T3 | S6, S8 | pi | «Completa» rule with targets, alternatives and timed blocks | — |
+| T4 | S2, S7, S8 | agy | «Mi plan L–V» content, Hoy «Toca: …», prepared target rows, supersets, alternatives | — |
+| T5 | S3, S7, S8 | agy | Interval timer (rounds, haptics, notification) saving timed sets | — |
+| T6 | S8 | opencode | Routes if needed, Maestro flow for a full Monday | — |
+| T7 | S8 | coordinator | Verifier + native review for T1, integration, PR chain | — |
+
+## Log
+
+- L1 — 2026-12-12, user request and plan: see S1-S2.
+- L2 — 2026-12-12, user decisions: see S3.
+- L3 — 2026-12-12, coordinator exploration (main `d7aa670`): 60 seed
+  exercises with no kind; about 20 exercises of S2 missing or under another
+  name (Kettlebell Swings, Mountain Climbers, Burpees, Battle Ropes, Jumping
+  Jacks, Push-ups, treadmill, variants like "Press militar con mancuernas",
+  "Face pulls", "Crunch en polea alta"); new seed rows reach existing
+  databases on start if appended at the end (ids `seed_NNN` by index).
+  `sets.weight_kg` and `sets.reps` are NOT NULL, so timed sets need a table
+  rebuild or a separate table. Routines store only `exerciseNames`;
+  `applyRoutineToActiveSession` creates no sets; the workout draft is
+  `20 kg × 8`. No interval timer exists (the rest timer's deadline logic can
+  be reused). No weekday routine exists. Backup is v3.
