@@ -703,7 +703,8 @@ describe('TodayScreen', () => {
 
       const recent = await screen.findByTestId('today-recent-sessions');
       expect(within(recent).queryByTestId('today-recent-session-ses-empty')).toBeNull();
-      await user.press(screen.getByRole('button', { name: 'Repetir último' }));
+      const tray = await openTray(user);
+      await user.press(within(tray).getByRole('button', { name: /Repetir último/ }));
 
       expect(mockRepeatSession).toHaveBeenCalledTimes(1);
       expect(mockRepeatSession).toHaveBeenCalledWith('ses-finished');
@@ -716,10 +717,10 @@ describe('TodayScreen', () => {
           finishedAt: '2026-10-22T10:01:00.000Z',
         }),
       ]);
+      const user = userEvent.setup();
       await render(<TodayScreen />);
-
-      await screen.findByRole('button', { name: 'Empezar entrenamiento' });
-      expect(screen.queryByRole('button', { name: 'Repetir último' })).toBeNull();
+      const tray = await openTray(user);
+      expect(within(tray).queryByRole('button', { name: /Repetir último/ })).toBeNull();
       expect(screen.queryByTestId('today-recent-sessions')).toBeNull();
     });
 
