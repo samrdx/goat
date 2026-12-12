@@ -40,8 +40,8 @@ coordinator on 2026-12-11.
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S2, S6 | pi (`goat-pi`, branch `fix/repeat-routine`) | `repeatSession` copies `routineId`; repository test first | `ae81e37` |
-| T2 | S3, S5, S6 | agy (`goat-agy`, after T1 merges) | End-to-end flow test in Jest and rename from Recientes | — |
-| T3 | S4 | opencode (`goat-opencode`, after the navigation design branch is done) | Maestro flow for the completed streak | — |
+| T2 | S3, S5, S6 | coordinator worker on `feat/navigation-v2` | End-to-end flow test in Jest and rename from Recientes | `9d14c22` |
+| T3 | S4 | coordinator worker on `feat/navigation-v2` | Maestro flow for the completed streak | `9d14c22` |
 
 Rules: read `AGENTS.md` and this file up to `## Log`; one Conventional Commit
 per task in English with its tests; fill the Commit column; do not push or
@@ -68,3 +68,16 @@ open a PR; report which `S#` each commit covers.
   coordinator as `ae81e37`. RED: 2 of 3 failed (repeat gave `routineId` null;
   the repeated routine day was `attended`), the null-source case already
   passed. GREEN 3/3; `npm run verify` 58 suites / 464 tests.
+- L5 — 2026-12-11, coordinator: T2 and T3 done on the integration branch
+  `feat/navigation-v2` by a subagent, committed as `9d14c22`. S3 drives the
+  real `WorkoutScreen` and `TodayScreen` with the real provider and
+  repositories on the in-memory database (only `@/data/client`, router,
+  device feedback and time mocked): catalogue day, saved routine from the
+  tray, «Repetir último» (Monday session repeated on Wednesday) and one
+  exercise without a set (warning, «Terminar igual», «fuiste»). The flow
+  tests passed on arrival because T1 was merged; the repeat test was proven to
+  catch a regression by temporarily forcing `routineId: null` (it failed),
+  then restored. S5: 5 RED then GREEN; the menu is the same sheet as open
+  sessions, so it also offers «Eliminar entrenamiento», like Historial.
+  Maestro `.maestro/streak-completed.yaml` written, run by the coordinator.
+  `npm run verify` 67 suites / 578 tests.
