@@ -485,7 +485,8 @@ export function createSessionRepository(db: Database): SessionRepository {
         startedAt: new Date().toISOString(),
         finishedAt: null,
         notes: null,
-        routineId: null,
+        // Keep the routine so the week streak can mark the repeat completed.
+        routineId: source.routineId,
       };
 
       await inTransaction(db, async (tx) => {
