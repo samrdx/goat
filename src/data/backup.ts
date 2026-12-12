@@ -1,6 +1,7 @@
 import type { Database } from '@/data/db';
 import { migrate } from '@/data/db';
 import {
+  bodyWeights,
   exercises,
   personalRecords,
   savedRoutines,
@@ -9,6 +10,7 @@ import {
   sets,
   settings,
 } from '@/data/schema';
+import { isValidBodyWeightKg, isValidDay } from '@/domain/body-weight';
 
 /**
  * Whole-database backup.
@@ -20,9 +22,10 @@ import {
 
 /**
  * Version 2 adds `sessions.routineId`. A version 1 file has no such key and its
- * sessions import with a null routine.
+ * sessions import with a null routine. Version 3 adds `bodyWeights`; older
+ * files have none and import with no weights.
  */
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 export interface BackupFile {
   app: 'goat';
@@ -37,6 +40,8 @@ export interface BackupFile {
     settings: unknown[];
     /** Absent in files exported before saved routines were persisted. */
     savedRoutines?: unknown[];
+    /** Absent in files exported before body weight existed (versions 1 and 2). */
+    bodyWeights?: unknown[];
   };
 }
 
@@ -49,6 +54,7 @@ export async function buildBackup(db: Database): Promise<BackupFile> {
     recordRows,
     settingRows,
     savedRoutineRows,
+    bodyWeightRows,
   ] = await Promise.all([
     db.select().from(exercises),
     db.select().from(sessions),
@@ -57,6 +63,7 @@ export async function buildBackup(db: Database): Promise<BackupFile> {
     db.select().from(personalRecords),
     db.select().from(settings),
     db.select().from(savedRoutines),
+    db.select().from(bodyWeights),
   ]);
 
   return {
@@ -71,6 +78,7 @@ export async function buildBackup(db: Database): Promise<BackupFile> {
       personalRecords: recordRows,
       settings: settingRows,
       savedRoutines: savedRoutineRows,
+      bodyWeights: bodyWeightRows,
     },
   };
 }
@@ -89,6 +97,25 @@ export function parseBackup(raw: string): BackupFile {
   return parsed;
 }
 
+function assertValidBodyWeights(rows: readonly unknown[]): void {
+  const days = new Set<string>();
+  for (const row of rows) {
+    const candidate = row as { day?: unknown; weightKg?: unknown };
+    const day = candidate.day;
+    const weightKg = candidate.weightKg;
+    if (
+      typeof day !== 'string' ||
+      !isValidDay(day) ||
+      typeof weightKg !== 'number' ||
+      !isValidBodyWeightKg(weightKg) ||
+      days.has(day)
+    ) {
+      throw new Error('El respaldo tiene un peso corporal inválido.');
+    }
+    days.add(day);
+  }
+}
+
 /**
  * Replaces the database contents with the backup.
  *
@@ -101,6 +128,11 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   const tables = backup.tables;
   // Additive since version 1: an older file simply has no saved routines.
   const savedRoutineRows = tables.savedRoutines ?? [];
+  // Additive since version 3: an older file simply has no body weights.
+  const bodyWeightRows = tables.bodyWeights ?? [];
+  // Same rules as recording a weight by hand, checked before anything is
+  // deleted so a bad file leaves the current data untouched.
+  assertValidBodyWeights(bodyWeightRows);
 
   // Children first, then parents, to respect foreign keys.
   await db.delete(personalRecords);
@@ -110,6 +142,7 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   await db.delete(exercises);
   await db.delete(settings);
   await db.delete(savedRoutines);
+  await db.delete(bodyWeights);
 
   if (tables.exercises.length > 0) {
     await db.insert(exercises).values(tables.exercises as (typeof exercises.$inferInsert)[]);
@@ -137,5 +170,8 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
     await db
       .insert(savedRoutines)
       .values(savedRoutineRows as (typeof savedRoutines.$inferInsert)[]);
+  }
+  if (bodyWeightRows.length > 0) {
+    await db.insert(bodyWeights).values(bodyWeightRows as (typeof bodyWeights.$inferInsert)[]);
   }
 }

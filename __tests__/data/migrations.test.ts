@@ -165,6 +165,58 @@ describe('migrations', () => {
     sqlite.close();
   });
 
+  it('creates body_weights with a unique day on a brand-new database', async () => {
+    const sqlite = new Database(':memory:');
+    const db = drizzle(sqlite, { schema });
+
+    await migrate(db);
+
+    const columns = sqlite.prepare('pragma table_info(body_weights)').all() as {
+      name: string;
+      type: string;
+      notnull: number;
+      pk: number;
+    }[];
+    expect(columns.map((column) => [column.name, column.type, column.notnull, column.pk])).toEqual([
+      ['id', 'TEXT', 1, 1],
+      ['day', 'TEXT', 1, 0],
+      ['weight_kg', 'REAL', 1, 0],
+      ['recorded_at', 'TEXT', 1, 0],
+    ]);
+    const insert = sqlite.prepare(
+      'insert into body_weights (id, day, weight_kg, recorded_at) values (?,?,?,?)',
+    );
+    insert.run('a', '2026-12-11', 80, '2026-12-11T10:00:00.000Z');
+    expect(() => insert.run('b', '2026-12-11', 81, '2026-12-11T11:00:00.000Z')).toThrow(/UNIQUE/i);
+    sqlite.close();
+  });
+
+  it('adds body_weights to a database created without it, touching no other table, twice', async () => {
+    const sqlite = new Database(':memory:');
+    const db = drizzle(sqlite, { schema });
+    await migrate(db);
+    sqlite.exec('DROP TABLE body_weights');
+    sqlite
+      .prepare(
+        'insert into exercises (id, name, primary_muscle, equipment, is_custom, created_at) values (?,?,?,?,?,?)',
+      )
+      .run('ex1', 'Remo', 'back', 'barbell', 1, '2026-10-24T10:00:00.000Z');
+    expect(tableNames(sqlite)).not.toContain('body_weights');
+
+    await migrate(db);
+    sqlite
+      .prepare('insert into body_weights (id, day, weight_kg, recorded_at) values (?,?,?,?)')
+      .run('a', '2026-12-11', 80, '2026-12-11T10:00:00.000Z');
+    await expect(migrate(db)).resolves.toBeUndefined();
+
+    expect(tableNames(sqlite).filter((name) => name === 'body_weights')).toHaveLength(1);
+    expect(sqlite.prepare('select id, day, weight_kg from body_weights').all()).toEqual([
+      { id: 'a', day: '2026-12-11', weight_kg: 80 },
+    ]);
+    expect(sqlite.prepare('select count(*) as total from exercises').get()).toEqual({ total: 1 });
+    sqlite.close();
+  });
+
   it('declares every statement as additive CREATE or INDEX', () => {
     for (const statement of MIGRATIONS) {
       expect(statement.trim().toUpperCase()).toMatch(

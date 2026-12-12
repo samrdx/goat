@@ -108,3 +108,19 @@ export const savedRoutines = sqliteTable('saved_routines', {
   exerciseNames: text('exercise_names').notNull(),
   createdAt: text('created_at').notNull(),
 });
+
+/**
+ * One body weight per local calendar day. `day` is `YYYY-MM-DD` so it sorts
+ * lexicographically and is unique: recording a day again replaces its value.
+ */
+export const bodyWeights = sqliteTable(
+  'body_weights',
+  {
+    id: text('id').primaryKey(),
+    day: text('day').notNull(),
+    /** Kilograms. Never a display unit. */
+    weightKg: real('weight_kg').notNull(),
+    recordedAt: text('recorded_at').notNull(),
+  },
+  (table) => [uniqueIndex('body_weights_day_unique').on(table.day)],
+);
