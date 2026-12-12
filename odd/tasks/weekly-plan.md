@@ -99,7 +99,7 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
-| T1 | S4, S8 | pi (`goat-pi`, Risk: item 1, own commit) | Targets, supersets, alternatives, timed blocks and timed sets, weekly plan; migrations + backup v4; tests first | — |
+| T1 | S4, S8 | pi (`goat-pi`, Risk: item 1, own commit) | Targets, supersets, alternatives, timed blocks and timed sets, weekly plan; migrations + backup v4; tests first | `0e8cafc` |
 | T2 | S5, S8 | pi | Catalogue additions and aliases for every S2 exercise; timed kind | — |
 | T3 | S6, S8 | pi | «Completa» rule with targets, alternatives and timed blocks | — |
 | T4 | S2, S7, S8 | agy | «Mi plan L–V» content, Hoy «Toca: …», prepared target rows, supersets, alternatives | — |
@@ -122,3 +122,14 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   `applyRoutineToActiveSession` creates no sets; the workout draft is
   `20 kg × 8`. No interval timer exists (the rest timer's deadline logic can
   be reused). No weekday routine exists. Backup is v3.
+- L4 — 2026-12-12, coordinator: T1 by a pi subagent, committed as `0e8cafc`.
+  Design: `saved_routines` gains nullable JSON `targets` and
+  `timed_blocks` (old rows read as no program); timed work lives in a new
+  `timed_sets` table (`sets` untouched, so PRs and volume never see it;
+  `SessionExercise.timedSets` hydrated; a session with only timed work
+  counts as logged work for history and abandonment); `weekly_plan`
+  (weekday → routine id) with `routineIdForDate`; backup v4 validates every
+  new row before deleting. RED 48 failures in 8 new suites, then GREEN;
+  migration tested on main's literal schema run twice. `npm run verify` 73
+  suites / 658 tests. Mechanical `timedSets: []` edits in UI test fixtures.
+  Open for T3: the streak still looks only at `sets`.
