@@ -149,7 +149,7 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 | T5 | S3, S7, S8 | agy | Interval timer (rounds, haptics, notification) saving timed sets | `7594861` |
 | T6 | S8 | opencode | Routes if needed, Maestro flow for a full Monday | — |
 | T7 | S8 | coordinator | Verifier + native review for T1, integration, PR chain | — |
-| T8 | S11 | pi (Risk: item 1, own commit) | Session target overrides, «Completa» with effective targets, PRs recomputed when a set is deleted; tests first | — |
+| T8 | S11 | pi (Risk: item 1, own commit) | Session target overrides, «Completa» with effective targets, PRs recomputed when a set is deleted; tests first | `ac501a1` |
 | T9 | S12 | agy | Edit targets during the workout, uncheck sets, save-to-routine prompt, editable copy of «Mi plan L–V», exercise header redesign; tests first, captures | — |
 
 ## Log
@@ -234,3 +234,13 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 - L9 — 2026-12-14, owner tested T4-T5 on the emulator (plan active, «Toca:
   Torso A», «6–8 reps · 0/4 series») and asked for configurable targets,
   unchecking sets and a better exercise header: see S9-S12.
+- L10 — 2026-12-14, coordinator: T8 by a pi subagent (relaunched once after a
+  provider rate limit stopped the first attempt with no edits), committed as
+  `ac501a1`: nullable JSON `sessions.target_overrides`,
+  `setTargetOverride(sessionId, name, target | null)` (validated, unknown
+  session rejects), `WorkoutSession.targetOverrides`, `effectiveTargets`
+  used by the streak, backup v5 validating overrides before deleting. Bug
+  found and fixed: `deleteSet` on a finished session's set cascade-deleted its
+  PR with no fallback; it now rebuilds that exercise's PRs in the same
+  transaction. RED 47 failures in 5 suites plus the PR fallback, then GREEN;
+  `npm run verify` 89 suites / 848 tests.
