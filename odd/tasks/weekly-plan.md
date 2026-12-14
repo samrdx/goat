@@ -102,8 +102,8 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 | T1 | S4, S8 | pi (`goat-pi`, Risk: item 1, own commit) | Targets, supersets, alternatives, timed blocks and timed sets, weekly plan; migrations + backup v4; tests first | `0e8cafc` |
 | T2 | S5, S8 | pi | Catalogue additions and aliases for every S2 exercise; timed kind | `807600f` |
 | T3 | S6, S8 | pi | «Completa» rule with targets, alternatives and timed blocks | `6fa3be2` |
-| T4 | S2, S7, S8 | agy | «Mi plan L–V» content, Hoy «Toca: …», prepared target rows, supersets, alternatives | — |
-| T5 | S3, S7, S8 | agy | Interval timer (rounds, haptics, notification) saving timed sets | — |
+| T4 | S2, S7, S8 | agy | «Mi plan L–V» content, Hoy «Toca: …», prepared target rows, supersets, alternatives | `7594861` |
+| T5 | S3, S7, S8 | agy | Interval timer (rounds, haptics, notification) saving timed sets | `7594861` |
 | T6 | S8 | opencode | Routes if needed, Maestro flow for a full Monday | — |
 | T7 | S8 | coordinator | Verifier + native review for T1, integration, PR chain | — |
 
@@ -168,3 +168,21 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   because the seed skips existing names. Follow-up: the UI may offer the timer
   for routine timed targets regardless of the exercise kind, or a migration
   could mark those names timed.
+- L8 — 2026-12-12, coordinator: T4 and T5 by an agy subagent (relaunched
+  after a Gentle Shell restart interrupted the first attempt with no work),
+  committed as `7594861`. Decisions: the target shows on the exercise header's
+  second line («6–8 reps · 0/4 series»), remaining target rows render as
+  disabled pending `SetRow`s; supersets in a «Superserie» container where
+  the member with fewer logged sets has the turn; «Alternativas ›» opens a
+  sheet that swaps the exercise in place while it has no logged sets; timed
+  blocks show as a card at the end (their exercises hidden, the timed set
+  stored on the first); full-screen interval timer with pause/resume, skip,
+  haptics per phase, end notification (visible alert on web), and an early
+  close asking Seguir / Guardar parcial / Descartar; timed targets offer the
+  timer regardless of exercise kind; «Usar como plan semanal» replaces the
+  whole week (Saturday and Sunday cleared); Hoy shows «Toca: <rutina>» with
+  «Empezar <rutina>». S8 flows (full Monday «Completa», one missing target set
+  «Fui») pass through the real screens. `npm run verify` 87 suites / 797
+  tests (subagent). Gaps: a timed-kind exercise added by hand (not a routine
+  target) still uses weight × reps; «Battle ropes o Jumping jacks» kept as
+  Battle ropes (intervals have no alternatives).
