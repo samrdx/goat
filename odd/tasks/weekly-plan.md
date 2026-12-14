@@ -100,8 +100,8 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 | ID | Linked | Route | Work | Commit |
 |---|---|---|---|---|
 | T1 | S4, S8 | pi (`goat-pi`, Risk: item 1, own commit) | Targets, supersets, alternatives, timed blocks and timed sets, weekly plan; migrations + backup v4; tests first | `0e8cafc` |
-| T2 | S5, S8 | pi | Catalogue additions and aliases for every S2 exercise; timed kind | — |
-| T3 | S6, S8 | pi | «Completa» rule with targets, alternatives and timed blocks | — |
+| T2 | S5, S8 | pi | Catalogue additions and aliases for every S2 exercise; timed kind | `807600f` |
+| T3 | S6, S8 | pi | «Completa» rule with targets, alternatives and timed blocks | `6fa3be2` |
 | T4 | S2, S7, S8 | agy | «Mi plan L–V» content, Hoy «Toca: …», prepared target rows, supersets, alternatives | — |
 | T5 | S3, S7, S8 | agy | Interval timer (rounds, haptics, notification) saving timed sets | — |
 | T6 | S8 | opencode | Routes if needed, Maestro flow for a full Monday | — |
@@ -144,3 +144,20 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   removing a non-last set a number repeats; no unique index) and
   R3-abandoned-merge-untested (mixed strength + timed session where the
   strength set is newer is not tested).
+- L6 — 2026-12-12, coordinator: pi subagent, committed by the coordinator.
+  Review advisories fixed in `00c5da8` (timed sets numbered max+1, RED
+  first; mixed abandoned-session coverage). T2 `807600f`: 17 seed rows
+  appended (`seed_061`-`seed_077`; 8 timed: Kettlebell swing, Mountain
+  climbers, Burpees, Battle ropes, Jumping jacks, Caminadora, Plancha con
+  peso, Plancha RKC), additive `exercises.kind` default `strength`,
+  `PLAN_EXERCISE_ALIASES` from the plan wording to catalogue names (tested),
+  backup validates `kind`; existing rows untouched (tested on a main
+  database); kettlebell and battle ropes use equipment `other`; the old
+  «Plancha» stays strength and the treadmill uses `quads`. T3 `6fa3be2`:
+  with targets, each target needs its working sets (warm-ups excluded; an
+  alternative fills its target; superset members count separately); timed
+  targets count timed sets without a block; a timed block is finished by a
+  timed set with its block name and rounds ≥ block rounds or duration ≥
+  rounds × (work + rest per interval) (480 s for Monday's HIIT); routines
+  without targets keep one set per exercise; timed-only days are attended.
+  `npm run verify` 75 suites / 688 tests (subagent).
