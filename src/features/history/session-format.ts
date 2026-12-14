@@ -1,5 +1,5 @@
 import { sessionDurationMinutes } from '@/domain/session';
-import type { WorkoutSession, WorkoutSet } from '@/domain/types';
+import type { TimedSet, WorkoutSession, WorkoutSet } from '@/domain/types';
 
 export function sessionSets(session: WorkoutSession): WorkoutSet[] {
   return session.exercises.flatMap((exercise) => exercise.sets);
@@ -35,8 +35,37 @@ export function exerciseCountLabel(session: WorkoutSession): string {
   return countLabel(session.exercises.length, 'ejercicio', 'ejercicios');
 }
 
+/** True when the session has at least one logged set, weighted or timed. */
+export function sessionHasWork(session: WorkoutSession): boolean {
+  return sessionSetCount(session) > 0;
+}
+
+/** Logged sets of a session, weighted and timed: what «N series» counts. */
+export function sessionSetCount(session: WorkoutSession): number {
+  return session.exercises.reduce(
+    (total, exercise) => total + exercise.sets.length + exercise.timedSets.length,
+    0,
+  );
+}
+
 export function setCountLabel(session: WorkoutSession): string {
-  return countLabel(sessionSets(session).length, 'serie', 'series');
+  return countLabel(sessionSetCount(session), 'serie', 'series');
+}
+
+/** `45 s` under a minute, `m:ss` from a minute on (`8:00`). */
+export function formatTimedDuration(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  if (whole < 60) return `${whole} s`;
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+/** `Finisher HIIT · 4 rondas · 8:00`, or `45 s` for a single effort. */
+export function timedSetLabel(set: TimedSet): string {
+  const parts: string[] = [];
+  if (set.blockName) parts.push(set.blockName);
+  if (set.rounds !== null) parts.push(countLabel(set.rounds, 'ronda', 'rondas'));
+  parts.push(formatTimedDuration(set.durationSeconds));
+  return parts.join(' · ');
 }
 
 const MS_PER_MINUTE = 60_000;

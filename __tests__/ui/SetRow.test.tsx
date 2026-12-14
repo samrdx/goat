@@ -2,6 +2,44 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { SetRow } from '@/ui/components';
 import { color, font, fontSize, size } from '@/ui/theme';
 
+describe('SetRow disabled (a target row that is not next)', () => {
+  it('shows a pending row that cannot be pressed and says so', async () => {
+    const onToggleComplete = jest.fn();
+    const onPressWeight = jest.fn();
+    await render(
+      <SetRow
+        setNumber={3}
+        weightKg={20}
+        reps={8}
+        status="pending"
+        disabled
+        onToggleComplete={onToggleComplete}
+        onPressWeight={onPressWeight}
+      />,
+    );
+
+    const check = screen.getByRole('checkbox', { name: 'Serie 3 pendiente' });
+    expect(check).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: 'Completar serie 3' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Peso serie 3: 20 kg' })).toBeDisabled();
+
+    await fireEvent.press(check);
+    await fireEvent.press(screen.getByRole('button', { name: 'Peso serie 3: 20 kg' }));
+    expect(onToggleComplete).not.toHaveBeenCalled();
+    expect(onPressWeight).not.toHaveBeenCalled();
+  });
+
+  it('keeps the row full: 64 px high with 56 px controls, as AGENTS.md §7 asks', async () => {
+    await render(<SetRow setNumber={3} weightKg={20} reps={8} status="pending" disabled />);
+
+    expect(screen.getByTestId('set-row')).toHaveStyle({ height: size.setRow });
+    expect(screen.getByRole('checkbox', { name: 'Serie 3 pendiente' })).toHaveStyle({
+      minWidth: size.touchMin,
+      minHeight: size.touchMin,
+    });
+  });
+});
+
 describe('SetRow', () => {
   it('renders minimum required props with 64px height, >=56px controls, tabular-nums, and S8 testIDs', async () => {
     const onToggleComplete = jest.fn();

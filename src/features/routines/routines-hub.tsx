@@ -5,12 +5,16 @@ import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { useDatabase } from '@/data/provider';
 import type { SavedRoutine } from '@/domain/routine';
+import type { Weekday, WeeklyPlan } from '@/domain/weekly-plan';
 import { ExploreProgramsModal } from '@/features/routines/explore-programs-modal';
 import type { RoutineTemplate, TrainingProgram } from '@/features/routines/routines-data';
 import { TRAINING_PROGRAMS } from '@/features/routines/routines-data';
+import { appAlert } from '@/ui/app-alert';
 import { SearchIcon } from '@/ui/components';
 import { decorativeSvg } from '@/ui/svg-a11y';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+
+const ALL_WEEKDAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
 
 const QUICK_BUILDER_EXERCISES: readonly string[] = [
   'Press banca',
@@ -224,6 +228,45 @@ export function RoutinesHub({
     }
   };
 
+  const [weeklyPlan, setWeeklyPlan] = useState<WeeklyPlan>({});
+
+  useEffect(() => {
+    if (status !== 'ready' || !repositories) return;
+    let cancelled = false;
+    // The plan is extra: without it Explorar only loses the «plan semanal» marker.
+    void Promise.resolve()
+      .then(() => repositories.weeklyPlan.get())
+      .then((stored) => {
+        if (!cancelled) setWeeklyPlan(stored);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [status, repositories]);
+
+  const weeklyPlanProgramId =
+    programs.find(
+      (program) =>
+        program.weeklyPlan !== undefined &&
+        ALL_WEEKDAYS.every((weekday) => program.weeklyPlan?.[weekday] === weeklyPlan[weekday]),
+    )?.id ?? null;
+
+  const handleUseAsWeeklyPlan = async (program: TrainingProgram) => {
+    if (isSaveDisabled || !program.weeklyPlan) return;
+    try {
+      // The program replaces the whole week: days it leaves out are cleared.
+      for (const weekday of ALL_WEEKDAYS) {
+        const routineId = program.weeklyPlan[weekday];
+        if (routineId) await repositories.weeklyPlan.set(weekday, routineId);
+        else await repositories.weeklyPlan.clear(weekday);
+      }
+      if (isMountedRef.current) setWeeklyPlan({ ...program.weeklyPlan });
+    } catch {
+      appAlert.alert('No se pudo guardar el plan semanal', 'Volvé a intentarlo.');
+    }
+  };
+
   const handleStartFromExplore = (routine: RoutineTemplate) => {
     setExploreVisible(false);
     onStartRoutine(routine);
@@ -420,6 +463,9 @@ export function RoutinesHub({
         onClose={() => setExploreVisible(false)}
         onStartRoutine={handleStartFromExplore}
         onSaveRoutine={(routine) => void handleSaveFromExplore(routine)}
+        onUseAsWeeklyPlan={(program) => void handleUseAsWeeklyPlan(program)}
+        weeklyPlanProgramId={weeklyPlanProgramId}
+        weeklyPlanDisabled={isSaveDisabled}
       />
 
       {/* Nueva rutina modal */}

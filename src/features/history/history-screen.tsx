@@ -17,8 +17,10 @@ import {
   exerciseCountLabel,
   formatSessionDate,
   formatSessionDuration,
+  sessionHasWork,
   sessionSets,
   setCountLabel,
+  timedSetLabel,
 } from './session-format';
 
 const SESSION_LIMIT = 20;
@@ -48,7 +50,7 @@ export function HistoryScreen() {
         ]);
         if (isCancelled()) return;
         setOpenSessions(open);
-        setSessions(loadedSessions.filter((session) => sessionSets(session).length > 0));
+        setSessions(loadedSessions.filter(sessionHasWork));
         setRecords(loadedRecords);
         setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
       } catch {
@@ -244,6 +246,15 @@ export function HistoryScreen() {
                                   testID={`history-session-set-${set.id}`}
                                 >
                                   {set.weightKg} kg × {set.reps}
+                                </Text>
+                              ))}
+                              {exercise.timedSets.map((set) => (
+                                <Text
+                                  key={set.id}
+                                  style={styles.detailSetText}
+                                  testID={`history-session-timed-set-${set.id}`}
+                                >
+                                  {timedSetLabel(set)}
                                 </Text>
                               ))}
                             </View>

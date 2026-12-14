@@ -126,6 +126,11 @@ export interface ExploreProgramsModalProps {
   onClose: () => void;
   onStartRoutine: (routine: RoutineTemplate) => void;
   onSaveRoutine: (routine: RoutineTemplate) => void;
+  /** Sets a program with fixed days as the weekly plan; the button only shows when given. */
+  onUseAsWeeklyPlan?: (program: TrainingProgram) => void;
+  /** The program whose days are the stored weekly plan, or null. */
+  weeklyPlanProgramId?: string | null;
+  weeklyPlanDisabled?: boolean;
 }
 
 export function ExploreProgramsModal({
@@ -136,6 +141,9 @@ export function ExploreProgramsModal({
   onClose,
   onStartRoutine,
   onSaveRoutine,
+  onUseAsWeeklyPlan,
+  weeklyPlanProgramId = null,
+  weeklyPlanDisabled = false,
 }: ExploreProgramsModalProps) {
   const [selectedLevel, setSelectedLevel] = useState<ProgramLevel | 'all'>('all');
   const [selectedGoal, setSelectedGoal] = useState<ProgramGoal | 'all'>('all');
@@ -322,6 +330,33 @@ export function ExploreProgramsModal({
                       style={styles.routinesDrawer}
                       testID={`explore-program-routines-${program.id}`}
                     >
+                      {program.weeklyPlan && onUseAsWeeklyPlan ? (
+                        weeklyPlanProgramId === program.id ? (
+                          <View
+                            accessibilityLabel={`${program.title} es tu plan semanal`}
+                            testID={`explore-weekly-plan-active-${program.id}`}
+                            style={styles.planActive}
+                          >
+                            <Text style={styles.planActiveText}>Plan semanal activo</Text>
+                          </View>
+                        ) : (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Usar ${program.title} como plan semanal`}
+                            accessibilityState={{ disabled: weeklyPlanDisabled }}
+                            disabled={weeklyPlanDisabled}
+                            testID={`explore-use-weekly-plan-${program.id}`}
+                            onPress={() => onUseAsWeeklyPlan(program)}
+                            style={({ pressed }) => [
+                              styles.primaryRoutineBtn,
+                              styles.planButton,
+                              pressed ? styles.primaryRoutineBtnPressed : null,
+                            ]}
+                          >
+                            <Text style={styles.primaryRoutineBtnText}>Usar como plan semanal</Text>
+                          </Pressable>
+                        )
+                      ) : null}
                       {program.routines.map((routine) => {
                         const isSaved = savedRoutineIds.has(routine.id);
                         return (
@@ -712,6 +747,23 @@ const styles = StyleSheet.create({
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
     color: color.bg,
+  },
+  planButton: { flex: 0 },
+  planActive: {
+    minHeight: size.touchMin,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.accent,
+    backgroundColor: color.accentSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.sm,
+  },
+  planActiveText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
   },
   showAllButton: {
     minHeight: size.touchMin,

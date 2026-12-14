@@ -2,10 +2,12 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useDatabase } from '@/data/provider';
+import { type Repositories, useDatabase } from '@/data/provider';
 import { normalizeExerciseKey } from '@/domain/exercise-name';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
-import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import type { SavedRoutine, TimedBlock } from '@/domain/routine';
+import type { SessionExercise, TimedSet, WorkoutSession, WorkoutSet } from '@/domain/types';
+import { formatTimedDuration } from '@/features/history/session-format';
 import {
   applyRoutineToActiveSession,
   CATALOGUE_ROUTINES,
@@ -13,13 +15,26 @@ import {
 } from '@/features/routines/routines-data';
 import { RoutinesHub } from '@/features/routines/routines-hub';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
-import { Button, Card, RestTimer, SetRow, ValueSheet } from '@/ui/components';
+import { Button, Card, RestTimer, SetRow, TimedSetRow, ValueSheet } from '@/ui/components';
 import { formatRestSeconds } from '@/ui/components/RestTimer';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
+import { AlternativesSheet } from './alternatives-sheet';
 import { ExerciseNoteSheet } from './exercise-note-sheet';
 import { confirmSetFeedback, restFinishedFeedback } from './gym-feedback';
+import { type IntervalPlan, planForBlock, planForTarget } from './interval-run';
+import { type IntervalResult, IntervalTimer } from './interval-timer';
 import { useKeepAwake } from './keep-awake';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
+import {
+  blockExerciseNames,
+  findFinishedBlockSet,
+  formatTarget,
+  loggedTargetSets,
+  matchTargets,
+  missingPlanItems,
+  type TargetMatch,
+} from './routine-targets';
+import { TimedBlockCard } from './timed-block-card';
 
 interface Draft {
   weightKg: number;
@@ -43,6 +58,37 @@ type EditingState =
 
 function draftFrom(set: WorkoutSet | undefined): Draft {
   return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8, isWarmup: false };
+}
+
+/** What the open interval timer is for: a routine's timed block or one timed target set. */
+type TimerRequest =
+  | { kind: 'block'; block: TimedBlock; plan: IntervalPlan }
+  | { kind: 'target'; sessionExerciseId: string; plan: IntervalPlan };
+
+/** What the workout shows for the routine: the exercises in order, supersets folded together. */
+type ListEntry =
+  | { kind: 'exercise'; exercise: SessionExercise }
+  | { kind: 'superset'; group: string; exercises: SessionExercise[] };
+
+/** Looks a routine up in the catalogue first, then in the lifter's saved ones; null when unknown or unreadable. */
+async function findRoutine(
+  repositories: Repositories,
+  routineId: string | null | undefined,
+): Promise<SavedRoutine | null> {
+  if (!routineId) return null;
+  const fromCatalogue = CATALOGUE_ROUTINES.find((candidate) => candidate.id === routineId);
+  if (fromCatalogue) return fromCatalogue;
+  try {
+    const saved = await repositories.routine.list();
+    return saved.find((candidate) => candidate.id === routineId) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Set numbers of the target rows shown after the next one: `next + 1` ... `next + count`. */
+function aheadNumbers(next: number, count: number): number[] {
+  return Array.from({ length: count }, (_, offset) => next + 1 + offset);
 }
 
 function WorkoutKeepAwake() {
@@ -71,6 +117,12 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
   const [restNotificationId, setRestNotificationId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [showRoutinesPanel, setShowRoutinesPanel] = useState(false);
+  const [routine, setRoutine] = useState<SavedRoutine | null>(null);
+  const [timer, setTimer] = useState<TimerRequest | null>(null);
+  const [swapping, setSwapping] = useState<{
+    exercise: SessionExercise;
+    options: string[];
+  } | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -110,6 +162,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     const active = loaded && loaded.finishedAt === null ? loaded : null;
     setSession(active);
     if (!active) return;
+    setRoutine(await findRoutine(repositories, active.routineId));
 
     const last: Record<string, WorkoutSet[]> = {};
     for (const exercise of active.exercises) {
@@ -161,7 +214,11 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
       return;
     }
     updateDraft(exercise.id, { isWarmup: false });
+    startRest();
+    await load();
+  };
 
+  const startRest = () => {
     // The countdown is derived from a wall-clock deadline, so it stays correct
     // after the app is backgrounded or the JS timer is throttled. The OS
     // notification is scheduled afterwards and never blocks the timer.
@@ -174,8 +231,6 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
       const id = await scheduleRestFinished(restSeconds);
       setRestNotificationId(id);
     })();
-
-    await load();
   };
 
   const stopRest = async (rescheduleForSeconds?: number) => {
@@ -223,18 +278,26 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
   };
 
   /**
-   * Names of the session routine's exercises that have no logged set, in routine
-   * order. Empty when the session has no routine, the routine no longer exists or
-   * cannot be read: a lookup failure must never keep the lifter from finishing.
+   * What the session's routine still asks for. A routine with targets or timed
+   * blocks lists each target's missing sets and each unfinished block; one without
+   * lists the exercises that have no logged set, in routine order. Empty when the
+   * session has no routine, the routine no longer exists or cannot be read: a
+   * lookup failure must never keep the lifter from finishing.
    */
-  const routineExercisesWithoutSets = async (current: WorkoutSession): Promise<string[]> => {
-    if (!repositories || current.routineId === null) return [];
+  const unfinishedRoutineItems = async (
+    current: WorkoutSession,
+  ): Promise<{ heading: string; items: string[] }> => {
+    const nothing = { heading: '', items: [] };
+    if (!repositories || current.routineId === null) return nothing;
     try {
-      const saved = await repositories.routine.list();
-      const routine = [...CATALOGUE_ROUTINES, ...saved].find(
-        (candidate) => candidate.id === current.routineId,
-      );
-      if (!routine) return [];
+      const found =
+        routine?.id === current.routineId
+          ? routine
+          : await findRoutine(repositories, current.routineId);
+      if (!found) return nothing;
+      if (found.targets?.length || found.timedBlocks?.length) {
+        return { heading: 'Te falta completar:', items: missingPlanItems(found, current, names) };
+      }
       const trained = new Set<string>();
       for (const exercise of current.exercises) {
         const name = names[exercise.exerciseId];
@@ -242,24 +305,29 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
           trained.add(normalizeExerciseKey(name));
         }
       }
-      return routine.exerciseNames.filter((name) => !trained.has(normalizeExerciseKey(name)));
+      return {
+        heading: 'Te faltan series en:',
+        items: found.exerciseNames.filter((name) => !trained.has(normalizeExerciseKey(name))),
+      };
     } catch {
-      return [];
+      return nothing;
     }
   };
 
   const requestFinish = async () => {
     if (!session) return;
-    const hasSets = session.exercises.some((exercise) => exercise.sets.length > 0);
-    const missing = hasSets ? await routineExercisesWithoutSets(session) : [];
-    if (hasSets && missing.length === 0) {
+    const hasSets = session.exercises.some(
+      (exercise) => exercise.sets.length > 0 || exercise.timedSets.length > 0,
+    );
+    const unfinished = hasSets ? await unfinishedRoutineItems(session) : { heading: '', items: [] };
+    if (hasSets && unfinished.items.length === 0) {
       await finish();
       return;
     }
     appAlert.alert(
       'Terminar entrenamiento',
       hasSets
-        ? `Te faltan series en:\n${missing.map((name) => `· ${name}`).join('\n')}`
+        ? `${unfinished.heading}\n${unfinished.items.map((name) => `· ${name}`).join('\n')}`
         : 'Esta sesión no tiene series: no va a aparecer en Historial ni en la racha',
       [
         { text: 'Volver a registrar', style: 'cancel' },
@@ -323,8 +391,159 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
 
   const completedSetsCount = useMemo(() => {
     if (!session) return 0;
-    return session.exercises.reduce((sum, exercise) => sum + exercise.sets.length, 0);
+    return session.exercises.reduce(
+      (sum, exercise) => sum + exercise.sets.length + exercise.timedSets.length,
+      0,
+    );
   }, [session]);
+
+  /**
+   * What the routine adds to the list: which exercise fills which target, the
+   * exercises in routine order with the timed blocks' own ones left out (the
+   * block card runs them), and supersets folded into one entry.
+   */
+  const plan = useMemo(() => {
+    const exercises = session?.exercises ?? [];
+    const targets = routine?.targets ?? [];
+    const blocks = routine?.timedBlocks ?? [];
+    const matches =
+      targets.length > 0 ? matchTargets(targets, exercises, names) : new Map<string, TargetMatch>();
+    const blockNames = blockExerciseNames(blocks);
+    const visible = exercises.filter(
+      (exercise) =>
+        matches.has(exercise.id) ||
+        exercise.sets.length > 0 ||
+        !blockNames.has(normalizeExerciseKey(names[exercise.exerciseId] ?? '')),
+    );
+    const ordered =
+      matches.size === 0
+        ? visible
+        : visible
+            .map((exercise, position) => ({
+              exercise,
+              rank: matches.get(exercise.id)?.index ?? targets.length + position,
+            }))
+            .sort((first, second) => first.rank - second.rank)
+            .map((item) => item.exercise);
+
+    const entries: ListEntry[] = [];
+    const folded = new Set<string>();
+    for (const exercise of ordered) {
+      const group = matches.get(exercise.id)?.target.supersetGroup ?? null;
+      if (group === null) {
+        entries.push({ kind: 'exercise', exercise });
+      } else if (!folded.has(group)) {
+        folded.add(group);
+        entries.push({
+          kind: 'superset',
+          group,
+          exercises: ordered.filter(
+            (member) => matches.get(member.id)?.target.supersetGroup === group,
+          ),
+        });
+      }
+    }
+    return { matches, blocks, entries };
+  }, [session, routine, names]);
+
+  const openAlternatives = (exercise: SessionExercise, match: TargetMatch) => {
+    const current = normalizeExerciseKey(names[exercise.exerciseId] ?? '');
+    const options = [match.target.exerciseName, ...match.target.alternatives].filter(
+      (name) => normalizeExerciseKey(name) !== current,
+    );
+    setSwapping({ exercise, options });
+  };
+
+  /** Catalogue id of an exercise written in a routine, or undefined when it is not there. */
+  const catalogueIdOf = (name: string): string | undefined => {
+    const key = normalizeExerciseKey(name);
+    return Object.entries(names).find(
+      ([, candidate]) => normalizeExerciseKey(candidate) === key,
+    )?.[0];
+  };
+
+  const swapExercise = async (name: string) => {
+    const pending = swapping;
+    setSwapping(null);
+    if (!pending || !repositories || !session) return;
+    const exerciseId = catalogueIdOf(name);
+    if (exerciseId === undefined) {
+      appAlert.alert('No se pudo cambiar el ejercicio', `${name} no está en tu catálogo.`);
+      return;
+    }
+    try {
+      // The swap happens in place: the alternative takes the original's place in the
+      // routine order and counts for the same target.
+      if (!session.exercises.some((exercise) => exercise.exerciseId === exerciseId)) {
+        await repositories.session.addExerciseToSession(session.id, exerciseId);
+      }
+      await repositories.session.removeExerciseFromSession(pending.exercise.id);
+    } catch {
+      appAlert.alert('No se pudo cambiar el ejercicio', 'Volvé a intentarlo.');
+    }
+    await load();
+  };
+
+  /** The session exercise that holds a block's timed sets, added when the lifter removed it. */
+  const hostExerciseFor = async (block: TimedBlock): Promise<string> => {
+    if (!repositories || !session) throw new Error('no session');
+    for (const interval of block.intervals) {
+      const key = normalizeExerciseKey(interval.exerciseName);
+      const found = session.exercises.find(
+        (exercise) => normalizeExerciseKey(names[exercise.exerciseId] ?? '') === key,
+      );
+      if (found) return found.id;
+    }
+    const first = block.intervals[0]?.exerciseName ?? '';
+    const exerciseId = catalogueIdOf(first);
+    if (exerciseId === undefined) throw new Error(`${first} is not in the catalogue`);
+    const added = await repositories.session.addExerciseToSession(session.id, exerciseId);
+    return added.id;
+  };
+
+  const saveTimerResult = async (request: TimerRequest, result: IntervalResult) => {
+    setTimer(null);
+    if (!repositories || !session) return;
+    const durationSeconds = Math.max(1, result.durationSeconds);
+    try {
+      if (request.kind === 'block') {
+        await repositories.session.logTimedSet({
+          sessionExerciseId: await hostExerciseFor(request.block),
+          durationSeconds,
+          rounds: result.rounds >= 1 ? result.rounds : null,
+          blockName: request.block.name,
+        });
+      } else {
+        await repositories.session.logTimedSet({
+          sessionExerciseId: request.sessionExerciseId,
+          durationSeconds,
+          rounds: null,
+          blockName: null,
+        });
+        startRest();
+      }
+    } catch {
+      appAlert.alert('No se pudo guardar el temporizador', 'Volvé a intentarlo.');
+    }
+    await load();
+  };
+
+  const removeTimedSet = async (set: TimedSet) => {
+    if (!repositories) return;
+    try {
+      await repositories.session.removeTimedSet(set.id);
+    } catch {
+      appAlert.alert('No se pudo quitar la serie', 'Volvé a intentarlo.');
+    }
+    await load();
+  };
+
+  const confirmRemoveTimedSet = (set: TimedSet) => {
+    appAlert.alert('Quitar serie cronometrada', 'Se borra el tiempo registrado de esta serie.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Quitar', style: 'destructive', onPress: () => void removeTimedSet(set) },
+    ]);
+  };
 
   const editingValue = editing
     ? editing.kind === 'set'
@@ -388,6 +607,217 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     );
   }
 
+  const renderExercise = (exercise: SessionExercise, isTurn: boolean) => {
+    const match = plan.matches.get(exercise.id);
+    const draft = drafts[exercise.id] ?? draftFrom(undefined);
+    const previous = lastByExercise[exercise.exerciseId]?.[0];
+    const nextSetNumber = exercise.sets.length + 1;
+    const exerciseName = names[exercise.exerciseId] ?? exercise.exerciseId;
+    const timedSeconds = match?.target.seconds ?? null;
+    const logged = loggedTargetSets(exercise);
+    // Rows still to come after the next one, shown ahead of their turn.
+    const ahead = match ? Math.max(0, match.target.sets - logged - 1) : 0;
+    const canSwap =
+      match !== undefined &&
+      match.target.alternatives.length > 0 &&
+      exercise.sets.length === 0 &&
+      exercise.timedSets.length === 0;
+    const nextTimedNumber = (exercise.timedSets.at(-1)?.setNumber ?? 0) + 1;
+
+    return (
+      <View
+        key={exercise.id}
+        style={styles.exerciseBlock}
+        testID={`workout-exercise-${exercise.id}`}
+      >
+        <View style={styles.exerciseHeader}>
+          <View style={styles.exerciseTitleBlock}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ver ${exerciseName}`}
+              testID={`workout-open-exercise-${exercise.id}`}
+              onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+              style={({ pressed }) => [
+                styles.exerciseTitleButton,
+                pressed && styles.exerciseTitleButtonPressed,
+              ]}
+            >
+              <Text style={styles.exerciseTitle} numberOfLines={1}>
+                {exerciseName}
+              </Text>
+            </Pressable>
+            {match ? (
+              <View style={styles.targetRow}>
+                <Text style={styles.targetText} testID={`workout-target-${exercise.id}`}>
+                  {formatTarget(match.target)}
+                </Text>
+                <Text
+                  style={styles.targetProgress}
+                  testID={`workout-target-progress-${exercise.id}`}
+                >
+                  {`${logged}/${match.target.sets} series`}
+                </Text>
+              </View>
+            ) : null}
+            {match?.viaAlternative ? (
+              <Text style={styles.pinnedNote}>Alternativa de {match.target.exerciseName}</Text>
+            ) : null}
+            {previous && timedSeconds === null ? (
+              <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
+                Ant: {previous.weightKg} kg × {previous.reps}
+              </Text>
+            ) : null}
+            {exercise.notes ? (
+              <Text
+                style={styles.pinnedNote}
+                testID={`workout-note-${exercise.id}`}
+                numberOfLines={2}
+              >
+                Nota: {exercise.notes}
+              </Text>
+            ) : null}
+            {canSwap && match ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Alternativas de ${exerciseName}`}
+                testID={`workout-alternatives-${exercise.id}`}
+                onPress={() => openAlternatives(exercise, match)}
+                style={({ pressed }) => [
+                  styles.alternativesButton,
+                  pressed && styles.exerciseTitleButtonPressed,
+                ]}
+              >
+                <Text style={styles.alternativesLabel}>Alternativas ›</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Nota de ${exerciseName}`}
+            testID={`workout-note-button-${exercise.id}`}
+            onPress={() => setNotingFor(exercise)}
+            style={({ pressed }) => [styles.noteButton, pressed && styles.noteButtonPressed]}
+          >
+            <Text style={styles.noteIcon}>✎</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ver historial de ${exerciseName}`}
+            testID={`workout-exercise-detail-${exercise.exerciseId}`}
+            onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+            style={({ pressed }) => [styles.detailButton, pressed && styles.detailButtonPressed]}
+          >
+            <Text style={styles.detailIcon}>i</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Quitar ${names[exercise.exerciseId] ?? 'ejercicio'}`}
+            testID={`workout-remove-${exercise.id}`}
+            onPress={() => confirmRemove(exercise)}
+            style={({ pressed }) => [styles.removeButton, pressed && styles.removeButtonPressed]}
+          >
+            <Text style={styles.removeIcon}>×</Text>
+          </Pressable>
+        </View>
+
+        {timedSeconds !== null ? (
+          <>
+            {exercise.timedSets.map((set) => (
+              <TimedSetRow
+                key={set.id}
+                setNumber={set.setNumber}
+                label={formatTimedDuration(set.durationSeconds)}
+                status="completed"
+                testID={`timed-set-row-${exercise.id}-${set.setNumber}`}
+                onToggleComplete={() => confirmRemoveTimedSet(set)}
+              />
+            ))}
+            <TimedSetRow
+              setNumber={nextTimedNumber}
+              label={`${timedSeconds} s`}
+              status="active"
+              testID={`timed-set-row-${exercise.id}-${nextTimedNumber}`}
+              onStart={() =>
+                setTimer({
+                  kind: 'target',
+                  sessionExerciseId: exercise.id,
+                  plan: planForTarget(exerciseName, timedSeconds),
+                })
+              }
+            />
+            {aheadNumbers(nextTimedNumber, ahead).map((number) => (
+              <TimedSetRow
+                key={`ahead-${number}`}
+                setNumber={number}
+                label={`${timedSeconds} s`}
+                status="pending"
+                testID={`timed-set-row-${exercise.id}-${number}`}
+              />
+            ))}
+          </>
+        ) : (
+          <>
+            {exercise.sets.map((set) => (
+              <SetRow
+                key={set.id}
+                setNumber={set.setNumber}
+                weightKg={set.weightKg}
+                reps={set.reps}
+                status="completed"
+                testID={`set-row-${exercise.id}-${set.setNumber}`}
+                onPressWeight={() =>
+                  setEditing({
+                    kind: 'set',
+                    set,
+                    field: 'weight',
+                    value: set.weightKg,
+                    isWarmup: set.isWarmup,
+                  })
+                }
+                onPressReps={() =>
+                  setEditing({
+                    kind: 'set',
+                    set,
+                    field: 'reps',
+                    value: set.reps,
+                    isWarmup: set.isWarmup,
+                  })
+                }
+              />
+            ))}
+
+            <SetRow
+              setNumber={nextSetNumber}
+              weightKg={draft.weightKg}
+              reps={draft.reps}
+              status={isTurn ? 'active' : 'pending'}
+              testID={`set-row-${exercise.id}-${nextSetNumber}`}
+              onPressWeight={() =>
+                setEditing({ kind: 'draft', sessionExerciseId: exercise.id, field: 'weight' })
+              }
+              onPressReps={() =>
+                setEditing({ kind: 'draft', sessionExerciseId: exercise.id, field: 'reps' })
+              }
+              onToggleComplete={() => void confirmSet(exercise)}
+            />
+
+            {aheadNumbers(nextSetNumber, ahead).map((number) => (
+              <SetRow
+                key={`ahead-${number}`}
+                setNumber={number}
+                weightKg={draft.weightKg}
+                reps={draft.reps}
+                status="pending"
+                disabled
+                testID={`set-row-${exercise.id}-${number}`}
+              />
+            ))}
+          </>
+        )}
+      </View>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <WorkoutKeepAwake />
@@ -420,128 +850,43 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
           />
         ) : null}
 
-        {session.exercises.map((exercise) => {
-          const draft = drafts[exercise.id] ?? draftFrom(undefined);
-          const previous = lastByExercise[exercise.exerciseId]?.[0];
-          const nextSetNumber = exercise.sets.length + 1;
-          const exerciseName = names[exercise.exerciseId] ?? exercise.exerciseId;
-
+        {plan.entries.map((entry) => {
+          if (entry.kind === 'exercise') {
+            return renderExercise(entry.exercise, true);
+          }
+          // A superset takes turns: the exercise with the fewest sets logged goes next.
+          const open = entry.exercises.filter(
+            (member) => loggedTargetSets(member) < (plan.matches.get(member.id)?.target.sets ?? 0),
+          );
+          const fewest = Math.min(...open.map(loggedTargetSets));
+          const turnId = open.find((member) => loggedTargetSets(member) === fewest)?.id ?? null;
           return (
             <View
-              key={exercise.id}
-              style={styles.exerciseBlock}
-              testID={`workout-exercise-${exercise.id}`}
+              key={`superset-${entry.group}`}
+              style={styles.superset}
+              testID={`workout-superset-${entry.group}`}
             >
-              <View style={styles.exerciseHeader}>
-                <View style={styles.exerciseTitleBlock}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Ver ${exerciseName}`}
-                    testID={`workout-open-exercise-${exercise.id}`}
-                    onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
-                    style={({ pressed }) => [
-                      styles.exerciseTitleButton,
-                      pressed && styles.exerciseTitleButtonPressed,
-                    ]}
-                  >
-                    <Text style={styles.exerciseTitle} numberOfLines={1}>
-                      {exerciseName}
-                    </Text>
-                  </Pressable>
-                  {previous ? (
-                    <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
-                      Ant: {previous.weightKg} kg × {previous.reps}
-                    </Text>
-                  ) : null}
-                  {exercise.notes ? (
-                    <Text
-                      style={styles.pinnedNote}
-                      testID={`workout-note-${exercise.id}`}
-                      numberOfLines={2}
-                    >
-                      Nota: {exercise.notes}
-                    </Text>
-                  ) : null}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Nota de ${exerciseName}`}
-                  testID={`workout-note-button-${exercise.id}`}
-                  onPress={() => setNotingFor(exercise)}
-                  style={({ pressed }) => [styles.noteButton, pressed && styles.noteButtonPressed]}
-                >
-                  <Text style={styles.noteIcon}>✎</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ver historial de ${exerciseName}`}
-                  testID={`workout-exercise-detail-${exercise.exerciseId}`}
-                  onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
-                  style={({ pressed }) => [
-                    styles.detailButton,
-                    pressed && styles.detailButtonPressed,
-                  ]}
-                >
-                  <Text style={styles.detailIcon}>i</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Quitar ${names[exercise.exerciseId] ?? 'ejercicio'}`}
-                  testID={`workout-remove-${exercise.id}`}
-                  onPress={() => confirmRemove(exercise)}
-                  style={({ pressed }) => [
-                    styles.removeButton,
-                    pressed && styles.removeButtonPressed,
-                  ]}
-                >
-                  <Text style={styles.removeIcon}>×</Text>
-                </Pressable>
-              </View>
-
-              {exercise.sets.map((set) => (
-                <SetRow
-                  key={set.id}
-                  setNumber={set.setNumber}
-                  weightKg={set.weightKg}
-                  reps={set.reps}
-                  status="completed"
-                  testID={`set-row-${exercise.id}-${set.setNumber}`}
-                  onPressWeight={() =>
-                    setEditing({
-                      kind: 'set',
-                      set,
-                      field: 'weight',
-                      value: set.weightKg,
-                      isWarmup: set.isWarmup,
-                    })
-                  }
-                  onPressReps={() =>
-                    setEditing({
-                      kind: 'set',
-                      set,
-                      field: 'reps',
-                      value: set.reps,
-                      isWarmup: set.isWarmup,
-                    })
-                  }
-                />
-              ))}
-
-              <SetRow
-                setNumber={nextSetNumber}
-                weightKg={draft.weightKg}
-                reps={draft.reps}
-                status="active"
-                testID={`set-row-${exercise.id}-${nextSetNumber}`}
-                onPressWeight={() =>
-                  setEditing({ kind: 'draft', sessionExerciseId: exercise.id, field: 'weight' })
-                }
-                onPressReps={() =>
-                  setEditing({ kind: 'draft', sessionExerciseId: exercise.id, field: 'reps' })
-                }
-                onToggleComplete={() => void confirmSet(exercise)}
-              />
+              <Text style={styles.supersetLabel}>Superserie</Text>
+              {entry.exercises.map((member) =>
+                renderExercise(member, turnId === null || turnId === member.id),
+              )}
             </View>
+          );
+        })}
+
+        {plan.blocks.map((block) => {
+          const key = normalizeExerciseKey(block.name);
+          const runs = session.exercises
+            .flatMap((exercise) => exercise.timedSets)
+            .filter((set) => set.blockName !== null && normalizeExerciseKey(set.blockName) === key);
+          return (
+            <TimedBlockCard
+              key={block.name}
+              block={block}
+              runs={runs}
+              finished={findFinishedBlockSet(block, session.exercises) !== null}
+              onStart={() => setTimer({ kind: 'block', block, plan: planForBlock(block) })}
+            />
           );
         })}
 
@@ -608,6 +953,21 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         }}
         onClose={() => void closeEditing()}
       />
+      {swapping ? (
+        <AlternativesSheet
+          exerciseName={names[swapping.exercise.exerciseId] ?? swapping.exercise.exerciseId}
+          options={swapping.options}
+          onSelect={(name) => void swapExercise(name)}
+          onClose={() => setSwapping(null)}
+        />
+      ) : null}
+      {timer ? (
+        <IntervalTimer
+          plan={timer.plan}
+          onFinish={(result) => void saveTimerResult(timer, result)}
+          onDiscard={() => setTimer(null)}
+        />
+      ) : null}
       <AppAlertHost />
       {notingFor ? (
         <ExerciseNoteSheet
@@ -658,6 +1018,46 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   exerciseBlock: { gap: space.xs },
+  superset: {
+    gap: space.xs,
+    padding: space.xs,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  supersetLabel: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+    textTransform: 'uppercase',
+  },
+  targetRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
+  targetText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  targetProgress: {
+    fontFamily: font.body,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  alternativesButton: {
+    minHeight: size.touchMin,
+    justifyContent: 'center',
+    borderRadius: radius.sm,
+  },
+  alternativesLabel: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.inkSecondary,
+  },
   exerciseHeader: {
     flexDirection: 'row',
     alignItems: 'center',

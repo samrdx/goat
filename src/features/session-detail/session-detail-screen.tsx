@@ -10,6 +10,7 @@ import {
   formatSessionDuration,
   sessionSets,
   setCountLabel,
+  timedSetLabel,
 } from '@/features/history/session-format';
 import { DeleteSessionSheet } from '@/features/today/delete-session-sheet';
 import { AppAlertHost, appAlert } from '@/ui/app-alert';
@@ -205,6 +206,13 @@ export function SessionDetailScreen({ sessionId }: SessionDetailScreenProps) {
               </Text>
               {set.isWarmup ? <Text style={styles.setTag}>Calentamiento</Text> : null}
               {recordSetIds.has(set.id) ? <RecordMark setId={set.id} /> : null}
+            </View>
+          ))}
+          {exercise.timedSets.map((set) => (
+            <View key={set.id} style={styles.setRow}>
+              <Text style={styles.setText} testID={`session-detail-timed-set-${set.id}`}>
+                {timedSetLabel(set)}
+              </Text>
             </View>
           ))}
         </View>

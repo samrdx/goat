@@ -1,5 +1,13 @@
 import { normalizeExerciseKey } from '@/domain/exercise-name';
-import type { RoutineEquipment, RoutineGoal, RoutineLevel, SavedRoutine } from '@/domain/routine';
+import type {
+  RoutineEquipment,
+  RoutineExerciseTarget,
+  RoutineGoal,
+  RoutineLevel,
+  SavedRoutine,
+  TimedBlock,
+} from '@/domain/routine';
+import type { WeeklyPlan } from '@/domain/weekly-plan';
 
 export type ProgramLevel = RoutineLevel;
 export type ProgramGoal = RoutineGoal;
@@ -13,6 +21,10 @@ export interface RoutineTemplate {
   level: ProgramLevel;
   goal: ProgramGoal;
   equipment: ProgramEquipment;
+  /** Per-exercise targets, in routine order; absent for a routine without them. */
+  targets?: RoutineExerciseTarget[];
+  /** Blocks run with the interval timer; absent when the routine has none. */
+  timedBlocks?: TimedBlock[];
 }
 
 export interface ProgramSource {
@@ -32,6 +44,8 @@ export interface TrainingProgram {
   equipment: ProgramEquipment;
   source: ProgramSource;
   routines: RoutineTemplate[];
+  /** Weekday → routine id this program proposes as the weekly plan; absent when it has no fixed days. */
+  weeklyPlan?: WeeklyPlan;
 }
 
 export const LEVEL_FILTER_LABELS: Record<ProgramLevel | 'all', string> = {
@@ -55,7 +69,203 @@ export const EQUIPMENT_PROGRAM_LABELS: Record<ProgramEquipment | 'all', string> 
   bodyweight: 'Peso corporal',
 };
 
+/** Shorthand for a plan target: `sets` sets of a reps range (or of `seconds`). */
+function target(
+  exerciseName: string,
+  sets: number,
+  amount: { reps: [number, number] } | { seconds: number },
+  extra: { perLeg?: boolean; superset?: string; alternatives?: string[] } = {},
+): RoutineExerciseTarget {
+  return {
+    exerciseName,
+    sets,
+    reps: 'reps' in amount ? { min: amount.reps[0], max: amount.reps[1] } : null,
+    seconds: 'seconds' in amount ? amount.seconds : null,
+    perLeg: extra.perLeg ?? false,
+    supersetGroup: extra.superset ?? null,
+    alternatives: extra.alternatives ?? [],
+  };
+}
+
+/** The exercises a routine adds to a session: every target, then those only a timed block uses. */
+function planExerciseNames(targets: RoutineExerciseTarget[], blocks: TimedBlock[] = []): string[] {
+  const names = [
+    ...targets.map((entry) => entry.exerciseName),
+    ...blocks.flatMap((block) => block.intervals.map((interval) => interval.exerciseName)),
+  ];
+  return names.filter((name, index) => names.indexOf(name) === index);
+}
+
+const PLAN_TORSO_A_TARGETS = [
+  target('Press banca', 4, { reps: [6, 8] }, { alternatives: ['Press plano con mancuernas'] }),
+  target('Dominadas', 4, { reps: [8, 10] }, { alternatives: ['Jalón al pecho'] }),
+  target('Press militar con mancuernas', 3, { reps: [8, 10] }),
+  target('Remo con barra', 3, { reps: [10, 12] }, { alternatives: ['Remo en polea baja'] }),
+  target('Curl con barra', 3, { reps: [10, 12] }, { superset: 'superserie-1' }),
+  target(
+    'Fondos en paralelas',
+    3,
+    { reps: [10, 12] },
+    { superset: 'superserie-1', alternatives: ['Extensión de tríceps en polea'] },
+  ),
+];
+const PLAN_TORSO_A_BLOCKS: TimedBlock[] = [
+  {
+    name: 'Finisher HIIT',
+    rounds: 4,
+    restSeconds: 20,
+    intervals: [
+      { exerciseName: 'Kettlebell swing', workSeconds: 40 },
+      { exerciseName: 'Mountain climbers', workSeconds: 40 },
+    ],
+  },
+];
+
+const PLAN_LEGS_A_TARGETS = [
+  target('Sentadilla trasera', 4, { reps: [6, 8] }, { alternatives: ['Prensa 45'] }),
+  target('Peso muerto rumano', 3, { reps: [8, 10] }),
+  target('Zancadas caminando', 3, { reps: [10, 10] }, { perLeg: true }),
+  target('Extensión de cuádriceps', 3, { reps: [12, 15] }),
+  target('Elevación de gemelos de pie', 4, { reps: [12, 15] }),
+  target('Plancha con peso', 3, { seconds: 45 }, { alternatives: ['Plancha RKC'] }),
+  target('Elevación de piernas colgado', 3, { reps: [12, 15] }),
+];
+
+const PLAN_HIIT_TARGETS = [
+  target('Elevaciones laterales', 4, { reps: [12, 15] }),
+  target('Face pull', 3, { reps: [15, 15] }),
+  target('Curl martillo', 3, { reps: [12, 12] }, { superset: 'superserie-1' }),
+  target('Press francés', 3, { reps: [12, 12] }, { superset: 'superserie-1' }),
+];
+const PLAN_HIIT_BLOCKS: TimedBlock[] = [
+  {
+    name: 'Circuito Bootcamp',
+    rounds: 4,
+    restSeconds: 15,
+    intervals: [
+      { exerciseName: 'Burpees', workSeconds: 45 },
+      { exerciseName: 'Battle ropes', workSeconds: 45 },
+      { exerciseName: 'Sentadilla goblet', workSeconds: 45 },
+      { exerciseName: 'Flexiones', workSeconds: 45 },
+    ],
+  },
+];
+
+const PLAN_TORSO_B_TARGETS = [
+  target('Remo con mancuerna', 4, { reps: [8, 10] }, { alternatives: ['Remo en T'] }),
+  target('Press inclinado con mancuernas', 4, { reps: [8, 10] }),
+  target('Jalón al pecho agarre neutro', 3, { reps: [10, 12] }),
+  target('Aperturas en polea', 3, { reps: [12, 15] }, { alternatives: ['Peck deck'] }),
+  target('Curl inclinado', 3, { reps: [12, 12] }, { superset: 'superserie-1' }),
+  target('Patada de tríceps en polea', 3, { reps: [12, 12] }, { superset: 'superserie-1' }),
+  target('Rueda abdominal', 3, { reps: [10, 12] }, { alternatives: ['Rollout con barra'] }),
+  target('Crunch en polea alta', 3, { reps: [15, 15] }),
+];
+
+const PLAN_LEGS_B_TARGETS = [
+  target(
+    'Peso muerto convencional',
+    4,
+    { reps: [5, 6] },
+    { alternatives: ['Peso muerto con barra hexagonal'] },
+  ),
+  target(
+    'Sentadilla búlgara',
+    3,
+    { reps: [8, 10] },
+    { perLeg: true, alternatives: ['Sentadilla goblet'] },
+  ),
+  target(
+    'Curl femoral acostado',
+    4,
+    { reps: [10, 12] },
+    { alternatives: ['Curl femoral sentado'] },
+  ),
+  target('Hip thrust', 3, { reps: [10, 12] }),
+  target('Elevación de gemelos sentado', 4, { reps: [15, 15] }),
+];
+const PLAN_LEGS_B_BLOCKS: TimedBlock[] = [
+  {
+    name: 'Finisher caminadora',
+    rounds: 10,
+    restSeconds: 30,
+    intervals: [{ exerciseName: 'Caminadora', workSeconds: 30 }],
+  },
+];
+
 export const TRAINING_PROGRAMS: readonly TrainingProgram[] = [
+  {
+    id: 'mi-plan-lv',
+    badgeTop: 'MI PLAN',
+    badgeBottom: 'L–V',
+    title: 'Mi plan L–V',
+    source: { label: 'Plan propio de lunes a viernes (Goat)' },
+    level: 'intermediate',
+    goal: 'hypertrophy',
+    equipment: 'gym',
+    weeklyPlan: {
+      1: 'plan-lv-torso-a',
+      2: 'plan-lv-pierna-a',
+      3: 'plan-lv-hiit-brazos',
+      4: 'plan-lv-torso-b',
+      5: 'plan-lv-pierna-b',
+    },
+    routines: [
+      {
+        id: 'plan-lv-torso-a',
+        name: 'Torso A',
+        subtitle: 'Empuje y Espalda',
+        exerciseNames: planExerciseNames(PLAN_TORSO_A_TARGETS, PLAN_TORSO_A_BLOCKS),
+        targets: PLAN_TORSO_A_TARGETS,
+        timedBlocks: PLAN_TORSO_A_BLOCKS,
+        level: 'intermediate',
+        goal: 'hypertrophy',
+        equipment: 'gym',
+      },
+      {
+        id: 'plan-lv-pierna-a',
+        name: 'Pierna A',
+        subtitle: 'Cuádriceps y core',
+        exerciseNames: planExerciseNames(PLAN_LEGS_A_TARGETS),
+        targets: PLAN_LEGS_A_TARGETS,
+        level: 'intermediate',
+        goal: 'hypertrophy',
+        equipment: 'gym',
+      },
+      {
+        id: 'plan-lv-hiit-brazos',
+        name: 'HIIT y brazos',
+        subtitle: 'Hombro lateral, brazos y circuito bootcamp',
+        exerciseNames: planExerciseNames(PLAN_HIIT_TARGETS, PLAN_HIIT_BLOCKS),
+        targets: PLAN_HIIT_TARGETS,
+        timedBlocks: PLAN_HIIT_BLOCKS,
+        level: 'intermediate',
+        goal: 'hypertrophy',
+        equipment: 'gym',
+      },
+      {
+        id: 'plan-lv-torso-b',
+        name: 'Torso B',
+        subtitle: 'Tracción, hipertrofia y core',
+        exerciseNames: planExerciseNames(PLAN_TORSO_B_TARGETS),
+        targets: PLAN_TORSO_B_TARGETS,
+        level: 'intermediate',
+        goal: 'hypertrophy',
+        equipment: 'gym',
+      },
+      {
+        id: 'plan-lv-pierna-b',
+        name: 'Pierna B',
+        subtitle: 'Cadena posterior y caminadora',
+        exerciseNames: planExerciseNames(PLAN_LEGS_B_TARGETS, PLAN_LEGS_B_BLOCKS),
+        targets: PLAN_LEGS_B_TARGETS,
+        timedBlocks: PLAN_LEGS_B_BLOCKS,
+        level: 'intermediate',
+        goal: 'hypertrophy',
+        equipment: 'gym',
+      },
+    ],
+  },
   {
     id: 'ppl-beginner-gym',
     badgeTop: 'PUSH PULL',

@@ -11,6 +11,11 @@ export interface SetRowProps {
   weightKg: number;
   reps: number;
   status?: SetRowStatus;
+  /**
+   * A row shown ahead of its turn (the rest of a routine's target sets): it keeps
+   * its full size but cannot be pressed and reads as «pendiente».
+   */
+  disabled?: boolean;
   completed?: boolean;
   active?: boolean;
   onToggleComplete?: () => void;
@@ -38,6 +43,7 @@ export function SetRow({
   weightKg,
   reps,
   status,
+  disabled = false,
   completed,
   active,
   onToggleComplete,
@@ -76,6 +82,8 @@ export function SetRow({
         testID={`set-row-weight-${setNumber}`}
         accessibilityRole="button"
         accessibilityLabel={`Peso serie ${setNumber}: ${weightKg} kg`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={() => onPressWeight?.()}
         style={({ pressed }) => [styles.valueButton, pressed ? styles.valueButtonPressed : null]}
       >
@@ -88,6 +96,8 @@ export function SetRow({
         testID={`set-row-reps-${setNumber}`}
         accessibilityRole="button"
         accessibilityLabel={`Repeticiones serie ${setNumber}: ${reps} reps`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={() => onPressReps?.()}
         style={({ pressed }) => [styles.valueButton, pressed ? styles.valueButtonPressed : null]}
       >
@@ -99,10 +109,15 @@ export function SetRow({
       <Pressable
         testID={`set-row-check-${setNumber}`}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: isCompleted }}
+        accessibilityState={{ checked: isCompleted, disabled }}
         accessibilityLabel={
-          isCompleted ? `Serie ${setNumber} completada` : `Completar serie ${setNumber}`
+          isCompleted
+            ? `Serie ${setNumber} completada`
+            : disabled
+              ? `Serie ${setNumber} pendiente`
+              : `Completar serie ${setNumber}`
         }
+        disabled={disabled}
         onPress={handleToggleComplete}
         style={[
           styles.checkButton,
