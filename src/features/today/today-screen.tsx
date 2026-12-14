@@ -9,11 +9,14 @@ import type { SavedRoutine } from '@/domain/routine';
 import { buildWeekStreak, type WeekStreak } from '@/domain/streak';
 import type { WorkoutSession } from '@/domain/types';
 import { sessionVolume } from '@/domain/volume';
+import type { WeeklyPlan } from '@/domain/weekly-plan';
+import { routineIdForDate, weekdayOf } from '@/domain/weekly-plan';
 import {
   exerciseCountLabel,
   formatSessionDate,
   formatSessionDuration,
   formatTimeAgo,
+  sessionHasWork,
   sessionSets,
   setCountLabel,
 } from '@/features/history/session-format';
@@ -26,6 +29,7 @@ import { decorativeSvg } from '@/ui/svg-a11y';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 import { DeleteSessionSheet } from './delete-session-sheet';
 import { OpenSessionRow } from './open-session-row';
+import { PlannedRoutineCard } from './planned-routine-card';
 import { StartTray } from './start-tray';
 import { localWeekBounds, StreakBar } from './streak-bar';
 import { useSessionDeletion } from './use-session-deletion';
@@ -46,6 +50,8 @@ interface TodayData {
   savedRoutines: SavedRoutine[];
   /** Monday-to-Sunday streak for the current local week; `null` when loading failed. */
   streak: WeekStreak | null;
+  /** The routine the weekly plan proposes for today, or `null` when there is none. */
+  planned: { weekday: number; routine: SavedRoutine } | null;
 }
 
 export function TodayScreen() {
@@ -86,20 +92,29 @@ export function TodayScreen() {
           .catch(() => null);
         // Extra too: without them the tray only loses «Rutina guardada» entries.
         const savedPromise = repositories.routine.list().catch((): SavedRoutine[] => []);
-        const [openCount, open, finished, streak, savedRoutines] = await Promise.all([
+        // Extra as well: without the plan Hoy simply proposes nothing.
+        const planPromise = Promise.resolve()
+          .then(() => repositories.weeklyPlan.get())
+          .catch((): WeeklyPlan => ({}));
+        const [openCount, open, finished, streak, savedRoutines, plan] = await Promise.all([
           repositories.session.countOpenSessions(),
           repositories.session.listOpenSessions(OPEN_VISIBLE),
           repositories.session.listFinishedSessions(RECENT_VISIBLE),
           streakPromise,
           savedPromise,
+          planPromise,
         ]);
         if (isCancelled()) return;
-        const recent = finished
-          .filter((session) => sessionSets(session).length > 0)
-          .slice(0, RECENT_VISIBLE);
+        const recent = finished.filter(sessionHasWork).slice(0, RECENT_VISIBLE);
+        const plannedId = routineIdForDate(now, plan);
+        const plannedRoutine =
+          plannedId === null
+            ? undefined
+            : [...CATALOGUE_ROUTINES, ...savedRoutines].find((routine) => routine.id === plannedId);
         setData({
           open,
           openCount,
+          planned: plannedRoutine ? { weekday: weekdayOf(now), routine: plannedRoutine } : null,
           recent,
           // "Repetir último" clones what "Recientes" lists first, never a hidden empty session.
           lastFinished: recent[0] ?? null,
@@ -115,6 +130,7 @@ export function TodayScreen() {
             lastFinished: null,
             savedRoutines: [],
             streak: null,
+            planned: null,
           });
         }
       }
@@ -206,6 +222,7 @@ export function TodayScreen() {
   const recent = data?.recent ?? [];
   const hasAnySession = open.length > 0 || recent.length > 0;
   const lastFinished = data?.lastFinished ?? null;
+  const planned = data?.planned ?? null;
   const ctaBottom = metrics.barTop + space.sm;
 
   const goExplore = () => {
@@ -227,6 +244,14 @@ export function TodayScreen() {
         </Text>
 
         {data?.streak ? <StreakBar streak={data.streak} /> : null}
+
+        {planned ? (
+          <PlannedRoutineCard
+            weekday={planned.weekday}
+            routine={planned.routine}
+            onStart={() => void startRoutine(planned.routine)}
+          />
+        ) : null}
 
         {open.length > 0 ? (
           <View style={styles.section} testID="today-open-sessions">

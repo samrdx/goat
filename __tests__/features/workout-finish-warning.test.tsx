@@ -87,12 +87,14 @@ function sessionWith(
     finishedAt: null,
     notes: null,
     routineId,
+    targetOverrides: {},
     exercises: exerciseIds.map((exerciseId, position) => ({
       id: `se-${exerciseId}`,
       sessionId: 'session-1',
       exerciseId,
       position,
       notes: null,
+      timedSets: [],
       sets: logged.includes(exerciseId) ? [loggedSet(`se-${exerciseId}`)] : [],
     })),
   };

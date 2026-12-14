@@ -157,6 +157,7 @@ describe('RoutinesHub and ExploreProgramsModal', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [],
     });
   });

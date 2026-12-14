@@ -100,6 +100,30 @@ describe('rest notifications', () => {
     expect(mockSchedule).not.toHaveBeenCalled();
   });
 
+  it('schedules the «temporizador terminado» ping with its own text', async () => {
+    mockExecutionEnvironment = ExecutionEnvironment.Bare;
+    const module = loadModule();
+
+    await expect(module.scheduleIntervalFinished(480)).resolves.toBe('notif-1');
+    expect(mockSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: { title: 'Temporizador terminado', body: 'Buen trabajo.' },
+        trigger: expect.objectContaining({ seconds: 480 }),
+      }),
+    );
+  });
+
+  it('degrades the interval ping to a no-op inside Expo Go and for a non-positive time', async () => {
+    const module = loadModule();
+    await expect(module.scheduleIntervalFinished(480)).resolves.toBeNull();
+    expect(mockSchedule).not.toHaveBeenCalled();
+
+    mockExecutionEnvironment = ExecutionEnvironment.Bare;
+    const native = loadModule();
+    await expect(native.scheduleIntervalFinished(0)).resolves.toBeNull();
+    expect(mockSchedule).not.toHaveBeenCalled();
+  });
+
   it('returns null for a non-positive rest instead of scheduling', async () => {
     mockExecutionEnvironment = ExecutionEnvironment.Bare;
     const module = loadModule();

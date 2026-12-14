@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { WorkoutSession } from '@/domain/types';
-import { countLabel, formatStartTime, sessionSets } from '@/features/history/session-format';
+import { countLabel, formatStartTime, sessionSetCount } from '@/features/history/session-format';
 import { Button } from '@/ui/components';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
@@ -18,7 +18,7 @@ function confirmationMessage(session: WorkoutSession): string {
   const exercises = session.exercises.length;
   const verb = exercises === 1 ? 'Se borra' : 'Se borran';
   const exerciseLabel = countLabel(exercises, 'ejercicio', 'ejercicios');
-  const setLabel = countLabel(sessionSets(session).length, 'serie', 'series');
+  const setLabel = countLabel(sessionSetCount(session), 'serie', 'series');
   return `${verb} ${exerciseLabel} y ${setLabel}. No se puede deshacer.`;
 }
 

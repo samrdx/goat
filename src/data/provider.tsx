@@ -13,6 +13,8 @@ import type { SessionRepository } from '@/data/repositories/session.repository';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
 import type { SettingsRepository } from '@/data/repositories/settings.repository';
 import { createSettingsRepository } from '@/data/repositories/settings.repository.impl';
+import type { WeeklyPlanRepository } from '@/data/repositories/weekly-plan.repository';
+import { createWeeklyPlanRepository } from '@/data/repositories/weekly-plan.repository.impl';
 import { ABANDONED_SESSION_IDLE_HOURS } from '@/domain/session';
 
 export interface Repositories {
@@ -22,6 +24,7 @@ export interface Repositories {
   settings: SettingsRepository;
   routine: RoutineRepository;
   bodyWeight: BodyWeightRepository;
+  weeklyPlan: WeeklyPlanRepository;
 }
 
 export type DatabaseStatus = 'loading' | 'ready' | 'error';
@@ -61,6 +64,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
           settings: createSettingsRepository(db),
           routine: createRoutineRepository(db),
           bodyWeight: createBodyWeightRepository(db),
+          weeklyPlan: createWeeklyPlanRepository(db),
         });
         setStatus('ready');
       })

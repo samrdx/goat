@@ -8,6 +8,7 @@ import { createPrRepository } from '@/data/repositories/pr.repository.impl';
 import { createRoutineRepository } from '@/data/repositories/routine.repository.impl';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
 import { createSettingsRepository } from '@/data/repositories/settings.repository.impl';
+import { createWeeklyPlanRepository } from '@/data/repositories/weekly-plan.repository.impl';
 import { seedExercises } from '@/data/seed/exercises';
 import type { SavedRoutine } from '@/domain/routine';
 import { applyRoutineToActiveSession, CATALOGUE_ROUTINES } from '@/features/routines/routines-data';
@@ -94,6 +95,7 @@ function wire(db: Parameters<typeof createSessionRepository>[0]): Repositories {
     settings: createSettingsRepository(db),
     routine: createRoutineRepository(db),
     bodyWeight: createBodyWeightRepository(db),
+    weeklyPlan: createWeeklyPlanRepository(db),
   };
 }
 

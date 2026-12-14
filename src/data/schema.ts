@@ -15,6 +15,8 @@ export const exercises = sqliteTable(
     name: text('name').notNull(),
     primaryMuscle: text('primary_muscle').notNull(),
     equipment: text('equipment').notNull(),
+    /** `strength` (weight × reps) or `timed` (duration); added later, old rows are strength. */
+    kind: text('kind').notNull().default('strength'),
     isCustom: integer('is_custom', { mode: 'boolean' }).notNull().default(false),
     createdAt: text('created_at').notNull(),
   },
@@ -30,6 +32,12 @@ export const sessions = sqliteTable('sessions', {
   notes: text('notes'),
   /** The routine last applied to the session, or null. Not a foreign key: a routine can be deleted later. */
   routineId: text('routine_id'),
+  /**
+   * JSON object of `RoutineExerciseTarget` by exercise name, replacing the
+   * routine's targets for this session only. Nullable and added later: null
+   * reads as no overrides.
+   */
+  targetOverrides: text('target_overrides'),
 });
 
 export const sessionExercises = sqliteTable(
@@ -67,6 +75,31 @@ export const sets = sqliteTable(
     index('sets_session_exercise_idx').on(table.sessionExerciseId),
     index('sets_completed_at_idx').on(table.completedAt),
   ],
+);
+
+/**
+ * Timed sets (duration, optional rounds) with no weight or reps.
+ *
+ * A separate table instead of relaxing `sets.weight_kg` / `sets.reps`: those
+ * columns are NOT NULL, SQLite cannot drop that in place, and a rebuild of the
+ * table every record and history screen depends on is not worth the risk. This
+ * way `sets` is never touched and nothing that reads it can see a timed set.
+ */
+export const timedSets = sqliteTable(
+  'timed_sets',
+  {
+    id: text('id').primaryKey(),
+    sessionExerciseId: text('session_exercise_id')
+      .notNull()
+      .references(() => sessionExercises.id, { onDelete: 'cascade' }),
+    setNumber: integer('set_number').notNull(),
+    durationSeconds: integer('duration_seconds').notNull(),
+    rounds: integer('rounds'),
+    /** The routine's timed block this set finished, or null. */
+    blockName: text('block_name'),
+    completedAt: text('completed_at').notNull(),
+  },
+  (table) => [index('timed_sets_session_exercise_idx').on(table.sessionExerciseId)],
 );
 
 export const personalRecords = sqliteTable(
@@ -107,6 +140,23 @@ export const savedRoutines = sqliteTable('saved_routines', {
   equipment: text('equipment').notNull(),
   exerciseNames: text('exercise_names').notNull(),
   createdAt: text('created_at').notNull(),
+  /**
+   * JSON array of `RoutineExerciseTarget`. Nullable and added later: rows saved
+   * before targets existed hold null and read as "no targets".
+   */
+  targets: text('targets'),
+  /** JSON array of `TimedBlock`, nullable for the same reason as `targets`. */
+  timedBlocks: text('timed_blocks'),
+});
+
+/**
+ * The weekly plan: one routine id per weekday (1 = Monday ... 7 = Sunday).
+ * `routine_id` is not a foreign key: it may name a catalogue program as well as
+ * a saved routine, and a deleted routine must not block anything.
+ */
+export const weeklyPlan = sqliteTable('weekly_plan', {
+  weekday: integer('weekday').primaryKey(),
+  routineId: text('routine_id').notNull(),
 });
 
 /**

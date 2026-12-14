@@ -1,11 +1,23 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 
 import { type Database, runExclusive } from '@/data/db';
-import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
+import { exercises, sessionExercises, sessions, sets, timedSets } from '@/data/schema';
+import { normalizeExerciseKey } from '@/domain/exercise-name';
+import {
+  decodeTargetOverrides,
+  isValidRoutineTarget,
+  type TargetOverrides,
+} from '@/domain/routine';
 import { isIdleBeyond } from '@/domain/session';
-import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import { isValidTimedDuration, isValidTimedRounds } from '@/domain/timed-set';
+import type { SessionExercise, TimedSet, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { rebuildPersonalRecords } from './pr.repository.impl';
-import type { AbandonedSessionsReport, LogSetInput, SessionRepository } from './session.repository';
+import type {
+  AbandonedSessionsReport,
+  LogSetInput,
+  LogTimedSetInput,
+  SessionRepository,
+} from './session.repository';
 
 function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -87,6 +99,18 @@ function toSet(row: SetRow): WorkoutSet {
   };
 }
 
+function toTimedSet(row: typeof timedSets.$inferSelect): TimedSet {
+  return {
+    id: row.id,
+    sessionExerciseId: row.sessionExerciseId,
+    setNumber: row.setNumber,
+    durationSeconds: row.durationSeconds,
+    rounds: row.rounds,
+    blockName: row.blockName,
+    completedAt: row.completedAt,
+  };
+}
+
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const item of items) {
@@ -101,8 +125,8 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, 
 }
 
 /**
- * Hydrates any number of sessions in at most two queries: one for their
- * exercises, one for those exercises' sets.
+ * Hydrates any number of sessions in at most three queries: one for their
+ * exercises, one for those exercises' sets and one for their timed sets.
  *
  * Both reads filter by the ids already in hand, so the sets read goes through
  * `sets_session_exercise_idx` instead of scanning the table. The returned list
@@ -132,9 +156,14 @@ async function hydrateSessions(
     exerciseIds.length === 0
       ? []
       : await db.select().from(sets).where(inArray(sets.sessionExerciseId, exerciseIds));
+  const timedSetRows =
+    exerciseIds.length === 0
+      ? []
+      : await db.select().from(timedSets).where(inArray(timedSets.sessionExerciseId, exerciseIds));
 
   const exercisesBySession = groupBy(exerciseRows, (exercise) => exercise.sessionId);
   const setsByExercise = groupBy(setRows.map(toSet), (set) => set.sessionExerciseId);
+  const timedByExercise = groupBy(timedSetRows.map(toTimedSet), (set) => set.sessionExerciseId);
 
   return rows.map((row) => ({
     id: row.id,
@@ -143,6 +172,8 @@ async function hydrateSessions(
     finishedAt: row.finishedAt,
     notes: row.notes,
     routineId: row.routineId,
+    // A cell that cannot be read is dropped rather than failing the whole session.
+    targetOverrides: decodeTargetOverrides(row.targetOverrides) ?? {},
     exercises: (exercisesBySession.get(row.id) ?? []).map<SessionExercise>((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
@@ -150,6 +181,7 @@ async function hydrateSessions(
       position: exercise.position,
       notes: exercise.notes,
       sets: (setsByExercise.get(exercise.id) ?? []).sort((a, b) => a.setNumber - b.setNumber),
+      timedSets: (timedByExercise.get(exercise.id) ?? []).sort((a, b) => a.setNumber - b.setNumber),
     })),
   }));
 }
@@ -163,14 +195,19 @@ async function hydrateSession(db: Database, row: SessionRow): Promise<WorkoutSes
 }
 
 /**
- * True for a session with at least one logged set. Applied in SQL so `LIMIT`
- * counts only sessions the lifter actually trained in.
+ * True for a session with at least one logged set, timed or not. Applied in SQL
+ * so `LIMIT` counts only sessions the lifter actually trained in. A timed set
+ * counts as work: a treadmill-only day must not vanish from the history.
  */
-const hasLoggedSet = sql`EXISTS (
+const hasLoggedSet = sql`(EXISTS (
   SELECT 1 FROM ${sets}
   INNER JOIN ${sessionExercises} ON ${sets.sessionExerciseId} = ${sessionExercises.id}
   WHERE ${sessionExercises.sessionId} = ${sessions.id}
-)`;
+) OR EXISTS (
+  SELECT 1 FROM ${timedSets}
+  INNER JOIN ${sessionExercises} ON ${timedSets.sessionExerciseId} = ${sessionExercises.id}
+  WHERE ${sessionExercises.sessionId} = ${sessions.id}
+))`;
 
 export function createSessionRepository(db: Database): SessionRepository {
   return {
@@ -288,7 +325,39 @@ export function createSessionRepository(db: Database): SessionRepository {
         )
         .groupBy(sessionExercises.sessionId);
 
-      const bySession = new Map(activity.map((row) => [row.sessionId, row]));
+      // Timed sets are activity too: a session with only a treadmill block is not a ghost.
+      const timedActivity = await db
+        .select({
+          sessionId: sessionExercises.sessionId,
+          lastSetAt: sql<string | null>`max(${timedSets.completedAt})`,
+          setCount: sql<number>`count(${timedSets.id})`,
+        })
+        .from(sessionExercises)
+        .innerJoin(timedSets, eq(timedSets.sessionExerciseId, sessionExercises.id))
+        .where(
+          inArray(
+            sessionExercises.sessionId,
+            openRows.map((row) => row.id),
+          ),
+        )
+        .groupBy(sessionExercises.sessionId);
+
+      const bySession = new Map(
+        activity.map((row) => [
+          row.sessionId,
+          { lastSetAt: row.lastSetAt, setCount: Number(row.setCount) },
+        ]),
+      );
+      for (const timed of timedActivity) {
+        const current = bySession.get(timed.sessionId);
+        bySession.set(timed.sessionId, {
+          lastSetAt:
+            current?.lastSetAt && timed.lastSetAt && current.lastSetAt > timed.lastSetAt
+              ? current.lastSetAt
+              : (timed.lastSetAt ?? current?.lastSetAt ?? null),
+          setCount: (current?.setCount ?? 0) + Number(timed.setCount),
+        });
+      }
       const now = Date.now();
 
       // Decide before writing: a launch with sessions open but none idle must not
@@ -356,6 +425,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         finishedAt: null,
         notes: null,
         routineId: null,
+        targetOverrides: null,
       };
       await db.insert(sessions).values(row);
       return hydrateSession(db, row);
@@ -383,7 +453,7 @@ export function createSessionRepository(db: Database): SessionRepository {
       if (!exercise) {
         throw new Error(`Unknown exercise: ${exerciseId}`);
       }
-      return { ...row, sets: [] };
+      return { ...row, sets: [], timedSets: [] };
     },
 
     async removeExerciseFromSession(sessionExerciseId) {
@@ -391,14 +461,16 @@ export function createSessionRepository(db: Database): SessionRepository {
     },
 
     async logSet(input: LogSetInput) {
-      const existing = await db
-        .select({ id: sets.id })
+      // After the highest number, not the count: unchecking a non-last set must
+      // not let the next one reuse a number still held by another set.
+      const [highest] = await db
+        .select({ value: sql<number | null>`max(${sets.setNumber})` })
         .from(sets)
         .where(eq(sets.sessionExerciseId, input.sessionExerciseId));
       const row = {
         id: newId('st'),
         sessionExerciseId: input.sessionExerciseId,
-        setNumber: existing.length + 1,
+        setNumber: Number(highest?.value ?? 0) + 1,
         weightKg: input.weightKg,
         reps: input.reps,
         rir: input.rir ?? null,
@@ -409,8 +481,74 @@ export function createSessionRepository(db: Database): SessionRepository {
       return row;
     },
 
+    /**
+     * Removes a set, and with it any personal record it held.
+     *
+     * `personal_records.set_id` cascades, so deleting the set of a finished
+     * session would drop a record without falling back to the next best set.
+     * The exercise's records are rebuilt in the same transaction. A set of an
+     * open session never holds a record (see `loadSetsByExercise`), so there
+     * is nothing to rebuild and the records are left as they are.
+     */
     async deleteSet(setId) {
-      await db.delete(sets).where(eq(sets.id, setId));
+      const [row] = await db
+        .select({
+          exerciseId: sessionExercises.exerciseId,
+          finishedAt: sessions.finishedAt,
+        })
+        .from(sets)
+        .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
+        .innerJoin(sessions, eq(sessionExercises.sessionId, sessions.id))
+        .where(eq(sets.id, setId))
+        .limit(1);
+      if (!row || row.finishedAt === null) {
+        await db.delete(sets).where(eq(sets.id, setId));
+        return;
+      }
+      await inTransaction(db, async (tx) => {
+        await tx.delete(sets).where(eq(sets.id, setId));
+        await rebuildPersonalRecords(tx, [row.exerciseId]);
+      });
+    },
+
+    async logTimedSet(input: LogTimedSetInput) {
+      if (!isValidTimedDuration(input.durationSeconds)) {
+        throw new Error('La duración debe ser un entero de segundos mayor a 0.');
+      }
+      const rounds = input.rounds ?? null;
+      if (rounds !== null && !isValidTimedRounds(rounds)) {
+        throw new Error('Las rondas deben ser un entero mayor a 0.');
+      }
+      const [owner] = await db
+        .select({ id: sessionExercises.id })
+        .from(sessionExercises)
+        .where(eq(sessionExercises.id, input.sessionExerciseId))
+        .limit(1);
+      if (!owner) {
+        throw new Error(`Unknown session exercise: ${input.sessionExerciseId}`);
+      }
+
+      // Highest number + 1, not a count: after removing a non-last set a count
+      // would repeat a number that is still in use.
+      const [highest] = await db
+        .select({ value: sql<number | null>`max(${timedSets.setNumber})` })
+        .from(timedSets)
+        .where(eq(timedSets.sessionExerciseId, input.sessionExerciseId));
+      const row = {
+        id: newId('ts'),
+        sessionExerciseId: input.sessionExerciseId,
+        setNumber: Number(highest?.value ?? 0) + 1,
+        durationSeconds: input.durationSeconds,
+        rounds,
+        blockName: input.blockName ?? null,
+        completedAt: new Date().toISOString(),
+      };
+      await db.insert(timedSets).values(row);
+      return row;
+    },
+
+    async removeTimedSet(timedSetId) {
+      await db.delete(timedSets).where(eq(timedSets.id, timedSetId));
     },
 
     async completeSession(sessionId) {
@@ -487,6 +625,8 @@ export function createSessionRepository(db: Database): SessionRepository {
         notes: null,
         // Keep the routine so the week streak can mark the repeat completed.
         routineId: source.routineId,
+        // Overrides were for the source session only.
+        targetOverrides: null,
       };
 
       await inTransaction(db, async (tx) => {
@@ -533,6 +673,43 @@ export function createSessionRepository(db: Database): SessionRepository {
         throw new Error(`Unknown session: ${sessionId}`);
       }
       await db.update(sessions).set({ routineId }).where(eq(sessions.id, sessionId));
+    },
+
+    async setTargetOverride(sessionId, exerciseName, target) {
+      const key = normalizeExerciseKey(exerciseName);
+      if (
+        target !== null &&
+        (key.length === 0 ||
+          !isValidRoutineTarget(target) ||
+          normalizeExerciseKey(target.exerciseName) !== key)
+      ) {
+        throw new Error('El objetivo de la sesión no es válido.');
+      }
+
+      // Read, change and write in one transaction so two edits cannot overwrite each other.
+      await inTransaction(db, async (tx) => {
+        const [row] = await tx
+          .select({ targetOverrides: sessions.targetOverrides })
+          .from(sessions)
+          .where(eq(sessions.id, sessionId))
+          .limit(1);
+        if (!row) {
+          throw new Error(`Unknown session: ${sessionId}`);
+        }
+        const kept: TargetOverrides = {};
+        for (const [name, entry] of Object.entries(
+          decodeTargetOverrides(row.targetOverrides) ?? {},
+        )) {
+          if (normalizeExerciseKey(name) !== key) {
+            kept[name] = entry;
+          }
+        }
+        const next = target === null ? kept : { ...kept, [target.exerciseName]: target };
+        await tx
+          .update(sessions)
+          .set({ targetOverrides: Object.keys(next).length > 0 ? JSON.stringify(next) : null })
+          .where(eq(sessions.id, sessionId));
+      });
     },
 
     async listSessionsStartedBetween(fromIso, toIso) {

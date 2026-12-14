@@ -40,12 +40,14 @@ function session(
     finishedAt: null,
     notes: null,
     routineId,
+    targetOverrides: {},
     exercises: Object.entries(exercises).map(([exerciseId, setCount], index) => ({
       id: `${id}-${exerciseId}`,
       sessionId: id,
       exerciseId,
       position: index + 1,
       notes: null,
+      timedSets: [],
       sets: Array.from({ length: setCount }, (_, setIndex) => ({
         id: `${id}-${exerciseId}-${setIndex + 1}`,
         sessionExerciseId: `${id}-${exerciseId}`,

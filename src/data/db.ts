@@ -40,7 +40,8 @@ export const MIGRATIONS: readonly string[] = [
      primary_muscle TEXT NOT NULL,
      equipment TEXT NOT NULL,
      is_custom INTEGER NOT NULL DEFAULT 0,
-     created_at TEXT NOT NULL
+     created_at TEXT NOT NULL,
+     kind TEXT NOT NULL DEFAULT 'strength'
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_unique ON exercises (name)`,
   `CREATE TABLE IF NOT EXISTS sessions (
@@ -49,7 +50,8 @@ export const MIGRATIONS: readonly string[] = [
      started_at TEXT NOT NULL,
      finished_at TEXT,
      notes TEXT,
-     routine_id TEXT
+     routine_id TEXT,
+     target_overrides TEXT
    )`,
   `CREATE TABLE IF NOT EXISTS session_exercises (
      id TEXT PRIMARY KEY NOT NULL,
@@ -93,7 +95,9 @@ export const MIGRATIONS: readonly string[] = [
      goal TEXT NOT NULL,
      equipment TEXT NOT NULL,
      exercise_names TEXT NOT NULL,
-     created_at TEXT NOT NULL
+     created_at TEXT NOT NULL,
+     targets TEXT,
+     timed_blocks TEXT
    )`,
   `CREATE TABLE IF NOT EXISTS body_weights (
      id TEXT PRIMARY KEY NOT NULL,
@@ -102,6 +106,20 @@ export const MIGRATIONS: readonly string[] = [
      recorded_at TEXT NOT NULL
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS body_weights_day_unique ON body_weights (day)`,
+  `CREATE TABLE IF NOT EXISTS timed_sets (
+     id TEXT PRIMARY KEY NOT NULL,
+     session_exercise_id TEXT NOT NULL REFERENCES session_exercises (id) ON DELETE CASCADE,
+     set_number INTEGER NOT NULL,
+     duration_seconds INTEGER NOT NULL,
+     rounds INTEGER,
+     block_name TEXT,
+     completed_at TEXT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS timed_sets_session_exercise_idx ON timed_sets (session_exercise_id)`,
+  `CREATE TABLE IF NOT EXISTS weekly_plan (
+     weekday INTEGER PRIMARY KEY NOT NULL,
+     routine_id TEXT NOT NULL
+   )`,
 ];
 
 /**
@@ -115,6 +133,10 @@ export const MIGRATIONS: readonly string[] = [
 export const COLUMN_MIGRATIONS: readonly string[] = [
   'ALTER TABLE sessions ADD COLUMN name TEXT',
   'ALTER TABLE sessions ADD COLUMN routine_id TEXT',
+  'ALTER TABLE sessions ADD COLUMN target_overrides TEXT',
+  'ALTER TABLE saved_routines ADD COLUMN targets TEXT',
+  'ALTER TABLE saved_routines ADD COLUMN timed_blocks TEXT',
+  "ALTER TABLE exercises ADD COLUMN kind TEXT NOT NULL DEFAULT 'strength'",
 ];
 
 /** Runs every migration. Safe to call on every launch: all statements are idempotent. */

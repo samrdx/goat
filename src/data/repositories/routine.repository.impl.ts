@@ -1,8 +1,17 @@
 import { desc, eq } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
-import { savedRoutines } from '@/data/schema';
-import type { RoutineEquipment, RoutineGoal, RoutineLevel, SavedRoutine } from '@/domain/routine';
+import { savedRoutines, weeklyPlan } from '@/data/schema';
+import {
+  decodeRoutineTargets,
+  decodeTimedBlocks,
+  isValidRoutineTarget,
+  isValidTimedBlock,
+  type RoutineEquipment,
+  type RoutineGoal,
+  type RoutineLevel,
+  type SavedRoutine,
+} from '@/domain/routine';
 import type { RoutineRepository } from './routine.repository';
 
 /**
@@ -19,6 +28,8 @@ function decodeExerciseNames(raw: string): string[] {
 }
 
 function toSavedRoutine(row: typeof savedRoutines.$inferSelect): SavedRoutine {
+  const targets = decodeRoutineTargets(row.targets) ?? [];
+  const timedBlocks = decodeTimedBlocks(row.timedBlocks) ?? [];
   return {
     id: row.id,
     name: row.name,
@@ -28,6 +39,10 @@ function toSavedRoutine(row: typeof savedRoutines.$inferSelect): SavedRoutine {
     goal: row.goal as RoutineGoal,
     equipment: row.equipment as RoutineEquipment,
     createdAt: row.createdAt,
+    // Old rows hold null; a corrupt cell degrades to empty like `exerciseNames`.
+    // Empty means absent, so a routine with no program has the shape it always had.
+    ...(targets.length > 0 ? { targets } : {}),
+    ...(timedBlocks.length > 0 ? { timedBlocks } : {}),
   };
 }
 
@@ -43,6 +58,14 @@ export function createRoutineRepository(db: Database): RoutineRepository {
     },
 
     async save(routine) {
+      const targets = routine.targets ?? [];
+      const timedBlocks = routine.timedBlocks ?? [];
+      if (!targets.every(isValidRoutineTarget)) {
+        throw new Error('La rutina tiene un objetivo de ejercicio inválido.');
+      }
+      if (!timedBlocks.every(isValidTimedBlock)) {
+        throw new Error('La rutina tiene un bloque cronometrado inválido.');
+      }
       const row = {
         id: routine.id,
         name: routine.name,
@@ -52,6 +75,9 @@ export function createRoutineRepository(db: Database): RoutineRepository {
         equipment: routine.equipment,
         exerciseNames: JSON.stringify(routine.exerciseNames),
         createdAt: routine.createdAt,
+        // An empty program is stored as null, the same as a row that never had one.
+        targets: targets.length > 0 ? JSON.stringify(targets) : null,
+        timedBlocks: timedBlocks.length > 0 ? JSON.stringify(timedBlocks) : null,
       };
       const { id: _id, ...changes } = row;
 
@@ -73,6 +99,8 @@ export function createRoutineRepository(db: Database): RoutineRepository {
 
     async remove(id) {
       await db.delete(savedRoutines).where(eq(savedRoutines.id, id));
+      // A weekday must not keep proposing a routine that no longer exists.
+      await db.delete(weeklyPlan).where(eq(weeklyPlan.routineId, id));
     },
   };
 }

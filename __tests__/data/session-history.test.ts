@@ -31,12 +31,14 @@ async function legacyHydrate(
     finishedAt: row.finishedAt,
     notes: row.notes,
     routineId: row.routineId,
+    targetOverrides: {},
     exercises: exerciseRows.map((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
       exerciseId: exercise.exerciseId,
       position: exercise.position,
       notes: exercise.notes,
+      timedSets: [],
       sets: setRows
         .filter((set) => set.sessionExerciseId === exercise.id)
         .sort((a, b) => a.setNumber - b.setNumber),
@@ -180,6 +182,7 @@ describe('session history hydration', () => {
       finishedAt: '2026-10-03T11:00:00.000Z',
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [],
     });
     expect(list.filter((session) => session.id !== 'se_02')).toHaveLength(3);
@@ -202,7 +205,7 @@ describe('session history hydration', () => {
     sqlite.close();
   });
 
-  it('reads the history in three queries whatever the limit', async () => {
+  it('reads the history in four queries whatever the limit: sessions, exercises, sets, timed sets', async () => {
     const trace = captureStatements();
     const { db, sqlite } = await createTestDatabase({ onStatement: trace.onStatement });
     await seedHistory(db, 20);
@@ -211,8 +214,8 @@ describe('session history hydration', () => {
     for (const limit of [20, 5]) {
       trace.reset();
       await repository.listRecentSessions(limit);
-      expect(trace.statements).toHaveLength(3);
-      expect(trace.reads()).toHaveLength(3);
+      expect(trace.statements).toHaveLength(4);
+      expect(trace.reads()).toHaveLength(4);
     }
     sqlite.close();
   });

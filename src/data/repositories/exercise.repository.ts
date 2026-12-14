@@ -1,4 +1,4 @@
-import type { Exercise, MuscleGroup } from '@/domain/types';
+import type { Exercise, ExerciseKind, MuscleGroup } from '@/domain/types';
 
 /**
  * Read-only and custom-exercise surface.
@@ -13,5 +13,7 @@ export interface ExerciseRepository {
     name: string;
     primaryMuscle: MuscleGroup;
     equipment: Exercise['equipment'];
+    /** Defaults to `strength`. */
+    kind?: ExerciseKind;
   }): Promise<Exercise>;
 }

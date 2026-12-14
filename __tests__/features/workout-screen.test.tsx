@@ -121,6 +121,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -128,6 +129,7 @@ describe('WorkoutScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [],
         },
       ],
@@ -190,6 +192,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -197,6 +200,7 @@ describe('WorkoutScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [
             {
               id: 'logged-set-1',
@@ -253,6 +257,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -260,6 +265,7 @@ describe('WorkoutScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [completedSet],
         },
       ],
@@ -291,6 +297,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -298,6 +305,7 @@ describe('WorkoutScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [updatedAfterWeight],
         },
       ],
@@ -334,6 +342,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -341,6 +350,7 @@ describe('WorkoutScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [updatedAfterReps],
         },
       ],
@@ -376,6 +386,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -383,6 +394,7 @@ describe('WorkoutScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [completedSet],
         },
       ],
@@ -625,6 +637,7 @@ describe('WorkoutScreen exercise note', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -632,6 +645,7 @@ describe('WorkoutScreen exercise note', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [],
         },
       ],
@@ -650,6 +664,7 @@ describe('WorkoutScreen exercise note', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -657,6 +672,7 @@ describe('WorkoutScreen exercise note', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: 'Bajar despacio',
+          timedSets: [],
           sets: [],
         },
       ],
@@ -706,6 +722,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
     finishedAt: null,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises: [
       {
         id: 'se-2',
@@ -713,6 +730,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
         exerciseId: 'ex-squat',
         position: 1,
         notes: null,
+        timedSets: [],
         sets: [],
       },
     ],
@@ -745,6 +763,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -752,6 +771,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
           exerciseId: 'ex-bench',
           position: 1,
           notes: null,
+          timedSets: [],
           sets: [],
         },
       ],

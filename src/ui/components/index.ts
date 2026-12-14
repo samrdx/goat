@@ -17,4 +17,5 @@ export { PRBadge, type PRBadgeProps } from './PRBadge';
 export { formatRestSeconds, RestTimer, type RestTimerProps } from './RestTimer';
 export { SetRow, type SetRowProps, type SetRowStatus } from './SetRow';
 export { Stepper, type StepperProps, type StepperUnit } from './Stepper';
+export { TimedSetRow, type TimedSetRowProps } from './TimedSetRow';
 export { ValueSheet, type ValueSheetProps } from './ValueSheet';

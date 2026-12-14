@@ -78,6 +78,7 @@ describe('ExercisePickerScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [],
     });
   });
@@ -425,6 +426,7 @@ describe('ExercisePickerScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [],
     });
 
@@ -447,6 +449,7 @@ describe('ExercisePickerScreen', () => {
       finishedAt: '2026-01-01T10:00:00.000Z',
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [],
     });
 

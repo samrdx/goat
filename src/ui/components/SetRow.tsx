@@ -11,6 +11,16 @@ export interface SetRowProps {
   weightKg: number;
   reps: number;
   status?: SetRowStatus;
+  /**
+   * A row shown ahead of its turn (the rest of a routine's target sets): it keeps
+   * its full size but cannot be pressed and reads as «pendiente».
+   */
+  disabled?: boolean;
+  /**
+   * A bodyweight exercise: a 0 kg weight reads «Peso corporal» instead of «0 kg»,
+   * so a pull-up never looks like a lift with an empty bar.
+   */
+  bodyweight?: boolean;
   completed?: boolean;
   active?: boolean;
   onToggleComplete?: () => void;
@@ -38,6 +48,8 @@ export function SetRow({
   weightKg,
   reps,
   status,
+  disabled = false,
+  bodyweight = false,
   completed,
   active,
   onToggleComplete,
@@ -49,6 +61,7 @@ export function SetRow({
   const resolvedStatus = resolveStatus(status, completed, active);
   const isActive = resolvedStatus === 'active';
   const isCompleted = resolvedStatus === 'completed';
+  const isBodyweightLoad = bodyweight && weightKg === 0;
 
   // Pressing a value never mutates it: the parent opens the ValueSheet so the
   // correction stays deliberate and the row keeps its single-line layout.
@@ -75,12 +88,19 @@ export function SetRow({
       <Pressable
         testID={`set-row-weight-${setNumber}`}
         accessibilityRole="button"
-        accessibilityLabel={`Peso serie ${setNumber}: ${weightKg} kg`}
+        accessibilityLabel={`Peso serie ${setNumber}: ${isBodyweightLoad ? 'peso corporal' : `${weightKg} kg`}`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={() => onPressWeight?.()}
         style={({ pressed }) => [styles.valueButton, pressed ? styles.valueButtonPressed : null]}
       >
-        <Text style={[styles.dataText, isCompleted ? styles.dataTextCompleted : null]}>
-          {weightKg} kg
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit={isBodyweightLoad}
+          minimumFontScale={0.75}
+          style={[styles.dataText, isCompleted ? styles.dataTextCompleted : null]}
+        >
+          {isBodyweightLoad ? 'Peso corporal' : `${weightKg} kg`}
         </Text>
       </Pressable>
 
@@ -88,6 +108,8 @@ export function SetRow({
         testID={`set-row-reps-${setNumber}`}
         accessibilityRole="button"
         accessibilityLabel={`Repeticiones serie ${setNumber}: ${reps} reps`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={() => onPressReps?.()}
         style={({ pressed }) => [styles.valueButton, pressed ? styles.valueButtonPressed : null]}
       >
@@ -99,10 +121,16 @@ export function SetRow({
       <Pressable
         testID={`set-row-check-${setNumber}`}
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: isCompleted }}
+        accessibilityState={{ checked: isCompleted, disabled }}
+        accessibilityHint={isCompleted && onToggleComplete ? 'Tocá para desmarcarla' : undefined}
         accessibilityLabel={
-          isCompleted ? `Serie ${setNumber} completada` : `Completar serie ${setNumber}`
+          isCompleted
+            ? `Serie ${setNumber} completada`
+            : disabled
+              ? `Serie ${setNumber} pendiente`
+              : `Completar serie ${setNumber}`
         }
+        disabled={disabled}
         onPress={handleToggleComplete}
         style={[
           styles.checkButton,

@@ -1,19 +1,24 @@
 import type { Database } from '@/data/db';
 import { exercises } from '@/data/schema';
-import type { Equipment, MuscleGroup } from '@/domain/types';
+import type { Equipment, ExerciseKind, MuscleGroup } from '@/domain/types';
 
 interface SeedExercise {
   name: string;
   primaryMuscle: MuscleGroup;
   equipment: Equipment;
+  /** Omitted means `strength`; `timed` exercises are logged as durations. */
+  kind?: ExerciseKind;
 }
 
 /**
  * The starting catalogue.
  *
- * Sixty movements, not three hundred: a gym app fails when the picker is a maze,
- * and these cover what a normal training week actually uses. Custom exercises
- * are added by the lifter through `ExerciseRepository.createCustom`.
+ * A gym app fails when the picker is a maze, so this is the movements a normal
+ * training week uses, not three hundred. Custom exercises are added by the
+ * lifter through `ExerciseRepository.createCustom`.
+ *
+ * Ids are `seed_NNN` by index and rows already on a device are never touched, so
+ * new movements are only ever appended at the END: never insert or reorder.
  */
 export const SEED_EXERCISES: readonly SeedExercise[] = [
   { name: 'Press banca', primaryMuscle: 'chest', equipment: 'barbell' },
@@ -76,7 +81,65 @@ export const SEED_EXERCISES: readonly SeedExercise[] = [
   { name: 'Elevación de piernas colgado', primaryMuscle: 'core', equipment: 'bodyweight' },
   { name: 'Rueda abdominal', primaryMuscle: 'core', equipment: 'other' },
   { name: 'Paseo del granjero', primaryMuscle: 'forearms', equipment: 'dumbbell' },
+  // Added for the weekly plan (odd/tasks/weekly-plan.md S2). There is no kettlebell or
+  // rope equipment value, so those use 'other'; cardio has no muscle group, so the
+  // closest working muscle is used.
+  { name: 'Press militar con mancuernas', primaryMuscle: 'shoulders', equipment: 'dumbbell' },
+  { name: 'Kettlebell swing', primaryMuscle: 'glutes', equipment: 'other', kind: 'timed' },
+  { name: 'Mountain climbers', primaryMuscle: 'core', equipment: 'bodyweight', kind: 'timed' },
+  { name: 'Burpees', primaryMuscle: 'quads', equipment: 'bodyweight', kind: 'timed' },
+  { name: 'Battle ropes', primaryMuscle: 'shoulders', equipment: 'other', kind: 'timed' },
+  { name: 'Jumping jacks', primaryMuscle: 'calves', equipment: 'bodyweight', kind: 'timed' },
+  { name: 'Flexiones', primaryMuscle: 'chest', equipment: 'bodyweight' },
+  { name: 'Caminadora', primaryMuscle: 'quads', equipment: 'machine', kind: 'timed' },
+  { name: 'Plancha con peso', primaryMuscle: 'core', equipment: 'bodyweight', kind: 'timed' },
+  { name: 'Plancha RKC', primaryMuscle: 'core', equipment: 'bodyweight', kind: 'timed' },
+  { name: 'Remo en T', primaryMuscle: 'back', equipment: 'barbell' },
+  { name: 'Aperturas en polea', primaryMuscle: 'chest', equipment: 'cable' },
+  { name: 'Patada de tríceps en polea', primaryMuscle: 'triceps', equipment: 'cable' },
+  { name: 'Rollout con barra', primaryMuscle: 'core', equipment: 'barbell' },
+  { name: 'Crunch en polea alta', primaryMuscle: 'core', equipment: 'cable' },
+  { name: 'Peso muerto con barra hexagonal', primaryMuscle: 'back', equipment: 'other' },
+  { name: 'Jalón al pecho agarre neutro', primaryMuscle: 'back', equipment: 'cable' },
 ];
+
+/**
+ * The plan's own wording (S2) for movements the catalogue already has under
+ * another name, mapped to the catalogue name routines must use. Every wording
+ * not listed here and not in this table is an exact catalogue name.
+ */
+export const PLAN_EXERCISE_ALIASES: Readonly<Record<string, string>> = {
+  'Press de banca plano': 'Press banca',
+  'Press de banca con mancuernas': 'Press plano con mancuernas',
+  'Curl de bíceps con barra': 'Curl con barra',
+  'Extensión en polea': 'Extensión de tríceps en polea',
+  'Kettlebell swings': 'Kettlebell swing',
+  Escaladores: 'Mountain climbers',
+  'Mountain climbers (escaladores)': 'Mountain climbers',
+  'Sentadilla libre': 'Sentadilla trasera',
+  'Prensa de piernas': 'Prensa 45',
+  'Zancadas (Lunges) caminando': 'Zancadas caminando',
+  'Extensión de cuádriceps en máquina': 'Extensión de cuádriceps',
+  'Elevación de talones (gemelos) de pie': 'Elevación de gemelos de pie',
+  'Plancha abdominal con peso': 'Plancha con peso',
+  'RKC Plank': 'Plancha RKC',
+  'Elevación de piernas en silla romana': 'Elevación de piernas colgado',
+  'Elevaciones laterales con mancuernas': 'Elevaciones laterales',
+  'Face pulls en polea': 'Face pull',
+  'Face pulls': 'Face pull',
+  'Curl martillo con mancuernas': 'Curl martillo',
+  'Kettlebell Goblet Squats': 'Sentadilla goblet',
+  'Push-ups': 'Flexiones',
+  'Remo con mancuerna a una mano': 'Remo con mancuerna',
+  'Remo T': 'Remo en T',
+  'Aperturas en máquina': 'Peck deck',
+  'Curl inclinado con mancuernas': 'Curl inclinado',
+  'Rollouts con barra': 'Rollout con barra',
+  'Peso muerto (barra hexagonal)': 'Peso muerto con barra hexagonal',
+  'Curl femoral tumbado': 'Curl femoral acostado',
+  'Hip Thrust': 'Hip thrust',
+  'Gemelos sentado': 'Elevación de gemelos sentado',
+};
 
 /**
  * Inserts the catalogue, skipping names that already exist.
@@ -96,6 +159,7 @@ export async function seedExercises(db: Database): Promise<number> {
         name: exercise.name,
         primaryMuscle: exercise.primaryMuscle,
         equipment: exercise.equipment,
+        kind: exercise.kind ?? 'strength',
         isCustom: false,
         createdAt,
       })

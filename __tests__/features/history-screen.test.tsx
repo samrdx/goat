@@ -132,6 +132,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T10:45:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-1',
@@ -139,6 +140,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-warmup',
@@ -227,6 +229,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T11:00:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-named',
@@ -234,6 +237,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-1',
             position: 1,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-named',
@@ -288,6 +292,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-14T10:00:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-1',
@@ -295,6 +300,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-1',
@@ -327,6 +333,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T10:00:20.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-1',
@@ -334,6 +341,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: [
               {
                 id: 'set-1',
@@ -366,6 +374,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T10:01:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [],
       },
     ]);
@@ -426,6 +435,7 @@ describe('HistoryScreen', () => {
         finishedAt: null,
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: `${id}-se`,
@@ -433,6 +443,7 @@ describe('HistoryScreen', () => {
             exerciseId: 'ex-bench',
             position: 0,
             notes: null,
+            timedSets: [],
             sets: Array.from({ length: setCount }, (_, index) => ({
               id: `${id}-set-${index}`,
               sessionExerciseId: `${id}-se`,
@@ -455,6 +466,7 @@ describe('HistoryScreen', () => {
       finishedAt: '2026-03-10T10:45:00.000Z',
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-done',
@@ -462,6 +474,7 @@ describe('HistoryScreen', () => {
           exerciseId: 'ex-bench',
           position: 0,
           notes: null,
+          timedSets: [],
           sets: [
             {
               id: 'set-done',

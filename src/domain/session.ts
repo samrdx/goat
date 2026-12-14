@@ -23,7 +23,7 @@ export function sessionActivityAt(session: WorkoutSession): string {
   let latestMs = Date.parse(session.startedAt);
 
   for (const exercise of session.exercises) {
-    for (const set of exercise.sets) {
+    for (const set of [...exercise.sets, ...exercise.timedSets]) {
       const ms = Date.parse(set.completedAt);
       if (Number.isFinite(ms) && ms > latestMs) {
         latestMs = ms;

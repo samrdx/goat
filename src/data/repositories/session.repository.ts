@@ -1,4 +1,5 @@
-import type { SessionExercise, WorkoutSession, WorkoutSet } from '@/domain/types';
+import type { RoutineExerciseTarget } from '@/domain/routine';
+import type { SessionExercise, TimedSet, WorkoutSession, WorkoutSet } from '@/domain/types';
 
 export interface LogSetInput {
   sessionExerciseId: string;
@@ -6,6 +7,16 @@ export interface LogSetInput {
   reps: number;
   rir?: number | null;
   isWarmup?: boolean;
+}
+
+export interface LogTimedSetInput {
+  sessionExerciseId: string;
+  /** Whole seconds, at least 1. */
+  durationSeconds: number;
+  /** Rounds done in the timer, at least 1; omitted or null for a single effort. */
+  rounds?: number | null;
+  /** The routine's timed block this set finished. */
+  blockName?: string | null;
 }
 
 /** What `closeAbandonedSessions` did, so the caller can report or ignore it. */
@@ -55,6 +66,15 @@ export interface SessionRepository {
   removeExerciseFromSession(sessionExerciseId: string): Promise<void>;
   logSet(input: LogSetInput): Promise<WorkoutSet>;
   deleteSet(setId: string): Promise<void>;
+  /**
+   * Logs a timed set (treadmill, plank, HIIT block) with no weight or reps. It is
+   * numbered after the exercise's earlier timed sets and never reaches volume or
+   * personal records. Rejects a non-integer or non-positive duration or rounds,
+   * or an unknown session exercise, with an error and stores nothing.
+   */
+  logTimedSet(input: LogTimedSetInput): Promise<TimedSet>;
+  /** Removes a timed set. A missing id is not an error. */
+  removeTimedSet(timedSetId: string): Promise<void>;
   completeSession(sessionId: string): Promise<WorkoutSession>;
   /** Sessions (open or finished) with at least one logged set, newest first, at most `limit`. */
   listRecentSessions(limit: number): Promise<WorkoutSession[]>;
@@ -69,6 +89,18 @@ export interface SessionRepository {
    * `null` clears it. An unknown session id rejects and changes nothing.
    */
   setRoutine(sessionId: string, routineId: string | null): Promise<void>;
+  /**
+   * Sets, or with `null` clears, the session's target for one exercise. It wins
+   * over the routine's target for this session only and is what «Completa» is
+   * measured against. The target is validated like a routine target and must
+   * name the same exercise; an invalid one or an unknown session rejects and
+   * changes nothing. Overrides are matched by normalized name.
+   */
+  setTargetOverride(
+    sessionId: string,
+    exerciseName: string,
+    target: RoutineExerciseTarget | null,
+  ): Promise<void>;
   /**
    * Sessions of any state with `fromIso <= startedAt < toIso`, hydrated,
    * oldest first. Bounds are ISO-8601 UTC strings, compared as text.

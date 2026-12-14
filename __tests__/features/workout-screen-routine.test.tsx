@@ -58,6 +58,7 @@ function emptySession(id: string): WorkoutSession {
     finishedAt: null,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises: [],
   };
 }

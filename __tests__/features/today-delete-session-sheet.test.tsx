@@ -16,12 +16,14 @@ function session(
     finishedAt: null,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises: Array.from({ length: exerciseCount }, (_, exerciseIndex) => ({
       id: `se-${exerciseIndex}`,
       sessionId: 'open-1',
       exerciseId: `ex-${exerciseIndex}`,
       position: exerciseIndex,
       notes: null,
+      timedSets: [],
       sets: Array.from(
         {
           length: Array.isArray(setsPerExercise)

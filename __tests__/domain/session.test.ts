@@ -33,10 +33,21 @@ function session(
     finishedAt,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises:
       sets.length === 0
         ? []
-        : [{ id: 'se-1', sessionId: 'se-1', exerciseId: 'ex-1', position: 0, notes: null, sets }],
+        : [
+            {
+              id: 'se-1',
+              sessionId: 'se-1',
+              exerciseId: 'ex-1',
+              position: 0,
+              notes: null,
+              sets,
+              timedSets: [],
+            },
+          ],
   };
 }
 

@@ -84,8 +84,10 @@ async function canNotify(notifications: NotificationsApi): Promise<boolean> {
   return asked.granted;
 }
 
-/** Schedules the "rest over" ping. Returns null when it cannot be scheduled. */
-export async function scheduleRestFinished(seconds: number): Promise<string | null> {
+async function scheduleFinished(
+  seconds: number,
+  content: { title: string; body: string },
+): Promise<string | null> {
   if (seconds <= 0) {
     return null;
   }
@@ -102,7 +104,7 @@ export async function scheduleRestFinished(seconds: number): Promise<string | nu
     }
     await ensureChannel(notifications);
     return await notifications.scheduleNotificationAsync({
-      content: { title: 'Descanso terminado', body: 'Siguiente serie.' },
+      content,
       trigger: {
         type: notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: Math.ceil(seconds),
@@ -112,6 +114,19 @@ export async function scheduleRestFinished(seconds: number): Promise<string | nu
   } catch {
     return null;
   }
+}
+
+/** Schedules the "rest over" ping. Returns null when it cannot be scheduled. */
+export function scheduleRestFinished(seconds: number): Promise<string | null> {
+  return scheduleFinished(seconds, { title: 'Descanso terminado', body: 'Siguiente serie.' });
+}
+
+/**
+ * Schedules the "interval timer over" ping, with the same rules and channel as
+ * the rest ping. Cancel it with `cancelRestFinished`.
+ */
+export function scheduleIntervalFinished(seconds: number): Promise<string | null> {
+  return scheduleFinished(seconds, { title: 'Temporizador terminado', body: 'Buen trabajo.' });
 }
 
 export async function cancelRestFinished(identifier: string | null): Promise<void> {
