@@ -140,11 +140,11 @@ export function MeasuresScreen({ now = () => new Date() }: MeasuresScreenProps) 
 
           <WeightChart entries={entries} fromDay={fromDay} toDay={today} />
 
-          <View style={styles.recordRow}>
+          <View style={styles.recordRow} testID="measures-record-row">
             <TextInput
               value={typed}
               onChangeText={setTyped}
-              placeholder="Ej. 82,4"
+              placeholder="82,4"
               placeholderTextColor={color.inkMuted}
               keyboardType="decimal-pad"
               inputMode="decimal"
@@ -152,7 +152,13 @@ export function MeasuresScreen({ now = () => new Date() }: MeasuresScreenProps) 
               testID="measures-input"
               style={styles.input}
             />
-            <Button label="Registrar hoy" onPress={() => void record()} testID="measures-record" />
+            <View style={styles.recordSlot} testID="measures-record-slot">
+              <Button
+                label="Registrar hoy"
+                onPress={() => void record()}
+                testID="measures-record"
+              />
+            </View>
           </View>
           {message ? (
             <Text style={styles.error} accessibilityRole="alert" testID="measures-error">
@@ -263,8 +269,12 @@ const styles = StyleSheet.create({
     color: color.ink,
   },
   recordRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  // The button keeps its full label; the input gives way, not the other way round.
+  recordSlot: { flexShrink: 0 },
   input: {
     flex: 1,
+    // A web <input> will not shrink below its intrinsic width unless this is 0.
+    minWidth: 0,
     minHeight: size.touchMin,
     borderRadius: radius.md,
     backgroundColor: color.surfaceRaised,
