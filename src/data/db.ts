@@ -50,7 +50,8 @@ export const MIGRATIONS: readonly string[] = [
      started_at TEXT NOT NULL,
      finished_at TEXT,
      notes TEXT,
-     routine_id TEXT
+     routine_id TEXT,
+     target_overrides TEXT
    )`,
   `CREATE TABLE IF NOT EXISTS session_exercises (
      id TEXT PRIMARY KEY NOT NULL,
@@ -132,6 +133,7 @@ export const MIGRATIONS: readonly string[] = [
 export const COLUMN_MIGRATIONS: readonly string[] = [
   'ALTER TABLE sessions ADD COLUMN name TEXT',
   'ALTER TABLE sessions ADD COLUMN routine_id TEXT',
+  'ALTER TABLE sessions ADD COLUMN target_overrides TEXT',
   'ALTER TABLE saved_routines ADD COLUMN targets TEXT',
   'ALTER TABLE saved_routines ADD COLUMN timed_blocks TEXT',
   "ALTER TABLE exercises ADD COLUMN kind TEXT NOT NULL DEFAULT 'strength'",

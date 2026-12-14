@@ -16,6 +16,7 @@ function session(
     finishedAt: null,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises: Array.from({ length: exerciseCount }, (_, exerciseIndex) => ({
       id: `se-${exerciseIndex}`,
       sessionId: 'open-1',

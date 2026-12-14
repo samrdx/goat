@@ -1,3 +1,5 @@
+import { normalizeExerciseKey } from './exercise-name';
+
 /**
  * A routine the lifter saved for later use.
  *
@@ -143,4 +145,45 @@ export function decodeRoutineTargets(raw: string | null): RoutineExerciseTarget[
 /** Reads a stored timed blocks cell, with the same rules as `decodeRoutineTargets`. */
 export function decodeTimedBlocks(raw: string | null): TimedBlock[] | null {
   return decodeList(raw, isValidTimedBlock);
+}
+
+/**
+ * Targets a session replaces for itself, keyed by exercise name. An override has
+ * the shape of a routine target and wins over it for that session only.
+ */
+export type TargetOverrides = Record<string, RoutineExerciseTarget>;
+
+/**
+ * Reads a stored overrides cell. A null cell is no overrides; corrupt content,
+ * an invalid target, or a key that is not its target's exercise name is `null`.
+ */
+export function decodeTargetOverrides(raw: string | null): TargetOverrides | null {
+  if (raw === null) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return null;
+    const entries = Object.entries(parsed);
+    return entries.every(
+      ([name, value]) => isValidRoutineTarget(value) && value.exerciseName === name,
+    )
+      ? (parsed as TargetOverrides)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The targets a session is measured against: each routine target, replaced
+ * whole by the session's override for the same exercise (matched by normalized
+ * name) when there is one. Order and unlisted overrides are not touched.
+ */
+export function effectiveTargets(
+  targets: readonly RoutineExerciseTarget[],
+  overrides: Readonly<TargetOverrides>,
+): RoutineExerciseTarget[] {
+  const byKey = new Map(
+    Object.values(overrides).map((entry) => [normalizeExerciseKey(entry.exerciseName), entry]),
+  );
+  return targets.map((entry) => byKey.get(normalizeExerciseKey(entry.exerciseName)) ?? entry);
 }

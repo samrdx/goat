@@ -132,6 +132,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T10:45:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-1',
@@ -228,6 +229,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T11:00:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-named',
@@ -290,6 +292,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-14T10:00:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-1',
@@ -330,6 +333,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T10:00:20.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: 'se-1',
@@ -370,6 +374,7 @@ describe('HistoryScreen', () => {
         finishedAt: '2026-03-10T10:01:00.000Z',
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [],
       },
     ]);
@@ -430,6 +435,7 @@ describe('HistoryScreen', () => {
         finishedAt: null,
         notes: null,
         routineId: null,
+        targetOverrides: {},
         exercises: [
           {
             id: `${id}-se`,
@@ -460,6 +466,7 @@ describe('HistoryScreen', () => {
       finishedAt: '2026-03-10T10:45:00.000Z',
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-done',

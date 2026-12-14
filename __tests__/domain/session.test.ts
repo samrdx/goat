@@ -33,6 +33,7 @@ function session(
     finishedAt,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises:
       sets.length === 0
         ? []

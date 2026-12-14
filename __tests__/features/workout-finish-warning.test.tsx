@@ -87,6 +87,7 @@ function sessionWith(
     finishedAt: null,
     notes: null,
     routineId,
+    targetOverrides: {},
     exercises: exerciseIds.map((exerciseId, position) => ({
       id: `se-${exerciseId}`,
       sessionId: 'session-1',

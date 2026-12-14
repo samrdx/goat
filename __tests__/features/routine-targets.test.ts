@@ -209,6 +209,7 @@ describe('missingPlanItems', () => {
     finishedAt: null,
     notes: null,
     routineId: 'r',
+    targetOverrides: {},
     exercises,
   });
 

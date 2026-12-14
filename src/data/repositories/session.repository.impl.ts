@@ -2,6 +2,12 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from 'dr
 
 import { type Database, runExclusive } from '@/data/db';
 import { exercises, sessionExercises, sessions, sets, timedSets } from '@/data/schema';
+import { normalizeExerciseKey } from '@/domain/exercise-name';
+import {
+  decodeTargetOverrides,
+  isValidRoutineTarget,
+  type TargetOverrides,
+} from '@/domain/routine';
 import { isIdleBeyond } from '@/domain/session';
 import { isValidTimedDuration, isValidTimedRounds } from '@/domain/timed-set';
 import type { SessionExercise, TimedSet, WorkoutSession, WorkoutSet } from '@/domain/types';
@@ -166,6 +172,8 @@ async function hydrateSessions(
     finishedAt: row.finishedAt,
     notes: row.notes,
     routineId: row.routineId,
+    // A cell that cannot be read is dropped rather than failing the whole session.
+    targetOverrides: decodeTargetOverrides(row.targetOverrides) ?? {},
     exercises: (exercisesBySession.get(row.id) ?? []).map<SessionExercise>((exercise) => ({
       id: exercise.id,
       sessionId: exercise.sessionId,
@@ -417,6 +425,7 @@ export function createSessionRepository(db: Database): SessionRepository {
         finishedAt: null,
         notes: null,
         routineId: null,
+        targetOverrides: null,
       };
       await db.insert(sessions).values(row);
       return hydrateSession(db, row);
@@ -470,8 +479,34 @@ export function createSessionRepository(db: Database): SessionRepository {
       return row;
     },
 
+    /**
+     * Removes a set, and with it any personal record it held.
+     *
+     * `personal_records.set_id` cascades, so deleting the set of a finished
+     * session would drop a record without falling back to the next best set.
+     * The exercise's records are rebuilt in the same transaction. A set of an
+     * open session never holds a record (see `loadSetsByExercise`), so there
+     * is nothing to rebuild and the records are left as they are.
+     */
     async deleteSet(setId) {
-      await db.delete(sets).where(eq(sets.id, setId));
+      const [row] = await db
+        .select({
+          exerciseId: sessionExercises.exerciseId,
+          finishedAt: sessions.finishedAt,
+        })
+        .from(sets)
+        .innerJoin(sessionExercises, eq(sets.sessionExerciseId, sessionExercises.id))
+        .innerJoin(sessions, eq(sessionExercises.sessionId, sessions.id))
+        .where(eq(sets.id, setId))
+        .limit(1);
+      if (!row || row.finishedAt === null) {
+        await db.delete(sets).where(eq(sets.id, setId));
+        return;
+      }
+      await inTransaction(db, async (tx) => {
+        await tx.delete(sets).where(eq(sets.id, setId));
+        await rebuildPersonalRecords(tx, [row.exerciseId]);
+      });
     },
 
     async logTimedSet(input: LogTimedSetInput) {
@@ -588,6 +623,8 @@ export function createSessionRepository(db: Database): SessionRepository {
         notes: null,
         // Keep the routine so the week streak can mark the repeat completed.
         routineId: source.routineId,
+        // Overrides were for the source session only.
+        targetOverrides: null,
       };
 
       await inTransaction(db, async (tx) => {
@@ -634,6 +671,43 @@ export function createSessionRepository(db: Database): SessionRepository {
         throw new Error(`Unknown session: ${sessionId}`);
       }
       await db.update(sessions).set({ routineId }).where(eq(sessions.id, sessionId));
+    },
+
+    async setTargetOverride(sessionId, exerciseName, target) {
+      const key = normalizeExerciseKey(exerciseName);
+      if (
+        target !== null &&
+        (key.length === 0 ||
+          !isValidRoutineTarget(target) ||
+          normalizeExerciseKey(target.exerciseName) !== key)
+      ) {
+        throw new Error('El objetivo de la sesión no es válido.');
+      }
+
+      // Read, change and write in one transaction so two edits cannot overwrite each other.
+      await inTransaction(db, async (tx) => {
+        const [row] = await tx
+          .select({ targetOverrides: sessions.targetOverrides })
+          .from(sessions)
+          .where(eq(sessions.id, sessionId))
+          .limit(1);
+        if (!row) {
+          throw new Error(`Unknown session: ${sessionId}`);
+        }
+        const kept: TargetOverrides = {};
+        for (const [name, entry] of Object.entries(
+          decodeTargetOverrides(row.targetOverrides) ?? {},
+        )) {
+          if (normalizeExerciseKey(name) !== key) {
+            kept[name] = entry;
+          }
+        }
+        const next = target === null ? kept : { ...kept, [target.exerciseName]: target };
+        await tx
+          .update(sessions)
+          .set({ targetOverrides: Object.keys(next).length > 0 ? JSON.stringify(next) : null })
+          .where(eq(sessions.id, sessionId));
+      });
     },
 
     async listSessionsStartedBetween(fromIso, toIso) {

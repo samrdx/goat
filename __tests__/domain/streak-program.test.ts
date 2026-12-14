@@ -91,7 +91,11 @@ interface Logged {
 
 function session(
   logged: Record<string, Logged>,
-  options: { routineId?: string | null; startedAt?: string } = {},
+  options: {
+    routineId?: string | null;
+    startedAt?: string;
+    targetOverrides?: WorkoutSession['targetOverrides'];
+  } = {},
 ): WorkoutSession {
   const startedAt = options.startedAt ?? MONDAY;
   return {
@@ -101,6 +105,7 @@ function session(
     finishedAt: null,
     notes: null,
     routineId: options.routineId === undefined ? 'torso-a' : options.routineId,
+    targetOverrides: options.targetOverrides ?? {},
     exercises: Object.entries(logged).map(([exerciseId, entry], index) => {
       const sessionExerciseId = `s1-${exerciseId}`;
       const working = entry.sets ?? 0;
@@ -323,5 +328,64 @@ describe('weekly program completion', () => {
       expect(mondayStatus([session(FULL_MONDAY)], [])).toBe('attended');
       expect(mondayStatus([session(FULL_MONDAY, { routineId: null })])).toBe('attended');
     });
+  });
+});
+
+describe('weekly program completion with session target overrides', () => {
+  it('completes after lowering Press banca to 3 sets and logging 3', () => {
+    const lowered = { 'Press banca': target('Press banca', 3) };
+    const logged = { ...FULL_MONDAY, bench: { sets: 3 } };
+
+    expect(mondayStatus([session(logged)])).toBe('attended');
+    expect(mondayStatus([session(logged, { targetOverrides: lowered })])).toBe('completed');
+  });
+
+  it('requires 5 sets once Press banca is raised to 5', () => {
+    const raised = { 'Press banca': target('Press banca', 5) };
+
+    expect(mondayStatus([session(FULL_MONDAY, { targetOverrides: raised })])).toBe('attended');
+    expect(
+      mondayStatus([session({ ...FULL_MONDAY, bench: { sets: 5 } }, { targetOverrides: raised })]),
+    ).toBe('completed');
+  });
+
+  it('matches the override by normalized name and leaves the other targets alone', () => {
+    const lowered = { 'press BANCA': target('Press banca', 3) };
+
+    expect(
+      mondayStatus([session({ ...FULL_MONDAY, bench: { sets: 3 } }, { targetOverrides: lowered })]),
+    ).toBe('completed');
+    expect(
+      mondayStatus([
+        session(
+          { ...FULL_MONDAY, bench: { sets: 3 }, press: { sets: 2 } },
+          { targetOverrides: lowered },
+        ),
+      ]),
+    ).toBe('attended');
+  });
+
+  it('uses the override alternatives, not the routine ones, and an unknown override name is ignored', () => {
+    const noAlternative = { 'Press banca': target('Press banca', 4) };
+    const split = { ...FULL_MONDAY, bench: { sets: 2 }, dbBench: { sets: 2 } };
+
+    expect(mondayStatus([session(split)])).toBe('completed');
+    expect(mondayStatus([session(split, { targetOverrides: noAlternative })])).toBe('attended');
+    expect(
+      mondayStatus([
+        session(FULL_MONDAY, { targetOverrides: { Sentadilla: target('Sentadilla', 9) } }),
+      ]),
+    ).toBe('completed');
+  });
+
+  it('ignores overrides for a routine without targets (one set per listed exercise)', () => {
+    const plain = routine({ targets: undefined, timedBlocks: undefined });
+
+    expect(
+      mondayStatus(
+        [session(FULL_MONDAY, { targetOverrides: { 'Press banca': target('Press banca', 5) } })],
+        [plain],
+      ),
+    ).toBe('completed');
   });
 });

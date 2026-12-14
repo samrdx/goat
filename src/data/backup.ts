@@ -13,7 +13,7 @@ import {
   weeklyPlan,
 } from '@/data/schema';
 import { isValidBodyWeightKg, isValidDay } from '@/domain/body-weight';
-import { decodeRoutineTargets, decodeTimedBlocks } from '@/domain/routine';
+import { decodeRoutineTargets, decodeTargetOverrides, decodeTimedBlocks } from '@/domain/routine';
 import { isValidTimedDuration, isValidTimedRounds } from '@/domain/timed-set';
 import { isWeekday } from '@/domain/weekly-plan';
 
@@ -31,9 +31,10 @@ import { isWeekday } from '@/domain/weekly-plan';
  * files have none and import with no weights. Version 4 adds `timedSets`,
  * `weeklyPlan` and the `targets` / `timedBlocks` columns of saved routines;
  * older files have none of them and import with no timed sets, no plan and
- * routines without a program.
+ * routines without a program. Version 5 adds `sessions.targetOverrides`; older
+ * files have none and their sessions import with no overrides.
  */
-export const BACKUP_VERSION = 4;
+export const BACKUP_VERSION = 5;
 
 export interface BackupFile {
   app: 'goat';
@@ -159,6 +160,19 @@ function assertValidSavedRoutinePrograms(rows: readonly unknown[]): void {
   }
 }
 
+function assertValidSessions(rows: readonly unknown[]): void {
+  for (const row of rows) {
+    const { targetOverrides } = row as { targetOverrides?: unknown };
+    if (
+      targetOverrides !== undefined &&
+      targetOverrides !== null &&
+      (typeof targetOverrides !== 'string' || decodeTargetOverrides(targetOverrides) === null)
+    ) {
+      throw new Error('El respaldo tiene objetivos de sesión inválidos.');
+    }
+  }
+}
+
 function assertValidTimedSets(
   rows: readonly unknown[],
   sessionExerciseRows: readonly unknown[],
@@ -234,6 +248,8 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   const weeklyPlanRows = tables.weeklyPlan ?? [];
   // Additive since version 4: an older exercise row has no kind and is strength.
   assertValidExercises(tables.exercises);
+  // Additive since version 5: an older session row has no overrides.
+  assertValidSessions(tables.sessions);
   assertValidSavedRoutinePrograms(savedRoutineRows);
   assertValidTimedSets(timedSetRows, tables.sessionExercises);
   assertValidWeeklyPlan(weeklyPlanRows);

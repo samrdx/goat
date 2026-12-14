@@ -32,6 +32,12 @@ export const sessions = sqliteTable('sessions', {
   notes: text('notes'),
   /** The routine last applied to the session, or null. Not a foreign key: a routine can be deleted later. */
   routineId: text('routine_id'),
+  /**
+   * JSON object of `RoutineExerciseTarget` by exercise name, replacing the
+   * routine's targets for this session only. Nullable and added later: null
+   * reads as no overrides.
+   */
+  targetOverrides: text('target_overrides'),
 });
 
 export const sessionExercises = sqliteTable(

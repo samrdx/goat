@@ -1,5 +1,10 @@
 import { normalizeExerciseKey } from './exercise-name';
-import type { RoutineExerciseTarget, SavedRoutine, TimedBlock } from './routine';
+import {
+  effectiveTargets,
+  type RoutineExerciseTarget,
+  type SavedRoutine,
+  type TimedBlock,
+} from './routine';
 import type { WorkoutSession } from './types';
 
 /**
@@ -188,7 +193,8 @@ function trainedEveryExercise(
 /**
  * True when the session's routine still exists and the session did all it asks.
  *
- * A routine with targets asks for every target's sets (see `meetsTargets`); one
+ * A routine with targets asks for every target's sets (see `meetsTargets`), using
+ * the session's effective targets (its overrides win over the routine's); one
  * without targets asks for one set per listed exercise. Either way, every timed
  * block of the routine must have been finished with the timer.
  */
@@ -206,7 +212,11 @@ function completesRoutine(
   }
   const strengthDone =
     routine.targets && routine.targets.length > 0
-      ? meetsTargets(routine.targets, session, exerciseNames)
+      ? meetsTargets(
+          effectiveTargets(routine.targets, session.targetOverrides),
+          session,
+          exerciseNames,
+        )
       : trainedEveryExercise(routine, session, exerciseNames);
   return (
     strengthDone && (routine.timedBlocks ?? []).every((block) => finishedBlock(block, session))

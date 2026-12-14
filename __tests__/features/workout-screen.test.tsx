@@ -121,6 +121,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -191,6 +192,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -255,6 +257,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -294,6 +297,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -338,6 +342,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -381,6 +386,7 @@ describe('WorkoutScreen', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -631,6 +637,7 @@ describe('WorkoutScreen exercise note', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -657,6 +664,7 @@ describe('WorkoutScreen exercise note', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',
@@ -714,6 +722,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
     finishedAt: null,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises: [
       {
         id: 'se-2',
@@ -754,6 +763,7 @@ describe('WorkoutScreen with a session id (S7)', () => {
       finishedAt: null,
       notes: null,
       routineId: null,
+      targetOverrides: {},
       exercises: [
         {
           id: 'se-1',

@@ -5,6 +5,8 @@
  * through the repository interfaces. Do not import `expo-sqlite` from here.
  */
 
+import type { TargetOverrides } from './routine';
+
 export type MuscleGroup =
   | 'chest'
   | 'back'
@@ -88,6 +90,11 @@ export interface WorkoutSession {
   notes: string | null;
   /** The routine last applied to the session; null when none, or for sessions that predate the link. */
   routineId: string | null;
+  /**
+   * Targets this session replaces for itself, by exercise name; empty when none.
+   * They win over the routine's targets for this session only.
+   */
+  targetOverrides: TargetOverrides;
   exercises: SessionExercise[];
 }
 

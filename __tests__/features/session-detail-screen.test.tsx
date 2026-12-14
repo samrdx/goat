@@ -61,6 +61,7 @@ const finished: WorkoutSession = {
   finishedAt: '2026-03-10T11:30:00.000Z',
   notes: null,
   routineId: null,
+  targetOverrides: {},
   exercises: [
     {
       id: 'se-bench',

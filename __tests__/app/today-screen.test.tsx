@@ -103,6 +103,7 @@ function session(id: string, shape: SessionShape = {}): WorkoutSession {
     finishedAt: shape.finishedAt ?? null,
     notes: null,
     routineId: shape.routineId ?? null,
+    targetOverrides: {},
     exercises: (shape.exercises ?? []).map((sets, exerciseIndex) => ({
       id: `${id}-se-${exerciseIndex}`,
       sessionId: id,

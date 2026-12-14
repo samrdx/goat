@@ -53,6 +53,7 @@ describe('setCountLabel with timed sets', () => {
     finishedAt: null,
     notes: null,
     routineId: null,
+    targetOverrides: {},
     exercises: [
       {
         id: 'e',

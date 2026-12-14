@@ -108,7 +108,7 @@ describe('backup', () => {
     await importBackup(target.db, parseBackup(JSON.stringify(backup)));
 
     await expect(createRoutineRepository(target.db).list()).resolves.toEqual([SAVED_ROUTINE]);
-    expect(backup.version).toBe(4);
+    expect(backup.version).toBe(5);
     target.sqlite.close();
   });
 
@@ -156,7 +156,7 @@ describe('backup', () => {
 
     const backup = await buildBackup(source.db);
     source.sqlite.close();
-    expect(backup.version).toBe(4);
+    expect(backup.version).toBe(5);
     expect(backup.tables.sessions).toEqual([
       expect.objectContaining({ id: started.id, routineId: 'routine_ppl' }),
     ]);
@@ -203,16 +203,17 @@ describe('backup', () => {
     target.sqlite.close();
   });
 
-  it('still accepts versions 2 to 4 and rejects version 5 with the existing error', () => {
+  it('still accepts versions 2 to 5 and rejects version 6 with the existing error', () => {
     expect(() => parseBackup('{"app":"goat","version":2,"tables":{}}')).not.toThrow();
     expect(() => parseBackup('{"app":"goat","version":3,"tables":{}}')).not.toThrow();
     expect(() => parseBackup('{"app":"goat","version":4,"tables":{}}')).not.toThrow();
-    expect(() => parseBackup('{"app":"goat","version":5,"tables":{}}')).toThrow(
+    expect(() => parseBackup('{"app":"goat","version":5,"tables":{}}')).not.toThrow();
+    expect(() => parseBackup('{"app":"goat","version":6,"tables":{}}')).toThrow(
       'El respaldo es de una versión más nueva de la app.',
     );
   });
 
-  it('exports body weights as version 4 and restores them into an empty database', async () => {
+  it('exports body weights as version 5 and restores them into an empty database', async () => {
     const source = await createTestDatabase();
     const repository = createBodyWeightRepository(source.db);
     await repository.record('2026-12-10', 82.5);
@@ -221,7 +222,7 @@ describe('backup', () => {
 
     const backup = await buildBackup(source.db);
     source.sqlite.close();
-    expect(backup.version).toBe(4);
+    expect(backup.version).toBe(5);
     expect(backup.tables.bodyWeights).toEqual(expected);
 
     const target = await createTestDatabase();
@@ -274,13 +275,13 @@ describe('backup', () => {
     target.sqlite.close();
   });
 
-  it('rejects a version above 4 and leaves stored data unchanged', async () => {
+  it('rejects a version above 5 and leaves stored data unchanged', async () => {
     const target = await createTestDatabase();
     const repository = createBodyWeightRepository(target.db);
     const before = await repository.record('2026-12-11', 82);
     const future = JSON.stringify({
       app: 'goat',
-      version: 5,
+      version: 6,
       exportedAt: '2027-01-01T10:00:00.000Z',
       tables: {
         exercises: [],
@@ -411,7 +412,7 @@ describe('backup v4: timed sets, weekly plan and routine programs', () => {
   it('exports the new tables and restores them through a JSON round trip', async () => {
     const { sqlite, backup, session } = await seeded();
     sqlite.close();
-    expect(backup.version).toBe(4);
+    expect(backup.version).toBe(5);
     expect(backup.tables.timedSets).toHaveLength(1);
     expect(backup.tables.weeklyPlan).toHaveLength(2);
 

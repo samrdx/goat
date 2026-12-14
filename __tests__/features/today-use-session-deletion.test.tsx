@@ -12,6 +12,7 @@ const target: WorkoutSession = {
   finishedAt: null,
   notes: null,
   routineId: null,
+  targetOverrides: {},
   exercises: [],
 };
 

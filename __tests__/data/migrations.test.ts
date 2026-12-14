@@ -194,6 +194,7 @@ describe('migrations', () => {
       'finished_at',
       'notes',
       'routine_id',
+      'target_overrides',
     ]);
     sqlite.close();
   });
@@ -309,15 +310,23 @@ describe('migrations', () => {
     await migrate(db);
     await migrate(db);
 
-    // The only change to a main row is the additive `kind` column, defaulting to strength.
-    const withoutKind = snapshot().map((rows, index) =>
-      mainTables[index] === 'exercises'
-        ? (rows as Record<string, unknown>[]).map(({ kind, ...rest }) => {
-            expect(kind).toBe('strength');
-            return rest;
-          })
-        : rows,
-    );
+    // The only changes to a main row are the additive columns: `exercises.kind`
+    // (defaulting to strength) and `sessions.target_overrides` (null).
+    const withoutKind = snapshot().map((rows, index) => {
+      if (mainTables[index] === 'exercises') {
+        return (rows as Record<string, unknown>[]).map(({ kind, ...rest }) => {
+          expect(kind).toBe('strength');
+          return rest;
+        });
+      }
+      if (mainTables[index] === 'sessions') {
+        return (rows as Record<string, unknown>[]).map(({ target_overrides, ...rest }) => {
+          expect(target_overrides).toBeNull();
+          return rest;
+        });
+      }
+      return rows;
+    });
     expect(withoutKind).toEqual(before);
     expect(
       sqlite
@@ -346,6 +355,34 @@ describe('migrations', () => {
       ['is_warmup', 1],
       ['completed_at', 1],
     ]);
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+    sqlite.close();
+  });
+
+  it('adds sessions.target_overrides to a database created by main, rows unchanged, twice', async () => {
+    const sqlite = new Database(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    const db = drizzle(sqlite, { schema });
+    sqlite.exec(MAIN_SCHEMA);
+    sqlite.exec(MAIN_ROWS);
+    const before = sqlite.prepare('select * from sessions order by id').all();
+    expect(before).toHaveLength(1);
+
+    await migrate(db);
+    await migrate(db);
+
+    const column = (
+      sqlite.prepare('pragma table_info(sessions)').all() as {
+        name: string;
+        type: string;
+        notnull: number;
+      }[]
+    ).find((entry) => entry.name === 'target_overrides');
+    expect(column).toMatchObject({ type: 'TEXT', notnull: 0 });
+    expect(sqlite.prepare('select * from sessions order by id').all()).toEqual(
+      before.map((row) => ({ ...(row as object), target_overrides: null })),
+    );
+    expect(sqlite.prepare('select count(*) as total from sets').get()).toEqual({ total: 2 });
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
     sqlite.close();
   });
