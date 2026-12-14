@@ -95,6 +95,49 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   superset + alternative + HIIT finisher) reaching «Completa» and for a
   partial day staying «Fui»; Maestro flow; `npm run verify` green; captures.
 
+- S9 — User request (verbatim): "Me gustó el contador de series que agregaste
+  más las seis ocho repeticiones. Pero me gustaría que esto lo pudiera
+  configurar el usuario antes de realizar el entrenamiento o durante el
+  entrenamiento. o antes de empezarlo porque porque así el usuario podría
+  gestionar si quiere de ocho a doce repeticiones de seis a ocho repeticiones
+  y en el tema de las series lo mismo que el usuario puede elegir si quiere 3
+  series 4 series 5 series esto sería lo ideal y que cuando tú marques también
+  el check de las repeticiones realizadas o de las series realizadas, también
+  las puedas desmarcar." And (verbatim): "mejoremos ademas visualmente esta
+  sección de aca", with a screenshot of the exercise header: «PRESS BANCA /
+  6–8 reps 5/4 series / ✎ i / Ant: 20 kg × 8».
+- S10 — Owner decisions (verbatim, chosen options):
+  - During the workout: "Preguntar al terminar si lo guardo en el plan
+    (Recomendado)": "El cambio vale para esta sesión (y «Completa» se mide
+    contra lo que elegiste); al terminar, un aviso: «¿Guardar los cambios en
+    Torso A para la próxima?»". Preview: "Terminar entrenamiento / Cambiaste
+    objetivos: / · Press banca: 3 × 8–12 / [Guardar en Torso A]  [Sólo hoy]".
+  - Before starting: "Se vuelve tu copia editable al activarlo
+    (Recomendado)": "Al «Usar como plan semanal» se guarda como tus rutinas;
+    en Explorar tocás un ejercicio y cambiás series (1–8) y reps
+    (mínimo–máximo) o segundos."
+  - Unchecking: "Vuelve a pendiente con los mismos valores (Recomendado)":
+    "La serie deja de contar (y se recalculan récords y racha), pero la fila
+    conserva el peso y las reps para volver a marcarla de un toque."
+- S11 — Data (pi): a session can carry target overrides per exercise (sets,
+  reps range or seconds) that win over the routine's targets for that session
+  only, persisted additively and included in the backup (v5 if needed, older
+  versions still import, validated before deleting); the «Completa» rule uses
+  the session's effective targets. Unchecking deletes the logged set through
+  the existing `deleteSet` and personal records are recomputed (no stale PR
+  from a removed set).
+- S12 — UI (agy): an exercise's target is editable from its header during
+  the workout (sets 1–8, reps min–max, or seconds) and the counter follows
+  («3/3 series»); a logged set can be unchecked and returns to pending with
+  its values; on finish, if targets changed, ask «Guardar en <rutina>» or
+  «Sólo hoy»; activating «Mi plan L–V» as the weekly plan copies its five days
+  into the lifter's saved routines and points the plan at the copies (editable
+  in Explorar: tap an exercise to change sets and reps or seconds). Redesign
+  the exercise header so name, target, progress, last-time reference and the
+  edit/info actions read clearly (no «5/4» overflow look: extra sets beyond the
+  target show as done, for example «4/4 · +1»), within `AGENTS.md` §7 and the
+  goat-design rules, with captures.
+
 ## Tasks
 
 | ID | Linked | Route | Work | Commit |
@@ -106,6 +149,8 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 | T5 | S3, S7, S8 | agy | Interval timer (rounds, haptics, notification) saving timed sets | `7594861` |
 | T6 | S8 | opencode | Routes if needed, Maestro flow for a full Monday | — |
 | T7 | S8 | coordinator | Verifier + native review for T1, integration, PR chain | — |
+| T8 | S11 | pi (Risk: item 1, own commit) | Session target overrides, «Completa» with effective targets, PRs recomputed when a set is deleted; tests first | — |
+| T9 | S12 | agy | Edit targets during the workout, uncheck sets, save-to-routine prompt, editable copy of «Mi plan L–V», exercise header redesign; tests first, captures | — |
 
 ## Log
 
@@ -186,3 +231,6 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   tests (subagent). Gaps: a timed-kind exercise added by hand (not a routine
   target) still uses weight × reps; «Battle ropes o Jumping jacks» kept as
   Battle ropes (intervals have no alternatives).
+- L9 — 2026-12-14, owner tested T4-T5 on the emulator (plan active, «Toca:
+  Torso A», «6–8 reps · 0/4 series») and asked for configurable targets,
+  unchecking sets and a better exercise header: see S9-S12.
