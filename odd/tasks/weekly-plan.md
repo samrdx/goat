@@ -161,3 +161,10 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   rounds × (work + rest per interval) (480 s for Monday's HIIT); routines
   without targets keep one set per exercise; timed-only days are attended.
   `npm run verify` 75 suites / 688 tests (subagent).
+- L7 — 2026-12-12, coordinator: native review `review-248ab4e26dc3fcd5`
+  (risk, reliability) of `00c5da8`..`6fa3be2` approved with one advisory,
+  R3-seed-custom-name-collision-untested: a custom exercise the lifter
+  already created with a new seed name (e.g. «Caminadora») stays `strength`
+  because the seed skips existing names. Follow-up: the UI may offer the timer
+  for routine timed targets regardless of the exercise kind, or a migration
+  could mark those names timed.
