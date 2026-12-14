@@ -133,3 +133,14 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   migration tested on main's literal schema run twice. `npm run verify` 73
   suites / 658 tests. Mechanical `timedSets: []` edits in UI test fixtures.
   Open for T3: the streak still looks only at `sets`.
+- L5 — 2026-12-12, coordinator: the independent verifier could not prepare
+  its sandbox for a linked worktree and verified nothing (reported as
+  unavailable). The coordinator ran the focused suites itself with
+  `TZ=America/Santiago`: migrations, backup, timed sets, routine targets,
+  weekly plan (data and domain) and session history, 9 suites / 115 tests
+  green. Native review `review-c9ef7a80c6a236bf` (risk, resilience,
+  reliability) approved with two advisories, taken into the next pi task:
+  R3-timed-set-number-count (`logTimedSet` numbers by count + 1, so after
+  removing a non-last set a number repeats; no unique index) and
+  R3-abandoned-merge-untested (mixed strength + timed session where the
+  strength set is newer is not tested).
