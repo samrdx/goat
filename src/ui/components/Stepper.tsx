@@ -8,7 +8,7 @@ const DEFAULT_REPS_STEP = 1;
 const DEFAULT_MIN = 0;
 const ROUNDING_FACTOR = 100;
 
-export type StepperUnit = 'kg' | 'reps' | 's';
+export type StepperUnit = 'kg' | 'reps' | 's' | 'series';
 
 export interface StepperProps {
   value: number;
@@ -48,21 +48,29 @@ export function Stepper({
 }: StepperProps) {
   const resolvedStep =
     step ??
-    (unit === 'kg' ? DEFAULT_WEIGHT_STEP : unit === 'reps' ? DEFAULT_REPS_STEP : REST_STEP_SECONDS);
+    (unit === 'kg'
+      ? DEFAULT_WEIGHT_STEP
+      : unit === 'reps' || unit === 'series'
+        ? DEFAULT_REPS_STEP
+        : REST_STEP_SECONDS);
   const resolvedDecrementLabel =
     decrementLabel ??
     (unit === 'kg'
       ? 'Disminuir peso'
       : unit === 'reps'
         ? 'Disminuir repeticiones'
-        : 'Reducir descanso');
+        : unit === 'series'
+          ? 'Disminuir series'
+          : 'Reducir descanso');
   const resolvedIncrementLabel =
     incrementLabel ??
     (unit === 'kg'
       ? 'Aumentar peso'
       : unit === 'reps'
         ? 'Aumentar repeticiones'
-        : 'Aumentar descanso');
+        : unit === 'series'
+          ? 'Aumentar series'
+          : 'Aumentar descanso');
   const isDisabled = Boolean(disabled);
 
   const handleDecrement = () => {

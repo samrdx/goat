@@ -1,5 +1,11 @@
 import { normalizeExerciseKey } from '@/domain/exercise-name';
-import type { RoutineExerciseTarget, SavedRoutine, TimedBlock } from '@/domain/routine';
+import {
+  effectiveTargets,
+  type RoutineExerciseTarget,
+  type SavedRoutine,
+  type TargetOverrides,
+  type TimedBlock,
+} from '@/domain/routine';
 import type { SessionExercise, TimedSet, WorkoutSession } from '@/domain/types';
 
 /**
@@ -15,6 +21,79 @@ export function formatTarget(target: RoutineExerciseTarget): string {
   const { min, max } = target.reps ?? { min: 0, max: 0 };
   const reps = min === max ? `${min} reps` : `${min}–${max} reps`;
   return target.perLeg ? `${reps} por pierna` : reps;
+}
+
+/** «4 × 6–8 reps», «3 × 45 s»: sets and what each one asks, for lists of exercises. */
+export function formatTargetFull(target: RoutineExerciseTarget): string {
+  return `${target.sets} × ${formatTarget(target)}`;
+}
+
+/** «3 × 8–12», «3 × 45 s»: the compact form the finish prompt lists, with «por pierna» when it is per leg. */
+export function formatTargetSummary(target: RoutineExerciseTarget): string {
+  const leg = target.perLeg ? ' por pierna' : '';
+  if (target.seconds !== null) return `${target.sets} × ${target.seconds} s${leg}`;
+  const { min, max } = target.reps ?? { min: 0, max: 0 };
+  return `${target.sets} × ${min === max ? min : `${min}–${max}`}${leg}`;
+}
+
+/** The same ask: equal sets and equal reps range or seconds. */
+export function sameTargetAsk(
+  first: RoutineExerciseTarget,
+  second: RoutineExerciseTarget,
+): boolean {
+  return (
+    first.sets === second.sets &&
+    first.seconds === second.seconds &&
+    first.reps?.min === second.reps?.min &&
+    first.reps?.max === second.reps?.max
+  );
+}
+
+/**
+ * The routine's targets the session changed: each effective target (the
+ * session's override wins) that no longer asks what the routine says.
+ */
+export function changedTargets(
+  targets: readonly RoutineExerciseTarget[],
+  overrides: Readonly<TargetOverrides>,
+): RoutineExerciseTarget[] {
+  const effective = effectiveTargets(targets, overrides);
+  return effective.filter((target, index) => {
+    const original = targets[index];
+    return original !== undefined && !sameTargetAsk(original, target);
+  });
+}
+
+export interface TargetProgress {
+  /** «3/4 series», or «4/4 · +1» when extra sets went past the target. */
+  text: string;
+  /** The same in words for a screen reader. */
+  accessibilityLabel: string;
+  /** Every target set is logged. */
+  met: boolean;
+}
+
+/** How far an exercise is from its target; sets beyond it show as extra, never as «5/4». */
+export function targetProgress(logged: number, sets: number): TargetProgress {
+  if (logged > sets) {
+    return {
+      text: `${sets}/${sets} · +${logged - sets}`,
+      accessibilityLabel: `${sets} de ${sets} series completadas, ${logged - sets} extra`,
+      met: true,
+    };
+  }
+  if (logged === sets) {
+    return {
+      text: `${sets}/${sets} series`,
+      accessibilityLabel: `${sets} de ${sets} series completadas`,
+      met: true,
+    };
+  }
+  return {
+    text: `${logged}/${sets} series`,
+    accessibilityLabel: `${logged} de ${sets} series`,
+    met: false,
+  };
 }
 
 export interface TargetMatch {

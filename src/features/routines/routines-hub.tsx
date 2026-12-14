@@ -8,7 +8,11 @@ import type { SavedRoutine } from '@/domain/routine';
 import type { Weekday, WeeklyPlan } from '@/domain/weekly-plan';
 import { ExploreProgramsModal } from '@/features/routines/explore-programs-modal';
 import type { RoutineTemplate, TrainingProgram } from '@/features/routines/routines-data';
-import { TRAINING_PROGRAMS } from '@/features/routines/routines-data';
+import {
+  copyRoutineForLifter,
+  editableCopyId,
+  TRAINING_PROGRAMS,
+} from '@/features/routines/routines-data';
 import { appAlert } from '@/ui/app-alert';
 import { SearchIcon } from '@/ui/components';
 import { decorativeSvg } from '@/ui/svg-a11y';
@@ -245,25 +249,69 @@ export function RoutinesHub({
     };
   }, [status, repositories]);
 
+  // A program is the weekly plan when every day points at its routine, or at the
+  // lifter's editable copy of it.
   const weeklyPlanProgramId =
     programs.find(
       (program) =>
         program.weeklyPlan !== undefined &&
-        ALL_WEEKDAYS.every((weekday) => program.weeklyPlan?.[weekday] === weeklyPlan[weekday]),
+        ALL_WEEKDAYS.every((weekday) => {
+          const planned = program.weeklyPlan?.[weekday];
+          const stored = weeklyPlan[weekday];
+          return (
+            stored === planned || (planned !== undefined && stored === editableCopyId(planned))
+          );
+        }),
     )?.id ?? null;
 
   const handleUseAsWeeklyPlan = async (program: TrainingProgram) => {
     if (isSaveDisabled || !program.weeklyPlan) return;
     try {
+      // The lifter gets their own editable copy of each day, made once: a copy
+      // already saved is kept, with the changes made to it.
+      const have = new Set((await repositories.routine.list()).map((routine) => routine.id));
+      const days = ALL_WEEKDAYS.flatMap((weekday) => {
+        const routineId = program.weeklyPlan?.[weekday];
+        return routineId ? [{ weekday, routineId }] : [];
+      });
+      const stamp = Date.now();
+      const plan: WeeklyPlan = {};
+      for (const [position, { weekday, routineId }] of days.entries()) {
+        const template = program.routines.find((routine) => routine.id === routineId);
+        if (!template) {
+          plan[weekday] = routineId;
+          continue;
+        }
+        const copyId = editableCopyId(routineId);
+        if (!have.has(copyId)) {
+          // The first day is the newest, so the list reads in week order.
+          const createdAt = new Date(stamp + days.length - position).toISOString();
+          await repositories.routine.save(copyRoutineForLifter(template, createdAt));
+          have.add(copyId);
+        }
+        plan[weekday] = copyId;
+      }
       // The program replaces the whole week: days it leaves out are cleared.
       for (const weekday of ALL_WEEKDAYS) {
-        const routineId = program.weeklyPlan[weekday];
+        const routineId = plan[weekday];
         if (routineId) await repositories.weeklyPlan.set(weekday, routineId);
         else await repositories.weeklyPlan.clear(weekday);
       }
-      if (isMountedRef.current) setWeeklyPlan({ ...program.weeklyPlan });
+      await loadSavedRoutines();
+      if (isMountedRef.current) setWeeklyPlan(plan);
     } catch {
       appAlert.alert('No se pudo guardar el plan semanal', 'Volvé a intentarlo.');
+    }
+  };
+
+  /** Stores a saved routine the lifter edited in Explorar; the repository validates it. */
+  const handleUpdateRoutine = async (routine: SavedRoutine) => {
+    if (isSaveDisabled) return;
+    try {
+      await repositories.routine.save(routine);
+      await loadSavedRoutines();
+    } catch {
+      appAlert.alert('No se pudo guardar la rutina', 'Volvé a intentarlo.');
     }
   };
 
@@ -466,6 +514,8 @@ export function RoutinesHub({
         onUseAsWeeklyPlan={(program) => void handleUseAsWeeklyPlan(program)}
         weeklyPlanProgramId={weeklyPlanProgramId}
         weeklyPlanDisabled={isSaveDisabled}
+        savedRoutines={savedRoutines}
+        onUpdateRoutine={(routine) => void handleUpdateRoutine(routine)}
       />
 
       {/* Nueva rutina modal */}

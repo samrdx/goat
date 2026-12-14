@@ -5,7 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { type Repositories, useDatabase } from '@/data/provider';
 import { normalizeExerciseKey } from '@/domain/exercise-name';
 import { DEFAULT_REST_SECONDS } from '@/domain/rest';
-import type { SavedRoutine, TimedBlock } from '@/domain/routine';
+import {
+  effectiveTargets,
+  type RoutineExerciseTarget,
+  type SavedRoutine,
+  type TimedBlock,
+} from '@/domain/routine';
 import type { SessionExercise, TimedSet, WorkoutSession, WorkoutSet } from '@/domain/types';
 import { formatTimedDuration } from '@/features/history/session-format';
 import {
@@ -27,13 +32,18 @@ import { useKeepAwake } from './keep-awake';
 import { cancelRestFinished, scheduleRestFinished } from './rest-notifications';
 import {
   blockExerciseNames,
+  changedTargets,
   findFinishedBlockSet,
   formatTarget,
+  formatTargetSummary,
   loggedTargetSets,
   matchTargets,
   missingPlanItems,
+  sameTargetAsk,
   type TargetMatch,
+  targetProgress,
 } from './routine-targets';
+import { TargetSheet } from './target-sheet';
 import { TimedBlockCard } from './timed-block-card';
 
 interface Draft {
@@ -56,8 +66,21 @@ type EditingState =
       isWarmup: boolean;
     };
 
-function draftFrom(set: WorkoutSet | undefined): Draft {
-  return { weightKg: set?.weightKg ?? 20, reps: set?.reps ?? 8, isWarmup: false };
+/** The weight a bodyweight exercise starts from when nothing was logged before: none added. */
+const DEFAULT_WEIGHT_KG = 20;
+
+function draftFrom(set: WorkoutSet | undefined, bodyweight = false): Draft {
+  return {
+    weightKg: set?.weightKg ?? (bodyweight ? 0 : DEFAULT_WEIGHT_KG),
+    reps: set?.reps ?? 8,
+    isWarmup: false,
+  };
+}
+
+/** «Ant: 20 kg × 8», or «Ant: peso corporal × 12» for a bodyweight set with no added load. */
+function formatPrevious(set: WorkoutSet, bodyweight: boolean): string {
+  const load = bodyweight && set.weightKg === 0 ? 'peso corporal' : `${set.weightKg} kg`;
+  return `Ant: ${load} × ${set.reps}`;
 }
 
 /** What the open interval timer is for: a routine's timed block or one timed target set. */
@@ -70,20 +93,36 @@ type ListEntry =
   | { kind: 'exercise'; exercise: SessionExercise }
   | { kind: 'superset'; group: string; exercises: SessionExercise[] };
 
-/** Looks a routine up in the catalogue first, then in the lifter's saved ones; null when unknown or unreadable. */
+interface FoundRoutine {
+  routine: SavedRoutine;
+  /** It is one of the lifter's saved routines, so changed targets can be stored in it. */
+  saved: boolean;
+}
+
+/**
+ * Looks a routine up among the lifter's saved ones first (their copy, with their
+ * edits, wins over the catalogue routine it came from), then in the catalogue;
+ * null when unknown. A saved list that cannot be read falls back to the catalogue.
+ */
 async function findRoutine(
   repositories: Repositories,
   routineId: string | null | undefined,
-): Promise<SavedRoutine | null> {
+): Promise<FoundRoutine | null> {
   if (!routineId) return null;
-  const fromCatalogue = CATALOGUE_ROUTINES.find((candidate) => candidate.id === routineId);
-  if (fromCatalogue) return fromCatalogue;
   try {
-    const saved = await repositories.routine.list();
-    return saved.find((candidate) => candidate.id === routineId) ?? null;
+    const own = (await repositories.routine.list()).find((candidate) => candidate.id === routineId);
+    if (own) return { routine: own, saved: true };
   } catch {
-    return null;
+    // Unreadable saved routines never keep the lifter from the catalogue ones.
   }
+  const fromCatalogue = CATALOGUE_ROUTINES.find((candidate) => candidate.id === routineId);
+  return fromCatalogue ? { routine: fromCatalogue, saved: false } : null;
+}
+
+/** The routine with the session's own targets in place of the ones it was started with. */
+function withSessionTargets(routine: SavedRoutine, session: WorkoutSession): SavedRoutine {
+  if (!routine.targets) return routine;
+  return { ...routine, targets: effectiveTargets(routine.targets, session.targetOverrides ?? {}) };
 }
 
 /** Set numbers of the target rows shown after the next one: `next + 1` ... `next + count`. */
@@ -118,6 +157,9 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
   const [now, setNow] = useState(() => Date.now());
   const [showRoutinesPanel, setShowRoutinesPanel] = useState(false);
   const [routine, setRoutine] = useState<SavedRoutine | null>(null);
+  const [routineSaved, setRoutineSaved] = useState(false);
+  const [bodyweightIds, setBodyweightIds] = useState<ReadonlySet<string>>(new Set());
+  const [editingTarget, setEditingTarget] = useState<RoutineExerciseTarget | null>(null);
   const [timer, setTimer] = useState<TimerRequest | null>(null);
   const [swapping, setSwapping] = useState<{
     exercise: SessionExercise;
@@ -153,6 +195,12 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     if (!repositories) return;
     const catalogue = await repositories.exercise.listAll();
     setNames(Object.fromEntries(catalogue.map((exercise) => [exercise.id, exercise.name])));
+    const bodyweight = new Set(
+      catalogue
+        .filter((exercise) => exercise.equipment === 'bodyweight')
+        .map((exercise) => exercise.id),
+    );
+    setBodyweightIds(bodyweight);
 
     // Several sessions may be open, so the id decides which one; a finished
     // session is reviewed elsewhere, never worked on here.
@@ -162,7 +210,9 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     const active = loaded && loaded.finishedAt === null ? loaded : null;
     setSession(active);
     if (!active) return;
-    setRoutine(await findRoutine(repositories, active.routineId));
+    const found = await findRoutine(repositories, active.routineId);
+    setRoutine(found?.routine ?? null);
+    setRoutineSaved(found?.saved ?? false);
 
     const last: Record<string, WorkoutSet[]> = {};
     for (const exercise of active.exercises) {
@@ -177,7 +227,10 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     for (const exercise of active.exercises) {
       const persisted = exercise.sets.at(-1);
       const previous = last[exercise.exerciseId]?.[0];
-      nextDrafts[exercise.id] = draftFrom(persisted ?? previous);
+      nextDrafts[exercise.id] = draftFrom(
+        persisted ?? previous,
+        bodyweight.has(exercise.exerciseId),
+      );
     }
     setDrafts((current) => ({ ...nextDrafts, ...current }));
   }, [repositories, sessionId]);
@@ -190,16 +243,25 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     }, [load]),
   );
 
+  const isBodyweight = (exerciseId: string) => bodyweightIds.has(exerciseId);
+
+  /** The draft of a session exercise, before the lifter touched it: nothing added for bodyweight. */
+  const draftOf = (exercise: SessionExercise): Draft =>
+    drafts[exercise.id] ?? draftFrom(undefined, isBodyweight(exercise.exerciseId));
+
   const updateDraft = (sessionExerciseId: string, patch: Partial<Draft>) => {
     setDrafts((current) => {
-      const base = current[sessionExerciseId] ?? draftFrom(undefined);
+      const owner = session?.exercises.find((exercise) => exercise.id === sessionExerciseId);
+      const base =
+        current[sessionExerciseId] ??
+        draftFrom(undefined, owner !== undefined && isBodyweight(owner.exerciseId));
       return { ...current, [sessionExerciseId]: { ...base, ...patch } };
     });
   };
 
   const confirmSet = async (exercise: SessionExercise) => {
     if (!repositories) return;
-    const draft = drafts[exercise.id] ?? draftFrom(undefined);
+    const draft = draftOf(exercise);
     try {
       await repositories.session.logSet({
         sessionExerciseId: exercise.id,
@@ -215,6 +277,23 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     }
     updateDraft(exercise.id, { isWarmup: false });
     startRest();
+    await load();
+  };
+
+  /** Unchecks a logged set: it is deleted and the row goes back to pending with the same weight and reps. */
+  const uncheckSet = async (exercise: SessionExercise, set: WorkoutSet) => {
+    if (!repositories) return;
+    try {
+      await repositories.session.deleteSet(set.id);
+    } catch {
+      appAlert.alert('No se pudo desmarcar la serie', 'Volvé a intentarlo.');
+      return;
+    }
+    updateDraft(exercise.id, {
+      weightKg: set.weightKg,
+      reps: set.reps,
+      isWarmup: set.isWarmup,
+    });
     await load();
   };
 
@@ -290,11 +369,13 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     const nothing = { heading: '', items: [] };
     if (!repositories || current.routineId === null) return nothing;
     try {
-      const found =
+      const stored =
         routine?.id === current.routineId
           ? routine
-          : await findRoutine(repositories, current.routineId);
-      if (!found) return nothing;
+          : ((await findRoutine(repositories, current.routineId))?.routine ?? null);
+      if (!stored) return nothing;
+      // What the lifter chose for this session wins over what the routine says.
+      const found = withSessionTargets(stored, current);
       if (found.targets?.length || found.timedBlocks?.length) {
         return { heading: 'Te falta completar:', items: missingPlanItems(found, current, names) };
       }
@@ -321,7 +402,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     );
     const unfinished = hasSets ? await unfinishedRoutineItems(session) : { heading: '', items: [] };
     if (hasSets && unfinished.items.length === 0) {
-      await finish();
+      await confirmFinish();
       return;
     }
     appAlert.alert(
@@ -331,9 +412,50 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         : 'Esta sesión no tiene series: no va a aparecer en Historial ni en la racha',
       [
         { text: 'Volver a registrar', style: 'cancel' },
-        { text: 'Terminar igual', onPress: () => void finish() },
+        { text: 'Terminar igual', onPress: () => void confirmFinish() },
       ],
     );
+  };
+
+  /**
+   * Before closing: when the lifter changed targets of a saved routine during the
+   * session, asks whether they stay in the routine or were only for today. A
+   * catalogue routine cannot be overwritten, so it never asks.
+   */
+  const confirmFinish = async () => {
+    if (!session) return;
+    const overrides = session.targetOverrides ?? {};
+    const changed =
+      routineSaved && routine?.targets && routine.id === session.routineId
+        ? changedTargets(routine.targets, overrides)
+        : [];
+    if (!routine || changed.length === 0) {
+      await finish();
+      return;
+    }
+    appAlert.alert(
+      'Terminar entrenamiento',
+      `Cambiaste objetivos:\n${changed
+        .map((target) => `· ${target.exerciseName}: ${formatTargetSummary(target)}`)
+        .join('\n')}`,
+      [
+        { text: 'Volver a registrar', style: 'cancel' },
+        { text: 'Sólo hoy', onPress: () => void finish() },
+        { text: `Guardar en ${routine.name}`, onPress: () => void saveTargetsAndFinish(routine) },
+      ],
+    );
+  };
+
+  const saveTargetsAndFinish = async (stored: SavedRoutine) => {
+    if (!repositories || !session) return;
+    try {
+      await repositories.routine.save(withSessionTargets(stored, session));
+    } catch {
+      // Nothing was stored: stay in the workout so the lifter can try again.
+      appAlert.alert(`No se pudo guardar en ${stored.name}`, 'Volvé a intentarlo.');
+      return;
+    }
+    await finish();
   };
 
   const finish = async () => {
@@ -404,7 +526,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
    */
   const plan = useMemo(() => {
     const exercises = session?.exercises ?? [];
-    const targets = routine?.targets ?? [];
+    const targets = effectiveTargets(routine?.targets ?? [], session?.targetOverrides ?? {});
     const blocks = routine?.timedBlocks ?? [];
     const matches =
       targets.length > 0 ? matchTargets(targets, exercises, names) : new Map<string, TargetMatch>();
@@ -445,6 +567,26 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
     }
     return { matches, blocks, entries };
   }, [session, routine, names]);
+
+  /** Keeps the lifter's new target for this session; going back to the routine's own drops the override. */
+  const saveTargetEdit = async (next: RoutineExerciseTarget) => {
+    setEditingTarget(null);
+    if (!repositories || !session) return;
+    const key = normalizeExerciseKey(next.exerciseName);
+    const original = routine?.targets?.find(
+      (target) => normalizeExerciseKey(target.exerciseName) === key,
+    );
+    try {
+      await repositories.session.setTargetOverride(
+        session.id,
+        next.exerciseName,
+        original && sameTargetAsk(original, next) ? null : next,
+      );
+    } catch {
+      appAlert.alert('No se pudo guardar el objetivo', 'Volvé a intentarlo.');
+    }
+    await load();
+  };
 
   const openAlternatives = (exercise: SessionExercise, match: TargetMatch) => {
     const current = normalizeExerciseKey(names[exercise.exerciseId] ?? '');
@@ -609,12 +751,14 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
 
   const renderExercise = (exercise: SessionExercise, isTurn: boolean) => {
     const match = plan.matches.get(exercise.id);
-    const draft = drafts[exercise.id] ?? draftFrom(undefined);
+    const bodyweight = isBodyweight(exercise.exerciseId);
+    const draft = draftOf(exercise);
     const previous = lastByExercise[exercise.exerciseId]?.[0];
     const nextSetNumber = exercise.sets.length + 1;
     const exerciseName = names[exercise.exerciseId] ?? exercise.exerciseId;
     const timedSeconds = match?.target.seconds ?? null;
     const logged = loggedTargetSets(exercise);
+    const progress = match ? targetProgress(logged, match.target.sets) : null;
     // Rows still to come after the next one, shown ahead of their turn.
     const ahead = match ? Math.max(0, match.target.sets - logged - 1) : 0;
     const canSwap =
@@ -631,93 +775,118 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         testID={`workout-exercise-${exercise.id}`}
       >
         <View style={styles.exerciseHeader}>
-          <View style={styles.exerciseTitleBlock}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Ver ${exerciseName}`}
+            testID={`workout-open-exercise-${exercise.id}`}
+            onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+            style={({ pressed }) => [
+              styles.exerciseTitleButton,
+              pressed && styles.exerciseTitleButtonPressed,
+            ]}
+          >
+            <Text style={styles.exerciseTitle} numberOfLines={2}>
+              {exerciseName}
+            </Text>
+          </Pressable>
+
+          {match && progress ? (
+            <View style={styles.targetRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Editar objetivo de ${exerciseName}: ${formatTarget(match.target)}`}
+                testID={`workout-edit-target-${exercise.id}`}
+                onPress={() => setEditingTarget(match.target)}
+                style={({ pressed }) => [
+                  styles.targetButton,
+                  pressed && styles.targetButtonPressed,
+                ]}
+              >
+                <Text
+                  style={styles.targetText}
+                  numberOfLines={2}
+                  testID={`workout-target-${exercise.id}`}
+                >
+                  {formatTarget(match.target)}
+                </Text>
+                <Text style={styles.targetEditHint}>Cambiar</Text>
+              </Pressable>
+              <View style={[styles.progressPill, progress.met ? styles.progressPillMet : null]}>
+                {progress.met ? <Text style={styles.progressCheck}>✓</Text> : null}
+                <Text
+                  style={styles.progressText}
+                  accessibilityLabel={progress.accessibilityLabel}
+                  testID={`workout-target-progress-${exercise.id}`}
+                >
+                  {progress.text}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {match?.viaAlternative ? (
+            <Text style={styles.pinnedNote}>Alternativa de {match.target.exerciseName}</Text>
+          ) : null}
+          {exercise.notes ? (
+            <Text
+              style={styles.pinnedNote}
+              testID={`workout-note-${exercise.id}`}
+              numberOfLines={2}
+            >
+              Nota: {exercise.notes}
+            </Text>
+          ) : null}
+          {canSwap && match ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Ver ${exerciseName}`}
-              testID={`workout-open-exercise-${exercise.id}`}
-              onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+              accessibilityLabel={`Alternativas de ${exerciseName}`}
+              testID={`workout-alternatives-${exercise.id}`}
+              onPress={() => openAlternatives(exercise, match)}
               style={({ pressed }) => [
-                styles.exerciseTitleButton,
+                styles.alternativesButton,
                 pressed && styles.exerciseTitleButtonPressed,
               ]}
             >
-              <Text style={styles.exerciseTitle} numberOfLines={1}>
-                {exerciseName}
-              </Text>
+              <Text style={styles.alternativesLabel}>Alternativas ›</Text>
             </Pressable>
-            {match ? (
-              <View style={styles.targetRow}>
-                <Text style={styles.targetText} testID={`workout-target-${exercise.id}`}>
-                  {formatTarget(match.target)}
+          ) : null}
+
+          <View style={styles.headerActions}>
+            <View style={styles.previousBlock}>
+              {previous && timedSeconds === null ? (
+                <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
+                  {formatPrevious(previous, bodyweight)}
                 </Text>
-                <Text
-                  style={styles.targetProgress}
-                  testID={`workout-target-progress-${exercise.id}`}
-                >
-                  {`${logged}/${match.target.sets} series`}
-                </Text>
-              </View>
-            ) : null}
-            {match?.viaAlternative ? (
-              <Text style={styles.pinnedNote}>Alternativa de {match.target.exerciseName}</Text>
-            ) : null}
-            {previous && timedSeconds === null ? (
-              <Text style={styles.previous} testID={`workout-previous-${exercise.id}`}>
-                Ant: {previous.weightKg} kg × {previous.reps}
-              </Text>
-            ) : null}
-            {exercise.notes ? (
-              <Text
-                style={styles.pinnedNote}
-                testID={`workout-note-${exercise.id}`}
-                numberOfLines={2}
-              >
-                Nota: {exercise.notes}
-              </Text>
-            ) : null}
-            {canSwap && match ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Alternativas de ${exerciseName}`}
-                testID={`workout-alternatives-${exercise.id}`}
-                onPress={() => openAlternatives(exercise, match)}
-                style={({ pressed }) => [
-                  styles.alternativesButton,
-                  pressed && styles.exerciseTitleButtonPressed,
-                ]}
-              >
-                <Text style={styles.alternativesLabel}>Alternativas ›</Text>
-              </Pressable>
-            ) : null}
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Nota de ${exerciseName}`}
+              testID={`workout-note-button-${exercise.id}`}
+              onPress={() => setNotingFor(exercise)}
+              style={({ pressed }) => [styles.noteButton, pressed && styles.noteButtonPressed]}
+            >
+              <Text style={styles.noteIcon}>✎</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Ver historial de ${exerciseName}`}
+              testID={`workout-exercise-detail-${exercise.exerciseId}`}
+              onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
+              style={({ pressed }) => [styles.detailButton, pressed && styles.detailButtonPressed]}
+            >
+              <Text style={styles.detailIcon}>i</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Quitar ${names[exercise.exerciseId] ?? 'ejercicio'}`}
+              testID={`workout-remove-${exercise.id}`}
+              onPress={() => confirmRemove(exercise)}
+              style={({ pressed }) => [styles.removeButton, pressed && styles.removeButtonPressed]}
+            >
+              <Text style={styles.removeIcon}>×</Text>
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Nota de ${exerciseName}`}
-            testID={`workout-note-button-${exercise.id}`}
-            onPress={() => setNotingFor(exercise)}
-            style={({ pressed }) => [styles.noteButton, pressed && styles.noteButtonPressed]}
-          >
-            <Text style={styles.noteIcon}>✎</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Ver historial de ${exerciseName}`}
-            testID={`workout-exercise-detail-${exercise.exerciseId}`}
-            onPress={() => router.push(`/exercise/${exercise.exerciseId}`)}
-            style={({ pressed }) => [styles.detailButton, pressed && styles.detailButtonPressed]}
-          >
-            <Text style={styles.detailIcon}>i</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Quitar ${names[exercise.exerciseId] ?? 'ejercicio'}`}
-            testID={`workout-remove-${exercise.id}`}
-            onPress={() => confirmRemove(exercise)}
-            style={({ pressed }) => [styles.removeButton, pressed && styles.removeButtonPressed]}
-          >
-            <Text style={styles.removeIcon}>×</Text>
-          </Pressable>
         </View>
 
         {timedSeconds !== null ? (
@@ -757,14 +926,17 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
           </>
         ) : (
           <>
-            {exercise.sets.map((set) => (
+            {exercise.sets.map((set, index) => (
               <SetRow
                 key={set.id}
-                setNumber={set.setNumber}
+                // Numbered by position: unchecking a middle set leaves a gap in the stored numbers.
+                setNumber={index + 1}
                 weightKg={set.weightKg}
                 reps={set.reps}
+                bodyweight={bodyweight}
                 status="completed"
-                testID={`set-row-${exercise.id}-${set.setNumber}`}
+                testID={`set-row-${exercise.id}-${index + 1}`}
+                onToggleComplete={() => void uncheckSet(exercise, set)}
                 onPressWeight={() =>
                   setEditing({
                     kind: 'set',
@@ -790,6 +962,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
               setNumber={nextSetNumber}
               weightKg={draft.weightKg}
               reps={draft.reps}
+              bodyweight={bodyweight}
               status={isTurn ? 'active' : 'pending'}
               testID={`set-row-${exercise.id}-${nextSetNumber}`}
               onPressWeight={() =>
@@ -807,6 +980,7 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
                 setNumber={number}
                 weightKg={draft.weightKg}
                 reps={draft.reps}
+                bodyweight={bodyweight}
                 status="pending"
                 disabled
                 testID={`set-row-${exercise.id}-${number}`}
@@ -953,6 +1127,13 @@ export function WorkoutScreen({ sessionId }: WorkoutScreenProps = {}) {
         }}
         onClose={() => void closeEditing()}
       />
+      {editingTarget ? (
+        <TargetSheet
+          target={editingTarget}
+          onSave={(next) => void saveTargetEdit(next)}
+          onClose={() => setEditingTarget(null)}
+        />
+      ) : null}
       {swapping ? (
         <AlternativesSheet
           exerciseName={names[swapping.exercise.exerciseId] ?? swapping.exercise.exerciseId}
@@ -1032,19 +1213,60 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
     textTransform: 'uppercase',
   },
-  targetRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs },
-  targetText: {
+  targetRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  targetButton: {
+    flex: 1,
+    minHeight: size.touchMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    backgroundColor: color.surfaceRaised,
+  },
+  targetButtonPressed: { backgroundColor: color.surface },
+  targetEditHint: {
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.caption,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
+  },
+  progressPill: {
+    minHeight: size.touchMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xxs,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+    backgroundColor: color.surface,
+  },
+  progressPillMet: { borderColor: color.accent, backgroundColor: color.accentSubtle },
+  progressText: {
     fontFamily: font.bodySemibold,
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
-  targetProgress: {
-    fontFamily: font.body,
-    fontSize: fontSize.caption,
-    lineHeight: lineHeight.caption,
-    color: color.inkSecondary,
+  progressCheck: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.accent,
+  },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.xxs },
+  previousBlock: { flex: 1 },
+  targetText: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
     fontVariant: ['tabular-nums'],
   },
   alternativesButton: {
@@ -1058,13 +1280,7 @@ const styles = StyleSheet.create({
     lineHeight: lineHeight.callout,
     color: color.inkSecondary,
   },
-  exerciseHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.sm,
-  },
-  exerciseTitleBlock: { flex: 1, gap: space.xxs },
+  exerciseHeader: { gap: space.xxs },
   exerciseTitleButton: {
     minHeight: size.touchMin,
     justifyContent: 'center',
@@ -1111,6 +1327,8 @@ const styles = StyleSheet.create({
     color: color.inkSecondary,
   },
   removeButton: {
+    minWidth: size.touchMin,
+    minHeight: size.touchMin,
     width: size.touchMin,
     height: size.touchMin,
     alignItems: 'center',
@@ -1134,7 +1352,8 @@ const styles = StyleSheet.create({
   previous: {
     fontFamily: font.body,
     fontSize: fontSize.caption,
-    color: color.inkMuted,
+    lineHeight: lineHeight.caption,
+    color: color.inkSecondary,
     fontVariant: ['tabular-nums'],
   },
   timerBar: {

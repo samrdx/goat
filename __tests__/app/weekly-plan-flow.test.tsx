@@ -210,15 +210,21 @@ describe('weekly plan flow: a Monday on the real screens (S6, S8)', () => {
 
   it('plans the week in Explorar and reaches «Completa» after every target set and the HIIT finisher', async () => {
     await setPlanFromExplorar();
-    expect(await repositories.weeklyPlan.get()).toEqual({
-      1: 'plan-lv-torso-a',
-      2: 'plan-lv-pierna-a',
-      3: 'plan-lv-hiit-brazos',
-      4: 'plan-lv-torso-b',
-      5: 'plan-lv-pierna-b',
-    });
+    // The plan points at the lifter's own copies of the five days, not the catalogue.
+    const planned = await repositories.weeklyPlan.get();
+    const saved = await repositories.routine.list();
+    const nameOf = (id: string | undefined) => saved.find((routine) => routine.id === id)?.name;
+    expect([1, 2, 3, 4, 5].map((day) => nameOf(planned[day as 1 | 2 | 3 | 4 | 5]))).toEqual([
+      'Torso A',
+      'Pierna A',
+      'HIIT y brazos',
+      'Torso B',
+      'Pierna B',
+    ]);
+    expect(planned[6]).toBeUndefined();
+    expect(planned[7]).toBeUndefined();
     const sessionId = await startTodaysRoutine();
-    expect((await repositories.session.getById(sessionId))?.routineId).toBe('plan-lv-torso-a');
+    expect((await repositories.session.getById(sessionId))?.routineId).toBe(planned[1]);
 
     await render(provider(<WorkoutScreen sessionId={sessionId} />));
     await screen.findByTestId('workout-header');

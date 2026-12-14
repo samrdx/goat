@@ -983,6 +983,46 @@ export const TRAINING_PROGRAMS: readonly TrainingProgram[] = [
   },
 ];
 
+/** Id of the lifter's editable copy of a catalogue routine, the same every time so a copy is never made twice. */
+export function editableCopyId(routineId: string): string {
+  return `${routineId}-mia`;
+}
+
+/**
+ * The lifter's own, editable copy of a catalogue routine: a new id and the same
+ * name, targets, supersets, alternatives and timed blocks, none of them shared
+ * with the catalogue so editing the copy never reaches it.
+ */
+export function copyRoutineForLifter(routine: RoutineTemplate, createdAt: string): SavedRoutine {
+  return {
+    id: editableCopyId(routine.id),
+    name: routine.name,
+    subtitle: routine.subtitle,
+    exerciseNames: [...routine.exerciseNames],
+    level: routine.level,
+    goal: routine.goal,
+    equipment: routine.equipment,
+    createdAt,
+    ...(routine.targets
+      ? {
+          targets: routine.targets.map((target) => ({
+            ...target,
+            reps: target.reps ? { ...target.reps } : null,
+            alternatives: [...target.alternatives],
+          })),
+        }
+      : {}),
+    ...(routine.timedBlocks
+      ? {
+          timedBlocks: routine.timedBlocks.map((block) => ({
+            ...block,
+            intervals: block.intervals.map((interval) => ({ ...interval })),
+          })),
+        }
+      : {}),
+  };
+}
+
 /** All catalogue templates shaped as `SavedRoutine` so week-streak matching covers them too. */
 export const CATALOGUE_ROUTINES: readonly SavedRoutine[] = TRAINING_PROGRAMS.flatMap((program) =>
   program.routines.map((routine) => ({ ...routine, createdAt: '' })),

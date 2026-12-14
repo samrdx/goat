@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import type { RoutineExerciseTarget, SavedRoutine } from '@/domain/routine';
 import type {
   ProgramEquipment,
   ProgramGoal,
@@ -15,6 +16,8 @@ import {
   LEVEL_FILTER_LABELS,
   TRAINING_PROGRAMS,
 } from '@/features/routines/routines-data';
+import { formatTargetFull } from '@/features/workout/routine-targets';
+import { TargetSheet } from '@/features/workout/target-sheet';
 import { decorativeSvg } from '@/ui/svg-a11y';
 import { color, font, fontSize, lineHeight, radius, size, space } from '@/ui/theme';
 
@@ -131,6 +134,10 @@ export interface ExploreProgramsModalProps {
   /** The program whose days are the stored weekly plan, or null. */
   weeklyPlanProgramId?: string | null;
   weeklyPlanDisabled?: boolean;
+  /** The lifter's saved routines; those with targets can be edited here. */
+  savedRoutines?: readonly SavedRoutine[];
+  /** Stores a saved routine after one of its targets was edited. */
+  onUpdateRoutine?: (routine: SavedRoutine) => void;
 }
 
 export function ExploreProgramsModal({
@@ -144,12 +151,34 @@ export function ExploreProgramsModal({
   onUseAsWeeklyPlan,
   weeklyPlanProgramId = null,
   weeklyPlanDisabled = false,
+  savedRoutines = [],
+  onUpdateRoutine,
 }: ExploreProgramsModalProps) {
   const [selectedLevel, setSelectedLevel] = useState<ProgramLevel | 'all'>('all');
   const [selectedGoal, setSelectedGoal] = useState<ProgramGoal | 'all'>('all');
   const [selectedEquipment, setSelectedEquipment] = useState<ProgramEquipment | 'all'>('all');
   const [expandedProgramId, setExpandedProgramId] = useState<string | null>(null);
   const [showAllPrograms, setShowAllPrograms] = useState(false);
+  const [expandedMineId, setExpandedMineId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ routineId: string; index: number } | null>(null);
+
+  const editableRoutines = useMemo(
+    () => savedRoutines.filter((routine) => (routine.targets?.length ?? 0) > 0),
+    [savedRoutines],
+  );
+  const editingRoutine = editing
+    ? editableRoutines.find((routine) => routine.id === editing.routineId)
+    : undefined;
+  const editingTarget = editing ? editingRoutine?.targets?.[editing.index] : undefined;
+
+  const saveEditedTarget = (next: RoutineExerciseTarget) => {
+    if (!editing || !editingRoutine?.targets) return;
+    const targets = editingRoutine.targets.map((target, index) =>
+      index === editing.index ? next : target,
+    );
+    setEditing(null);
+    onUpdateRoutine?.({ ...editingRoutine, targets });
+  };
 
   const filteredPrograms = useMemo(() => {
     return programs.filter((program) => {
@@ -450,6 +479,62 @@ export function ExploreProgramsModal({
             </Pressable>
           ) : null}
 
+          {editableRoutines.length > 0 ? (
+            <View style={styles.mineSection} testID="explore-mine">
+              <Text style={styles.sectionTitle} accessibilityRole="header">
+                Mis rutinas
+              </Text>
+              {editableRoutines.map((routine) => {
+                const isOpen = expandedMineId === routine.id;
+                const targets = routine.targets ?? [];
+                return (
+                  <View key={routine.id} style={styles.mineBlock}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Rutina ${routine.name}, ${targets.length} ejercicios`}
+                      accessibilityState={{ expanded: isOpen }}
+                      testID={`explore-mine-card-${routine.id}`}
+                      onPress={() => setExpandedMineId(isOpen ? null : routine.id)}
+                      style={({ pressed }) => [
+                        styles.mineCard,
+                        isOpen ? styles.programCardExpanded : null,
+                        pressed ? styles.programCardPressed : null,
+                      ]}
+                    >
+                      <View style={styles.mineCardText}>
+                        <Text style={styles.routineName}>{routine.name}</Text>
+                        <Text style={styles.routineSubtitle}>
+                          {`${targets.length} ejercicios · tocá uno para cambiar series y repeticiones`}
+                        </Text>
+                      </View>
+                      <Text style={styles.mineChevron}>{isOpen ? '⌃' : '⌄'}</Text>
+                    </Pressable>
+                    {isOpen
+                      ? targets.map((target, index) => (
+                          <Pressable
+                            key={target.exerciseName}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Editar ${target.exerciseName} de ${routine.name}: ${formatTargetFull(target)}`}
+                            testID={`explore-mine-target-${routine.id}-${index}`}
+                            onPress={() => setEditing({ routineId: routine.id, index })}
+                            style={({ pressed }) => [
+                              styles.mineTargetRow,
+                              pressed ? styles.programCardPressed : null,
+                            ]}
+                          >
+                            <Text style={styles.mineTargetName} numberOfLines={2}>
+                              {target.exerciseName}
+                            </Text>
+                            <Text style={styles.mineTargetValue}>{formatTargetFull(target)}</Text>
+                          </Pressable>
+                        ))
+                      : null}
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
           <View style={styles.trainerCard} testID="explore-trainer-banner">
             <View style={styles.trainerLeftCol}>
               <Text style={styles.trainerBadge}>Entrenador</Text>
@@ -505,6 +590,13 @@ export function ExploreProgramsModal({
             </View>
           </View>
         </ScrollView>
+        {editingTarget ? (
+          <TargetSheet
+            target={editingTarget}
+            onSave={saveEditedTarget}
+            onClose={() => setEditing(null)}
+          />
+        ) : null}
       </SafeAreaView>
     </Modal>
   );
@@ -764,6 +856,52 @@ const styles = StyleSheet.create({
     fontSize: fontSize.callout,
     lineHeight: lineHeight.callout,
     color: color.ink,
+  },
+  mineSection: { gap: space.xs },
+  mineBlock: { gap: space.xxs },
+  mineCard: {
+    minHeight: size.touchMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: color.surfaceRaised,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  mineCardText: { flex: 1, gap: space.xxs },
+  mineChevron: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.headline,
+    lineHeight: lineHeight.headline,
+    color: color.inkSecondary,
+  },
+  mineTargetRow: {
+    minHeight: size.touchMin,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+    borderWidth: size.hairline,
+    borderColor: color.border,
+  },
+  mineTargetName: {
+    flex: 1,
+    fontFamily: font.bodyMedium,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+  },
+  mineTargetValue: {
+    fontFamily: font.bodySemibold,
+    fontSize: fontSize.callout,
+    lineHeight: lineHeight.callout,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
   },
   showAllButton: {
     minHeight: size.touchMin,
