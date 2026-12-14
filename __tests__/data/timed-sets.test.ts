@@ -69,6 +69,27 @@ describe('timed sets', () => {
     sqlite.close();
   });
 
+  it('numbers a new timed set after the highest number, not the count, once a non-last set is removed', async () => {
+    const { sqlite, sessions, session, treadmillSx } = await setup();
+    const first = await sessions.logTimedSet({
+      sessionExerciseId: treadmillSx.id,
+      durationSeconds: 30,
+    });
+    await sessions.logTimedSet({ sessionExerciseId: treadmillSx.id, durationSeconds: 40 });
+    await sessions.logTimedSet({ sessionExerciseId: treadmillSx.id, durationSeconds: 50 });
+
+    await sessions.removeTimedSet(first.id);
+    const next = await sessions.logTimedSet({
+      sessionExerciseId: treadmillSx.id,
+      durationSeconds: 60,
+    });
+
+    expect(next.setNumber).toBe(4);
+    const hydrated = await sessions.getById(session.id);
+    expect(hydrated?.exercises[1]?.timedSets.map((set) => set.setNumber)).toEqual([2, 3, 4]);
+    sqlite.close();
+  });
+
   it('hydrates exercises with no timed sets as an empty list', async () => {
     const { sqlite, sessions, session } = await setup();
 

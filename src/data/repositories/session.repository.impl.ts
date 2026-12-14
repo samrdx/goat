@@ -491,14 +491,16 @@ export function createSessionRepository(db: Database): SessionRepository {
         throw new Error(`Unknown session exercise: ${input.sessionExerciseId}`);
       }
 
-      const existing = await db
-        .select({ id: timedSets.id })
+      // Highest number + 1, not a count: after removing a non-last set a count
+      // would repeat a number that is still in use.
+      const [highest] = await db
+        .select({ value: sql<number | null>`max(${timedSets.setNumber})` })
         .from(timedSets)
         .where(eq(timedSets.sessionExerciseId, input.sessionExerciseId));
       const row = {
         id: newId('ts'),
         sessionExerciseId: input.sessionExerciseId,
-        setNumber: existing.length + 1,
+        setNumber: Number(highest?.value ?? 0) + 1,
         durationSeconds: input.durationSeconds,
         rounds,
         blockName: input.blockName ?? null,

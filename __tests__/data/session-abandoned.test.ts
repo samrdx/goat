@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
 import { createSessionRepository } from '@/data/repositories/session.repository.impl';
-import { exercises, sessionExercises, sessions, sets } from '@/data/schema';
+import { exercises, sessionExercises, sessions, sets, timedSets } from '@/data/schema';
 import { createTestDatabase } from './test-db';
 
 const HOUR = 3_600_000;
@@ -96,6 +96,40 @@ describe('closeAbandonedSessions', () => {
     expect(kept).toHaveLength(2);
     sqlite.close();
   });
+
+  it.each([
+    ['the strength set is newer than the timed set', 13, 20, 13],
+    ['the timed set is newer than the strength set', 20, 13, 13],
+  ])(
+    'closes a mixed strength and timed session at its newest activity when %s',
+    async (_label, strengthHoursAgo, timedHoursAgo, closedHoursAgo) => {
+      const { db, sqlite } = await createTestDatabase();
+      await seedExercise(db);
+      await seedSession(db, {
+        id: 'se-mixed',
+        startedAt: iso(24),
+        setTimes: [iso(strengthHoursAgo)],
+      });
+      await db.insert(timedSets).values({
+        id: 'se-mixed_timed',
+        sessionExerciseId: 'se-mixed_ex1',
+        setNumber: 1,
+        durationSeconds: 600,
+        rounds: null,
+        blockName: null,
+        completedAt: iso(timedHoursAgo),
+      });
+
+      const report = await createSessionRepository(db).closeAbandonedSessions(12);
+
+      expect(report).toEqual({ closed: ['se-mixed'], discarded: [] });
+      const [row] = await db.select().from(sessions).where(eq(sessions.id, 'se-mixed'));
+      expect(row?.finishedAt).toBe(iso(closedHoursAgo));
+      expect(await db.select().from(sets)).toHaveLength(1);
+      expect(await db.select().from(timedSets)).toHaveLength(1);
+      sqlite.close();
+    },
+  );
 
   it('leaves a session that logged a set recently alone', async () => {
     const { db, sqlite } = await createTestDatabase();
