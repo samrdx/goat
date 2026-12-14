@@ -150,7 +150,7 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
 | T6 | S8 | opencode | Routes if needed, Maestro flow for a full Monday | — |
 | T7 | S8 | coordinator | Verifier + native review for T1, integration, PR chain | — |
 | T8 | S11 | pi (Risk: item 1, own commit) | Session target overrides, «Completa» with effective targets, PRs recomputed when a set is deleted; tests first | `ac501a1` |
-| T9 | S12 | agy | Edit targets during the workout, uncheck sets, save-to-routine prompt, editable copy of «Mi plan L–V», exercise header redesign; tests first, captures | — |
+| T9 | S12 | agy | Edit targets during the workout, uncheck sets, save-to-routine prompt, editable copy of «Mi plan L–V», exercise header redesign; tests first, captures | `dd4efea` |
 
 ## Log
 
@@ -244,3 +244,16 @@ interval timer for HIIT, treadmill and planks. Data first by `pi` (branch
   PR with no fallback; it now rebuilds that exercise's PRs in the same
   transaction. RED 47 failures in 5 suites plus the PR fallback, then GREEN;
   `npm run verify` 89 suites / 848 tests.
+- L11 — 2026-12-14, coordinator: T9 by an agy subagent, committed as
+  `dd4efea`: target sheet from the exercise header (sets 1–8, reps min–max,
+  seconds in steps of 5; clears the override when back to the original);
+  unchecking deletes the set and keeps its values on the pending row; finish
+  prompt «Cambiaste objetivos: …» with «Volver a registrar», «Sólo hoy»,
+  «Guardar en <rutina>» for saved routines only; «Usar como plan semanal»
+  copies the five days as `<id>-mia` saved routines (kept on re-activation)
+  and Explorar's «Mis rutinas» edits their targets; header in three rows
+  (name; «6–8 reps · Cambiar» + progress pill «3/4 series», «4/4 · +1», ✓
+  when met; «Ant: …» with ✎ i ×, all 56 dp); bodyweight exercises start at
+  0 kg labelled «Peso corporal». The coordinator fixed `logSet` numbering
+  (max+1, RED observed) in `178404d`. Verify 92 suites / 887 tests. Device
+  captures pending.
