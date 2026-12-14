@@ -15,6 +15,8 @@ export const exercises = sqliteTable(
     name: text('name').notNull(),
     primaryMuscle: text('primary_muscle').notNull(),
     equipment: text('equipment').notNull(),
+    /** `strength` (weight × reps) or `timed` (duration); added later, old rows are strength. */
+    kind: text('kind').notNull().default('strength'),
     isCustom: integer('is_custom', { mode: 'boolean' }).notNull().default(false),
     createdAt: text('created_at').notNull(),
   },

@@ -2,7 +2,7 @@ import { asc, eq, sql } from 'drizzle-orm';
 
 import type { Database } from '@/data/db';
 import { exercises } from '@/data/schema';
-import type { Exercise, MuscleGroup } from '@/domain/types';
+import type { Exercise, ExerciseKind, MuscleGroup } from '@/domain/types';
 import type { ExerciseRepository } from './exercise.repository';
 
 function newId(): string {
@@ -15,6 +15,7 @@ function toExercise(row: typeof exercises.$inferSelect): Exercise {
     name: row.name,
     primaryMuscle: row.primaryMuscle as MuscleGroup,
     equipment: row.equipment as Exercise['equipment'],
+    kind: row.kind === 'timed' ? 'timed' : 'strength',
     isCustom: row.isCustom,
     createdAt: row.createdAt,
   };
@@ -57,6 +58,7 @@ export function createExerciseRepository(db: Database): ExerciseRepository {
         name: input.name.trim(),
         primaryMuscle: input.primaryMuscle,
         equipment: input.equipment,
+        kind: (input.kind ?? 'strength') satisfies ExerciseKind,
         isCustom: true,
         createdAt: new Date().toISOString(),
       };

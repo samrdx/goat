@@ -134,6 +134,15 @@ function assertValidBodyWeights(rows: readonly unknown[]): void {
   }
 }
 
+function assertValidExercises(rows: readonly unknown[]): void {
+  for (const row of rows) {
+    const { kind } = row as { kind?: unknown };
+    if (kind !== undefined && kind !== 'strength' && kind !== 'timed') {
+      throw new Error('El respaldo tiene un ejercicio inválido.');
+    }
+  }
+}
+
 function assertValidSavedRoutinePrograms(rows: readonly unknown[]): void {
   for (const row of rows) {
     const { targets, timedBlocks } = row as { targets?: unknown; timedBlocks?: unknown };
@@ -223,6 +232,8 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   // Additive since version 4: an older file has no timed sets and no weekly plan.
   const timedSetRows = tables.timedSets ?? [];
   const weeklyPlanRows = tables.weeklyPlan ?? [];
+  // Additive since version 4: an older exercise row has no kind and is strength.
+  assertValidExercises(tables.exercises);
   assertValidSavedRoutinePrograms(savedRoutineRows);
   assertValidTimedSets(timedSetRows, tables.sessionExercises);
   assertValidWeeklyPlan(weeklyPlanRows);
@@ -240,7 +251,12 @@ export async function importBackup(db: Database, backup: BackupFile): Promise<vo
   await db.delete(weeklyPlan);
 
   if (tables.exercises.length > 0) {
-    await db.insert(exercises).values(tables.exercises as (typeof exercises.$inferInsert)[]);
+    await db.insert(exercises).values(
+      (tables.exercises as (typeof exercises.$inferInsert)[]).map((row) => ({
+        ...row,
+        kind: row.kind ?? 'strength',
+      })),
+    );
   }
   if (tables.sessions.length > 0) {
     await db.insert(sessions).values(tables.sessions as (typeof sessions.$inferInsert)[]);

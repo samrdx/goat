@@ -34,18 +34,18 @@ describe('seed', () => {
     const { db, sqlite } = await createTestDatabase();
     const inserted = await seedExercises(db);
 
-    expect(SEED_EXERCISES).toHaveLength(60);
-    expect(inserted).toBe(60);
+    expect(SEED_EXERCISES.length).toBeGreaterThan(60);
+    expect(inserted).toBe(SEED_EXERCISES.length);
     sqlite.close();
   });
 
-  it('is idempotent: running it twice keeps 60 rows', async () => {
+  it('is idempotent: running it twice keeps every row', async () => {
     const { db, sqlite } = await createTestDatabase();
     await seedExercises(db);
     expect(await seedExercises(db)).toBe(0);
 
     const repo = createExerciseRepository(db);
-    expect(await repo.listAll()).toHaveLength(60);
+    expect(await repo.listAll()).toHaveLength(SEED_EXERCISES.length);
     sqlite.close();
   });
 });

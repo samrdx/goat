@@ -20,11 +20,19 @@ export type MuscleGroup =
 
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'other';
 
+/**
+ * How an exercise is measured: `strength` is weight × reps; `timed` is a
+ * duration (treadmill, plank, HIIT movements) logged as timed sets.
+ */
+export type ExerciseKind = 'strength' | 'timed';
+
 export interface Exercise {
   id: string;
   name: string;
   primaryMuscle: MuscleGroup;
   equipment: Equipment;
+  /** Absent means `strength`; repositories always fill it in. */
+  kind?: ExerciseKind;
   isCustom: boolean;
   createdAt: string;
 }

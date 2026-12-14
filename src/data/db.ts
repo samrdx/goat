@@ -40,7 +40,8 @@ export const MIGRATIONS: readonly string[] = [
      primary_muscle TEXT NOT NULL,
      equipment TEXT NOT NULL,
      is_custom INTEGER NOT NULL DEFAULT 0,
-     created_at TEXT NOT NULL
+     created_at TEXT NOT NULL,
+     kind TEXT NOT NULL DEFAULT 'strength'
    )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_unique ON exercises (name)`,
   `CREATE TABLE IF NOT EXISTS sessions (
@@ -133,6 +134,7 @@ export const COLUMN_MIGRATIONS: readonly string[] = [
   'ALTER TABLE sessions ADD COLUMN routine_id TEXT',
   'ALTER TABLE saved_routines ADD COLUMN targets TEXT',
   'ALTER TABLE saved_routines ADD COLUMN timed_blocks TEXT',
+  "ALTER TABLE exercises ADD COLUMN kind TEXT NOT NULL DEFAULT 'strength'",
 ];
 
 /** Runs every migration. Safe to call on every launch: all statements are idempotent. */

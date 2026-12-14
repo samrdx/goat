@@ -309,7 +309,16 @@ describe('migrations', () => {
     await migrate(db);
     await migrate(db);
 
-    expect(snapshot()).toEqual(before);
+    // The only change to a main row is the additive `kind` column, defaulting to strength.
+    const withoutKind = snapshot().map((rows, index) =>
+      mainTables[index] === 'exercises'
+        ? (rows as Record<string, unknown>[]).map(({ kind, ...rest }) => {
+            expect(kind).toBe('strength');
+            return rest;
+          })
+        : rows,
+    );
+    expect(withoutKind).toEqual(before);
     expect(
       sqlite
         .prepare(
