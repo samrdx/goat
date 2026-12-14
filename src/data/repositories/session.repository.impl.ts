@@ -461,14 +461,16 @@ export function createSessionRepository(db: Database): SessionRepository {
     },
 
     async logSet(input: LogSetInput) {
-      const existing = await db
-        .select({ id: sets.id })
+      // After the highest number, not the count: unchecking a non-last set must
+      // not let the next one reuse a number still held by another set.
+      const [highest] = await db
+        .select({ value: sql<number | null>`max(${sets.setNumber})` })
         .from(sets)
         .where(eq(sets.sessionExerciseId, input.sessionExerciseId));
       const row = {
         id: newId('st'),
         sessionExerciseId: input.sessionExerciseId,
-        setNumber: existing.length + 1,
+        setNumber: Number(highest?.value ?? 0) + 1,
         weightKg: input.weightKg,
         reps: input.reps,
         rir: input.rir ?? null,

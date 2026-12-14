@@ -90,6 +90,29 @@ describe('timed sets', () => {
     sqlite.close();
   });
 
+  it('numbers a new strength set after the highest number once a non-last set is unchecked', async () => {
+    const { sqlite, sessions, session, treadmillSx } = await setup();
+    const first = await sessions.logSet({
+      sessionExerciseId: treadmillSx.id,
+      weightKg: 20,
+      reps: 8,
+    });
+    await sessions.logSet({ sessionExerciseId: treadmillSx.id, weightKg: 20, reps: 8 });
+    await sessions.logSet({ sessionExerciseId: treadmillSx.id, weightKg: 20, reps: 8 });
+
+    await sessions.deleteSet(first.id);
+    const next = await sessions.logSet({
+      sessionExerciseId: treadmillSx.id,
+      weightKg: 22.5,
+      reps: 8,
+    });
+
+    expect(next.setNumber).toBe(4);
+    const hydrated = await sessions.getById(session.id);
+    expect(hydrated?.exercises[1]?.sets.map((set) => set.setNumber)).toEqual([2, 3, 4]);
+    sqlite.close();
+  });
+
   it('hydrates exercises with no timed sets as an empty list', async () => {
     const { sqlite, sessions, session } = await setup();
 
